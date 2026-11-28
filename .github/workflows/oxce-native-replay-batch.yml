@@ -118,6 +118,18 @@ jobs:
           bash rdte/oxce-batch/test-native-readiness.sh
           python3 -m py_compile rdte/oxce-batch/native_snap_probe.py rdte/oxce-batch/test_native_snap_probe.py
           python3 -m py_compile rdte/oxce-batch/save_snapshot_parity.py rdte/oxce-batch/test_save_snapshot_parity.py rdte/oxce-batch/restore_state_compare.py rdte/oxce-batch/test_restore_state_compare.py rdte/oxce-batch/check_native_loadout.py rdte/oxce-batch/test_check_native_loadout.py rdte/oxce-batch/test_loadout_overlay.py
+      - name: Prepare original unit and floor collision geometry for native probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest -v rdte/oxce-batch/test_native_collision_fixture.py
+          python3 rdte/oxce-batch/native_collision_fixture.py \
+            .out/package .out/evidence/original-collision-source-receipt.json
+          # The immutable binary, actor/rules mappings and shot gates are fixed.
+          # Only independently authored geometry replaces the empty test shapes.
+          sha256sum .out/package/data/SYNTHETIC/GEODATA/LOFTEMPS.DAT \
+            .out/package/data/SYNTHETIC/TERRAIN/BLANKS.MCD \
+            > .out/evidence/original-collision-output.sha256
       # Focused native original-only weapon trial executes first. On RED,
       # don't repeat ten minutes of already-qualified independent scenarios.
       # A GREEN shot still executes the entire unchanged prior baseline below.
