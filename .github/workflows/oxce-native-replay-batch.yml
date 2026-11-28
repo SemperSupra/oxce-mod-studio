@@ -125,7 +125,11 @@ jobs:
           python3 -m unittest -v rdte/oxce-batch/test_native_collision_fixture.py
           python3 rdte/oxce-batch/native_collision_fixture.py \
             .out/package .out/evidence/original-collision-source-receipt.json
-          # The immutable binary, actor/rules mappings and shot gates are fixed.
+          cp rdte/oxce-batch/soldier-height-overlay.rul \
+            .out/package/user/mods/rdte-synthetic-master/Ruleset/13-soldier-height.rul
+          sha256sum rdte/oxce-batch/soldier-height-overlay.rul \
+            > .out/evidence/original-soldier-height-overlay.sha256
+          # The immutable binary, actor/armor mappings and shot gates are fixed.
           # Only independently authored geometry replaces the empty test shapes.
           sha256sum .out/package/data/SYNTHETIC/GEODATA/LOFTEMPS.DAT \
             .out/package/data/SYNTHETIC/TERRAIN/BLANKS.MCD \

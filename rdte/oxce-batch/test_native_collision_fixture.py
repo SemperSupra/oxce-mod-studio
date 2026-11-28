@@ -3,6 +3,7 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+import yaml
 
 SPEC = importlib.util.spec_from_file_location('collision', Path(__file__).with_name('native_collision_fixture.py'))
 collision = importlib.util.module_from_spec(SPEC)
@@ -79,6 +80,23 @@ class CollisionGeometryTests(unittest.TestCase):
                 else: r['armors'].append(dict(r['armors'][0]))
                 with self.assertRaises(ValueError):
                     collision.collision_bytes(bytes(2048), self.old_mcd, r)
+
+    def test_original_soldier_overlay_defines_positive_standing_and_kneeling_muzzles(self):
+        patch = yaml.safe_load(Path(__file__).with_name('soldier-height-overlay.rul').read_bytes())
+        self.assertEqual(set(patch), {'soldiers'})
+        self.assertEqual(len(patch['soldiers']), 1)
+        actor = patch['soldiers'][0]
+        self.assertEqual(actor['type'], 'STR_SF_SURVEYOR')
+        self.assertEqual(set(actor), {'type', 'standHeight', 'kneelHeight', 'floatHeight'})
+        self.assertEqual((actor['standHeight'], actor['kneelHeight'], actor['floatHeight']), (16, 12, 0))
+        # Pinned TileEngine::getOriginVoxel adds height+floatHeight and
+        # subtracts 4 for gunfire. The original RuleSoldier default 0 gives
+        # -4, rejected by voxelCheck before it can trace toward any target.
+        self.assertLess(0 - 4, 0)
+        for posture in ('standHeight', 'kneelHeight'):
+            muzzle_z = actor[posture] + actor['floatHeight'] - 4
+            self.assertGreater(muzzle_z, 1)  # above the two-voxel floor
+            self.assertLess(muzzle_z, 24)  # inside the current tile level
 
     def test_mutated_or_already_prepared_baseline_is_rejected(self):
         for loft, mcd in [(self.loft, self.old_mcd), (bytes(2047), self.old_mcd), (bytes(2048), self.mcd)]:

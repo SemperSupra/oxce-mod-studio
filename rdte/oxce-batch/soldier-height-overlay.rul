@@ -1,0 +1,9 @@
+# Original synthetic actor dimensions for the public RDTE fixture.
+# Pinned OXCE RuleSoldier defaults both heights to 0; rifle origin subtracts
+# 4 from actor height. An omitted height therefore puts the muzzle below Z=0.
+# Match the authored hostile's existing 16/12 dimensions; no retail geometry.
+soldiers:
+  - type: STR_SF_SURVEYOR
+    standHeight: 16
+    kneelHeight: 12
+    floatHeight: 0
