@@ -1,0 +1,141 @@
+name: Public current ModLab snapshot build and oracle
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/oxce-modlab-snapshot-rdte.yml"
+permissions:
+  contents: read
+concurrency:
+  group: modlab-snapshot-rdte-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Prepare evidence and fetch exact public source snapshot
+        run: |
+          set -euo pipefail
+          mkdir -p .out/rdte-evidence
+          git init .out/modlab
+          git -C .out/modlab remote add origin https://github.com/SemperSupra/OpenXcom.git
+          git -C .out/modlab fetch --depth 1 --no-tags origin e9b79d6ebb76f1a14425f841736ffc874bd13baa
+          git -C .out/modlab checkout --detach FETCH_HEAD
+          test "$(git -C .out/modlab rev-parse HEAD)" = "e9b79d6ebb76f1a14425f841736ffc874bd13baa"
+          test -z "$(git -C .out/modlab status --porcelain)"
+          git -C .out/modlab rev-parse HEAD > .out/rdte-evidence/engine-source.txt
+          git rev-parse HEAD > .out/rdte-evidence/harness-source.txt
+      - name: Install public Linux build and runtime dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git \
+            libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev \
+            libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev \
+            libgl1-mesa-dev xvfb xauth imagemagick
+          { cmake --version; c++ --version; ninja --version; dpkg-query -W build-essential cmake ninja-build libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev; } > .out/rdte-evidence/toolchain.txt
+      - name: Compile exact public ModLab snapshot
+        id: build
+        run: |
+          set -euo pipefail
+          cmake -S .out/modlab -B .out/modlab-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_PACKAGE=OFF -DDEV_BUILD=OFF > .out/rdte-evidence/configure.log 2>&1
+          cmake --build .out/modlab-build --parallel 4 > .out/rdte-evidence/build.log 2>&1
+          test -x .out/modlab-build/bin/openxcom
+          sha256sum .out/modlab-build/bin/openxcom > .out/rdte-evidence/engine.sha256
+          readelf -h .out/modlab-build/bin/openxcom > .out/rdte-evidence/engine-elf.txt
+      - name: Preserve exact executable and corresponding public source
+        if: steps.build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          sha256sum --check .out/rdte-evidence/engine.sha256
+          test -z "$(git -C .out/modlab status --porcelain --untracked-files=no)"
+          mkdir -p .out/modlab-package
+          cp .out/modlab-build/bin/openxcom .out/modlab-package/
+          cp .out/modlab/LICENSE.txt .out/modlab-package/
+          cp .out/rdte-evidence/{engine-source,harness-source,toolchain}.txt .out/modlab-package/
+          cp .github/workflows/oxce-modlab-snapshot-rdte.yml .out/modlab-package/build-workflow.yml
+          git -C .out/modlab archive --format=tar.gz --prefix=OpenXcom/ HEAD > .out/modlab-package/corresponding-source.tar.gz
+          (cd .out/modlab-package && sha256sum openxcom LICENSE.txt engine-source.txt harness-source.txt toolchain.txt build-workflow.yml corresponding-source.tar.gz > SHA256SUMS && sha256sum --check SHA256SUMS)
+      - name: Upload reusable verified ModLab snapshot package
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: oxce-modlab-rdte-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .out/modlab-package/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Generate the same independent synthetic game data
+        run: |
+          set -euo pipefail
+          node rdte/oxce-engine-synthetic/generate.mjs .out/synthetic
+          node rdte/oxce-engine-synthetic/generate-font.mjs .out/synthetic
+          cp -a .out/modlab/bin/common .out/synthetic/data/common
+          cp -a .out/modlab/bin/standard .out/synthetic/data/standard
+          node rdte/oxce-engine-synthetic/generate-legacy.mjs .out/synthetic/data/SYNTHETIC
+          test -s .out/synthetic/user/mods/rdte-synthetic-master/metadata.yml
+          test ! -e .out/synthetic/data/UFO
+          test ! -e .out/synthetic/data/TFTD
+          (cd .out/synthetic && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > .out/rdte-evidence/fixture.sha256
+      - name: Normal startup and two isolated validate-only oracle runs
+        run: |
+          set -euo pipefail
+          export SDL_AUDIODRIVER=dummy
+          BIN="$PWD/.out/modlab-build/bin/openxcom"
+          for mode in startup off on; do
+            root="$PWD/.out/case-$mode"
+            cp -a .out/synthetic "$root"
+            mkdir -p "$root/home"
+            export HOME="$root/home"
+            unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE OXCE_CORRELATION_ID
+            set +e
+            if [ "$mode" = startup ]; then
+              timeout --kill-after=5s 25s xvfb-run -a bash -c '"$@" > "$OUT/startup.log" 2>&1 & pid=$!; sleep 4; import -display "$DISPLAY" -window root "$OUT/startup.png" || true; wait "$pid"' bash "$BIN" -data "$root/data" -user "$root/user" -config "$root/config"
+            else
+              export OXCE_VALIDATE_RULESETS=1
+              if [ "$mode" = on ]; then
+                export OXCE_COMPILE_TRACE="$OUT/compile-trace.jsonl" OXCE_CORRELATION_ID="synthetic-observer-probe"
+              fi
+              timeout --kill-after=5s 60s xvfb-run -a "$BIN" -data "$root/data" -user "$root/user" -config "$root/config" > "$OUT/$mode.log" 2>&1
+            fi
+            rc=$?
+            set -e
+            printf '%s=%s\n' "$mode" "$rc" >> "$OUT/exits.env"
+            find "$root" -name 'openxcom.log' -type f -exec cp '{}' "$OUT/$mode-engine.log" \; || true
+            (cd "$root" && sha256sum --check "$OUT/fixture.sha256" --ignore-missing > "$OUT/$mode-input-audit.log" 2>&1) || true
+            (cd "$root" && find data -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$OUT/$mode-data.sha256"
+          done
+        env:
+          OUT: ${{ github.workspace }}/.out/rdte-evidence
+      - name: Classify actual results without claiming gameplay or promotion parity
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          p=pathlib.Path('.out/rdte-evidence')
+          exits=dict(x.split('=',1) for x in (p/'exits.env').read_text().splitlines())
+          logs={m:(p/f'{m}.log').read_text(errors='replace') for m in ['startup','off','on']}
+          e=(p/'startup-engine.log')
+          startup='OpenXcom started successfully!' in (logs['startup']+(e.read_text(errors='replace') if e.exists() else ''))
+          t=p/'compile-trace.jsonl'
+          rows=[json.loads(x) for x in t.read_text().splitlines()] if t.exists() else []
+          seq=bool(rows) and all(r.get('sequence')==i and r.get('correlation_id')=='synthetic-observer-probe' and r.get('schema')==1 for i,r in enumerate(rows,1))
+          marker='OXCE ruleset validation succeeded.'
+          validated={m:exits[m]=='0' and marker in logs[m] for m in ['off','on']}
+          expected={line.replace('  ./data/','  data/',1) for line in (p/'fixture.sha256').read_text().splitlines() if '  ./data/' in line}
+          immutable={m:set((p/f'{m}-data.sha256').read_text().splitlines())==expected for m in ['startup','off','on']}
+          receipt={'classification':'ACTUAL_CURRENT_MODLAB_SYNTHETIC_LOAD_AND_VALIDATE_ONLY_NOT_GAMEPLAY','exits':exits,'normal_startup_marker':startup,'validate':validated,'observer_events':len(rows),'observer_sequence_and_identity':seq,'immutable_data':immutable,'gameplayQualified':False,'promotionParityQualified':False}
+          (p/'verdict.json').write_text(json.dumps(receipt,indent=2,sort_keys=True)+'\n')
+          print(json.dumps(receipt))
+          if not (startup and all(validated.values()) and seq and all(immutable.values())): raise SystemExit(3)
+          PY
+      - name: Upload native evidence including first failures
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: oxce-modlab-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .out/rdte-evidence/
+          retention-days: 30
+          if-no-files-found: error
