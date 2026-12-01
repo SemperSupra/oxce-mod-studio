@@ -1,0 +1,106 @@
+name: Public Signal Frontier stock startup diagnostic
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/signal-frontier-stock-startup-rdte.yml"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: sf-stock-startup-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  startup:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: oxce-stock-rdte-46662933274-1
+          run-id: 46662933274
+          github-token: ${{ github.token }}
+          path: .out/stock
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: signal-frontier-source-rdte-46664571787-1
+          run-id: 46664571787
+          github-token: ${{ github.token }}
+          path: .out/game
+      - name: Verify the exact stock executable and original source package
+        run: |
+          set -euo pipefail
+          mkdir -p .out/evidence .out/profile
+          echo 'fdb113e41fb8ac1560bd05d4590d51ef07fbf3380ce0aa8cde6141dcc9a334f1  .out/stock/openxcom' | sha256sum --check
+          echo 'bbcc0ac3bbc0dbc1758e841cdacec1b731f4fa69196273746573ae0d16efe079  .out/stock/corresponding-source.tar.gz' | sha256sum --check
+          echo '328ebabd0324c850c1e9d65a68dd3f5d9f95729d6acc56c020dd00d37a83a501  .out/game/signal-frontier-source.zip' | sha256sum --check
+          grep -Fxq 'upstream=668880bb756852f0734cfe92e438e400080a2f4d' .out/stock/native-cache-origin.txt
+          grep -Fxq '6cc5b5fa9a6757d3baf8236664fce8a5dd5996a4' .out/game/public-source.txt
+          python3 - <<'PY'
+          import json, pathlib, stat, zipfile
+          p=pathlib.Path('.out/game')
+          receipt=json.loads((p/'pipeline-receipt.json').read_text())
+          assert receipt['missionSourceGate']=='BLOCKED' and receipt['nativeGameplay']=='NOT_RUN'
+          with zipfile.ZipFile(p/'signal-frontier-source.zip') as z:
+              assert len(z.infolist())==88
+              assert z.testzip() is None
+              assert len(set(z.namelist()))==88
+              for m in z.infolist():
+                  path=pathlib.PurePosixPath(m.filename)
+                  assert not path.is_absolute() and '..' not in path.parts
+                  assert not stat.S_ISLNK(m.external_attr>>16)
+                  assert m.filename.startswith(('data/SF_ORIGINAL/','user/mods/signal-frontier/'))
+              z.extractall('.out/profile')
+          PY
+          mkdir -p .out/upstream-data
+          tar -xzf .out/stock/corresponding-source.tar.gz -C .out/upstream-data OpenXcom/bin/common OpenXcom/bin/standard
+          cp -a .out/upstream-data/OpenXcom/bin/{common,standard} .out/profile/data/
+          test ! -e .out/profile/data/UFO && test ! -e .out/profile/data/TFTD
+          chmod +x .out/stock/openxcom
+          mkdir -p .out/profile/{home,config}
+          printf 'mods:\n  - id: signal-frontier\n    active: true\noptions:\n  mute: true\n  playIntro: false\n  lazyLoadResources: true\n' > .out/profile/config/options.cfg
+          (cd .out/profile && find data -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > .out/evidence/data-before.sha256
+          cp .out/game/pipeline-receipt.json .out/evidence/source-receipt.json
+      - name: Install public Linux runtime libraries
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev \
+            libyaml-cpp-dev libgl1-mesa-dev xvfb xauth imagemagick
+          ldd .out/stock/openxcom | tee .out/evidence/runtime-dependencies.txt
+          ! grep -q 'not found' .out/evidence/runtime-dependencies.txt
+      - name: Observe stock engine startup only; no tactical mission
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$PWD/.out/profile/home" SDL_AUDIODRIVER=dummy
+          export OUT="$PWD/.out/evidence"
+          root="$PWD/.out/profile"
+          set +e
+          timeout --kill-after=5s 25s xvfb-run -a bash -c '"$@" > "$OUT/startup.log" 2>&1 & pid=$!; sleep 6; import -display "$DISPLAY" -window root "$OUT/startup.png" || true; wait "$pid"' bash "$PWD/.out/stock/openxcom" -data "$root/data" -user "$root/user" -config "$root/config"
+          rc=$?
+          set -e
+          printf '%s\n' "$rc" > "$OUT/exit.txt"
+          find "$root" -name 'openxcom.log' -type f -exec cp '{}' "$OUT/openxcom.log" \; || true
+          (cd "$root" && find data -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$OUT/data-after.sha256"
+      - name: Classify native startup and preserve actual first error
+        run: |
+          python3 - <<'PY'
+          import json,pathlib
+          p=pathlib.Path('.out/evidence')
+          log='\n'.join((p/n).read_text(errors='replace') for n in ('startup.log','openxcom.log') if (p/n).exists())
+          errors=[l for l in log.splitlines() if '[ERROR]' in l or '[FATAL]' in l]
+          marker='OpenXcom started successfully!' in log
+          immutable=(p/'data-before.sha256').read_bytes()==(p/'data-after.sha256').read_bytes()
+          r={'classification':'ACTUAL_STOCK_SIGNAL_FRONTIER_STARTUP_DIAGNOSTIC_ONLY','exit':int((p/'exit.txt').read_text()),'startupMarker':marker,'firstError':errors[0] if errors else None,'immutableData':immutable,'missionSourceGate':'BLOCKED','gameplayQualified':False,'nativeMission':'NOT_RUN'}
+          (p/'verdict.json').write_text(json.dumps(r,indent=2)+'\n')
+          print(json.dumps(r))
+          if not(marker and not errors and immutable): raise SystemExit(3)
+          PY
+      - name: Upload startup diagnostic and first failure evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: signal-frontier-stock-startup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .out/evidence/
+          retention-days: 30
+          if-no-files-found: error
