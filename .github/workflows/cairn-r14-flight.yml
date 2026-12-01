@@ -1,0 +1,138 @@
+name: Cairn R14 native flight probe
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cairn-r14-flight.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  flight:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        fuel: [800, 480, 360]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-stock
+          run-id: 46682239054
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/engine-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 46682239054
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/game-download
+      - name: Install runtime dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev xvfb xauth imagemagick unzip xdotool python3-yaml
+      - name: Native launch and outbound fuel probe
+        env:
+          FUEL: ${{ matrix.fuel }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/engine"
+          profile="$RUNNER_TEMP/profile"
+          evidence="$RUNNER_TEMP/evidence"
+          mkdir -p "$engine" "$profile" "$evidence"
+          (cd "$RUNNER_TEMP/engine-download"; sha256sum -c engine-bundle.sha256)
+          tar -xzf "$RUNNER_TEMP/engine-download/engine-bundle.tar.gz" -C "$engine"
+          (cd "$engine"; sha256sum -c binary-source.sha256)
+          (cd "$RUNNER_TEMP/game-download"; sha256sum -c candidate.sha256; echo '4c7a306dfe010621efee71895bd1122228c7d740dd5673c8f0309afa64499d6a  signal-frontier-source.zip' | sha256sum -c -)
+          unzip -q "$RUNNER_TEMP/game-download/signal-frontier-source.zip" -d "$profile"
+          test ! -e "$profile/data/UFO"
+          test ! -e "$profile/data/TFTD"
+          cp -a "$engine/data/common" "$engine/data/standard" "$profile/data/"
+          mkdir -p "$profile/config" "$profile/home" "$profile/tmp"
+          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' '  mute: false' '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' > "$profile/config/options.cfg"
+          cp "$engine/binary-source.sha256" "$engine/build-provenance.txt" "$evidence/"
+          cp "$RUNNER_TEMP/game-download/candidate.sha256" "$evidence/"
+          /usr/bin/python3 - "$profile" "$FUEL" "$evidence" <<'PY'
+          import sys,pathlib,hashlib,yaml,json
+          p=pathlib.Path(sys.argv[1])/'user/mods/signal-frontier/Ruleset/30-strategy.rul'
+          old=p.read_bytes()
+          needle=b'    fuelMax: 800\n'
+          assert old.count(needle)==1
+          new=old.replace(needle,('    fuelMax: '+sys.argv[2]+'\n').encode())
+          a,b=yaml.safe_load(old),yaml.safe_load(new)
+          craft=next(c for c in b['crafts'] if c['type']=='STR_SF_RESPONDER')
+          assert craft['speedMax']==950 and craft['fuelMax']==int(sys.argv[2])
+          craft['fuelMax']=800
+          assert a==b
+          p.write_bytes(new)
+          pathlib.Path(sys.argv[3],'overlay.json').write_text(json.dumps({'fuel':int(sys.argv[2]),'before':hashlib.sha256(old).hexdigest(),'after':hashlib.sha256(new).hexdigest(),'only_delta':'STR_SF_RESPONDER.fuelMax'},indent=2))
+          PY
+          export HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp" SDL_AUDIODRIVER=dummy
+          unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
+          cp rdte/portfolio-snapshot/strategic-smoke.sh "$RUNNER_TEMP/flight.sh"
+          cat >> "$RUNNER_TEMP/flight.sh" <<'DRIVER'
+          save_stage() {
+            local label="$1"
+            rm -f "${saves[0]}"
+            xdotool key F5
+            for n in $(seq 1 20); do
+              alive
+              if test -s "${saves[0]}"; then break; fi
+              sleep 0.5
+            done
+            sleep 1
+            cp "${saves[0]}" "$evidence/$label.asav"
+          }
+          step launch-intercept-menu
+          click 575 10
+          snap flight-01-intercept
+          step select-first-responder
+          click 100 160
+          snap flight-02-destination
+          step select-distant-waypoint
+          click 125 200
+          snap flight-03-confirm
+          xdotool key Return
+          sleep 1
+          snap flight-04-launch
+          save_stage flight-launched
+          step advance-five-minute-speed
+          xdotool mousemove 540 264 click 1
+          sleep 2
+          xdotool mousemove 540 235 click 1
+          sleep 0.3
+          snap flight-05-outbound
+          save_stage flight-outbound
+          /usr/bin/python3 - "$evidence" "$FUEL" <<'PY'
+          import pathlib,sys,yaml,json,math
+          p=pathlib.Path(sys.argv[1]); f=int(sys.argv[2])
+          def state(n):
+              g=next(d for d in yaml.safe_load_all((p/n).read_text()) if isinstance(d,dict) and 'bases' in d)
+              c=g['bases'][0]['crafts'][0]
+              return {'craft':c,'time':g.get('time'),'base':{k:g['bases'][0][k] for k in ('lon','lat')}}
+          a,b,c=[state(n) for n in ('strategic-new-game.asav','flight-launched.asav','flight-outbound.asav')]
+          x,y=a['craft'],c['craft']
+          d=math.acos(max(-1,min(1,math.sin(x['lat'])*math.sin(y['lat'])+math.cos(x['lat'])*math.cos(y['lat'])*math.cos(x['lon']-y['lon']))))
+          loss=x['fuel']-y['fuel']
+          report={'initial':a,'launch':b,'outbound':c,'fuel_loss':loss,'angular_movement_deg':math.degrees(d)}
+          (p/'flight-state.json').write_text(json.dumps(report,indent=2))
+          assert x['type']=='STR_SF_RESPONDER' and x['fuel']==f
+          assert b['craft']['status']=='STR_OUT' and y['status']=='STR_OUT'
+          assert d>0.00001 and loss>0 and loss%9==0
+          print('native outbound movement and fuel quantum PASS',loss,math.degrees(d))
+          PY
+          DRIVER
+          timeout --kill-after=5s 110s xvfb-run -a -s '-screen 0 640x400x24' bash "$RUNNER_TEMP/flight.sh" "$engine/openxcom" "$profile" "$evidence"
+      - name: Preserve raw saves and first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: cairn-r14-flight-${{ matrix.fuel }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 30
+          if-no-files-found: warn
