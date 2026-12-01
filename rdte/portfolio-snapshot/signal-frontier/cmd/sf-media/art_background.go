@@ -1,0 +1,95 @@
+// Deterministic source-only scientific-noir diagnostic screens and raw assets.
+// These are still placeholders; the stock engine / readable UI is unverified.
+package main
+
+func screen(w, h, phase int) []byte {
+	result := make([]byte, w*h)
+	if w <= 0 || h <= 0 {
+		return result
+	}
+	cx, cy := w/2, h/2
+	radius := w / 4
+	if h/3 < radius {
+		radius = h / 3
+	}
+	if radius < 4 {
+		radius = 4
+	}
+	r2 := radius * radius
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := byte(0xE9) // deep night blue, valid shade ramp
+			if x%32 == 0 || y%32 == 0 {
+				idx = 0xD8
+			} // context grid
+			if x == 0 || y == 0 || x == w-1 || y == h-1 {
+				idx = 0xB1
+			}
+			dx, dy := x-cx, y-cy
+			d2 := dx*dx + dy*dy
+			// Sonar/signal rings, phase shifts their payload not every decoration.
+			if abs(d2-r2) <= radius {
+				idx = 0x24
+			}
+			if abs(d2-r2/4) <= radius/2 {
+				idx = 0x42
+			}
+			if abs(dx) <= 1 && abs(dy) < radius {
+				idx = 0x21
+			}
+			if abs(dy) <= 1 && abs(dx) < radius {
+				idx = 0x21
+			}
+			// A restrained, bounded star pattern is readable at 1x and deterministic.
+			if (x*37+y*61+phase*101)%997 == 0 {
+				idx = 0x11
+			}
+			// Uncertainty / active source echo. Distinct across phase screens.
+			nodeX := cx + ((phase * 17) % (maxInt(w/2, 1))) - w/4
+			nodeY := cy + ((phase * 11) % (maxInt(h/3, 1))) - h/6
+			if abs(x-nodeX) <= 2 && abs(y-nodeY) <= 2 {
+				idx = 0x33
+			}
+			if abs(x-nodeX) <= 1 && abs(y-nodeY) <= 1 {
+				idx = 0x31
+			}
+			// Lower registration strip, low contrast until controls are composited.
+			if h >= 100 && y >= h-16 {
+				idx = 0xD9
+				if (x+phase*3)%31 < 2 {
+					idx = 0x46
+				}
+			}
+			result[y*w+x] = idx
+		}
+	}
+	return result
+}
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+// Administrative backgrounds use a quiet low-contrast technical panel, not
+// the Geoscape reticle. The small edge registrations distinguish screen roles.
+func baseBackdrop(role int) []byte {
+	b := make([]byte, 320*200)
+	for y := 0; y < 200; y++ {
+		for x := 0; x < 320; x++ {
+			c := byte(0xE9)
+			if y%40 == 0 {
+				c = 0xEA
+			}
+			if x < 3 || x >= 317 || y < 3 || y >= 197 {
+				c = 0xB3
+			}
+			if x >= 5 && x < 5+role*5 && y >= 193 && y <= 195 {
+				c = 0xD5
+			}
+			b[y*320+x] = c
+		}
+	}
+	return b
+}
