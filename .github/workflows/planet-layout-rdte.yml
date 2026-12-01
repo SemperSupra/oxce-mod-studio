@@ -1,0 +1,100 @@
+name: Cairn planet layout native bakeoff
+on:
+  pull_request:
+    paths:
+      - 'rdte/planet-layout/**'
+      - '.github/workflows/planet-layout-rdte.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: planet-layout-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  planet:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [rifted-continents, island-arcs, crescent-supercontinent]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-stock
+          run-id: 46673546469
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/engine-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 46673546469
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/game-download
+      - name: Install public runtime dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev xvfb xauth imagemagick unzip xdotool python3-yaml
+      - name: Generate and verify native planet assets in isolated game profile
+        env:
+          LAYOUT: ${{ matrix.layout }}
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/engine"
+          profile="$RUNNER_TEMP/profile"
+          evidence="$RUNNER_TEMP/evidence"
+          mkdir -p "$engine" "$profile" "$evidence"
+          echo 'c8ecc5a2647a7120628244005287b7922f6504fbad55ff5bb16b241b9e024971  engine-bundle.tar.gz' | (cd "$RUNNER_TEMP/engine-download"; sha256sum -c -)
+          tar -xzf "$RUNNER_TEMP/engine-download/engine-bundle.tar.gz" -C "$engine"
+          echo '015971fe888e143bbe0265f66799bc42c042de8424783427510a47e9a61a2c3f  openxcom' | (cd "$engine"; sha256sum -c -)
+          echo '17b731e2dd60d200e6106c4f651f59c9f442f13e68a4212c6f2cdc677445e864  signal-frontier-source.zip' | (cd "$RUNNER_TEMP/game-download"; sha256sum -c -)
+          unzip -q "$RUNNER_TEMP/game-download/signal-frontier-source.zip" -d "$profile"
+          test ! -e "$profile/data/UFO"
+          test ! -e "$profile/data/TFTD"
+          cp -a "$engine/data/common" "$engine/data/standard" "$profile/data/"
+          node rdte/planet-layout/generate.mjs "$LAYOUT" "$profile/data/SF_ORIGINAL/GEODATA/PALETTES.DAT" "$evidence/layout"
+          node rdte/planet-layout/generate.mjs "$LAYOUT" "$profile/data/SF_ORIGINAL/GEODATA/PALETTES.DAT" "$RUNNER_TEMP/repeat-layout"
+          diff -qr "$evidence/layout" "$RUNNER_TEMP/repeat-layout"
+          test "$(wc -c < "$evidence/layout/TEXTURE.DAT")" = 18432
+          test "$(wc -c < "$evidence/layout/PALETTES.DAT")" = 3870
+          # Replace the exact existing globe node, rather than depending on
+          # rule file ordering. The old triangle must not survive.
+          python3 - "$profile/user/mods/signal-frontier/Ruleset/11-display.rul" "$evidence/layout/12-planet.rul" <<'PY'
+          import pathlib, re, sys, yaml
+          target, generated=map(pathlib.Path,sys.argv[1:])
+          old=target.read_text()
+          new=generated.read_text()
+          pattern=r"(?m)^globe:\n[\s\S]*?(?=^musics:)"
+          match=re.search(pattern,old)
+          assert match and len(yaml.safe_load(match.group())["globe"]["polygons"])==1
+          result=re.sub(pattern,lambda _:new+"\n",old,count=1)
+          expected=yaml.safe_load(new)["globe"]
+          actual=yaml.safe_load(result)["globe"]
+          assert actual==expected and len(actual["polygons"])>1000
+          assert result.replace(new+"\n",match.group(),1)==old
+          target.write_text(result)
+          PY
+          cp "$profile/user/mods/signal-frontier/Ruleset/11-display.rul" "$evidence/layout/effective-display.rul"
+          cp "$evidence/layout/TEXTURE.DAT" "$profile/data/SF_ORIGINAL/GEOGRAPH/"
+          cp "$evidence/layout/PALETTES.DAT" "$profile/data/SF_ORIGINAL/GEODATA/"
+          (cd "$evidence/layout"; sha256sum 12-planet.rul TEXTURE.DAT PALETTES.DAT > native-assets.sha256)
+          mkdir -p "$profile/config" "$profile/home" "$profile/tmp"
+          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' '  mute: false' '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' > "$profile/config/options.cfg"
+          cp "$profile/config/options.cfg" "$evidence/"
+          cp "$engine/binary-source.sha256" "$engine/build-provenance.txt" "$evidence/"
+          cp "$RUNNER_TEMP/game-download/candidate.sha256" "$evidence/"
+          export HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp" SDL_AUDIODRIVER=dummy
+          unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
+          timeout --kill-after=5s 110s xvfb-run -a -s '-screen 0 640x400x24' bash rdte/planet-layout/native-probe.sh "$engine/openxcom" "$profile" "$evidence"
+      - name: Retain original layout and actual native evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: planet-${{ matrix.layout }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 30
+          if-no-files-found: warn
