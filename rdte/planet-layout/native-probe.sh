@@ -55,8 +55,8 @@ snap strategic-ocean-result
 xdotool key Escape
 sleep 1
 snap strategic-ocean-dismissed
-step select-land-near-globe-center
-click 260 202
+step select-land-outside-old-triangle
+click 320 205
 snap strategic-04-base-name
 step enter-base-name
 xdotool type --clearmodifiers --delay 70 'RDTE Outpost'
@@ -90,9 +90,20 @@ assert len(b["facilities"])==5, "wrong facility count"
 assert len(b["soldiers"])==4, "wrong roster count"
 assert b["scientists"]==4, "wrong scientist count"
 assert len(b["crafts"])==1, "wrong craft count"
-assert abs(b["lat"])<0.08 and min(abs(b["lon"]),abs(b["lon"]-6.28318530718))<0.08, "base not at intended land site"
+assert abs(b["lat"])<0.08 and 0.25<b["lon"]<0.5, "base not at intended land site outside former triangle"
 state={"lon":b["lon"],"lat":b["lat"],"base":b["name"],"facilities":len(b["facilities"]),"scientists":b["scientists"],"soldiers":len(b["soldiers"]),"crafts":len(b["crafts"]),"funds":g.get("funds")}
 with open(sys.argv[2],"w") as f: json.dump(state,f,indent=2)
 print(json.dumps(state))
 PY
 echo 'strategic_new_game=PASS' >> "$evidence/strategic-result.txt"
+step rotate-geoscape
+xdotool keydown Right
+sleep 1.4
+xdotool keyup Right
+sleep 1
+snap strategic-06-rotated
+xdotool keydown Right
+sleep 1.4
+xdotool keyup Right
+sleep 1
+snap strategic-07-rotated

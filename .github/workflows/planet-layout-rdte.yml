@@ -61,7 +61,24 @@ jobs:
           diff -qr "$evidence/layout" "$RUNNER_TEMP/repeat-layout"
           test "$(wc -c < "$evidence/layout/TEXTURE.DAT")" = 18432
           test "$(wc -c < "$evidence/layout/PALETTES.DAT")" = 3870
-          cp "$evidence/layout/12-planet.rul" "$profile/user/mods/signal-frontier/Ruleset/"
+          # Replace the exact existing globe node, rather than depending on
+          # rule file ordering. The old triangle must not survive.
+          python3 - "$profile/user/mods/signal-frontier/Ruleset/11-display.rul" "$evidence/layout/12-planet.rul" <<'PY'
+          import pathlib, re, sys, yaml
+          target, generated=map(pathlib.Path,sys.argv[1:])
+          old=target.read_text()
+          new=generated.read_text()
+          pattern=r"(?m)^globe:\n[\s\S]*?(?=^musics:)"
+          match=re.search(pattern,old)
+          assert match and len(yaml.safe_load(match.group())["globe"]["polygons"])==1
+          result=re.sub(pattern,lambda _:new+"\n",old,count=1)
+          expected=yaml.safe_load(new)["globe"]
+          actual=yaml.safe_load(result)["globe"]
+          assert actual==expected and len(actual["polygons"])>1000
+          assert result.replace(new+"\n",match.group(),1)==old
+          target.write_text(result)
+          PY
+          cp "$profile/user/mods/signal-frontier/Ruleset/11-display.rul" "$evidence/layout/effective-display.rul"
           cp "$evidence/layout/TEXTURE.DAT" "$profile/data/SF_ORIGINAL/GEOGRAPH/"
           cp "$evidence/layout/PALETTES.DAT" "$profile/data/SF_ORIGINAL/GEODATA/"
           (cd "$evidence/layout"; sha256sum 12-planet.rul TEXTURE.DAT PALETTES.DAT > native-assets.sha256)
