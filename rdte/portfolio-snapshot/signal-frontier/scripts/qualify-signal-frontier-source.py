@@ -46,7 +46,8 @@ def production_source_inputs(repo, names, mod_input):
     additional local packages, non-Go build inputs or embedded assets arrive.
     """
     shared = repo / "pkg" / "oxceasset"
-    required = {repo / "go.mod", shared / "pck.go", shared / "stock-visual-profiles.json"}
+    required = {repo / "go.mod", shared / "pck.go", shared / "stock-visual-profiles.json",
+                repo / "tools/planet-layout/generate.mjs"}
     if not all(p.is_file() for p in required):
         raise RuntimeError("missing shared generator source or module declaration")
     inputs = ({p for name in names for p in (repo / "cmd" / name).glob("*.go")}
@@ -59,10 +60,55 @@ def production_source_inputs(repo, names, mod_input):
     return sorted(inputs)
 
 
+PLANET_LAYOUTS = ("rifted-continents", "island-arcs", "crescent-supercontinent")
+PLANET_PLACEHOLDER = b"""globe:
+  countryColor: 206
+  baseColor: 181
+  oceanPalette: 12
+  polygons:
+    - [0, -15, -15, 15, -15, 0, 15]
+  textures:
+    - id: 0
+      terrain: []
+"""
+
+
+def apply_planet_overlay(mod, resources, generated):
+    """Replace the exact old globe node in the fresh staged copy only."""
+    display = mod / "Ruleset/11-display.rul"
+    texture = resources / "GEOGRAPH/TEXTURE.DAT"
+    palette = resources / "GEODATA/PALETTES.DAT"
+    paths = [display, texture, palette, generated / "12-planet.rul",
+             generated / "TEXTURE.DAT", generated / "PALETTES.DAT"]
+    if not all(p.is_file() and not p.is_symlink() for p in paths):
+        raise RuntimeError("missing or nonregular planet stage input")
+    old = display.read_bytes()
+    node = (generated / "12-planet.rul").read_bytes()
+    new_texture = (generated / "TEXTURE.DAT").read_bytes()
+    new_palette = (generated / "PALETTES.DAT").read_bytes()
+    old_palette = palette.read_bytes()
+    if old.count(PLANET_PLACEHOLDER) != 1 or old.count(b"\nglobe:\n") != 1:
+        raise RuntimeError("unexpected existing globe; refuse silent overwrite")
+    if node.count(b"\nglobe:\n") != 1 or node.count(b"    - [") < 1000 or not node.endswith(b"\n"):
+        raise RuntimeError("invalid generated planet node")
+    if len(new_texture) != 18 * 32 * 32 or len(new_palette) != 3870 or len(old_palette) != 3870:
+        raise RuntimeError("invalid generated planet media dimensions")
+    if new_palette[:192*3] != old_palette[:192*3] or new_palette[224*3:] != old_palette[224*3:]:
+        raise RuntimeError("planet palette changed non-ocean indices")
+    if any(v > 63 for v in new_palette[192*3:224*3]):
+        raise RuntimeError("invalid RGB6 ocean ramp")
+    display.write_bytes(old.replace(PLANET_PLACEHOLDER, node + b"\n", 1))
+    texture.write_bytes(new_texture)
+    palette.write_bytes(new_palette)
+    return {p.name: sha(p.read_bytes()) for p in (display, texture, palette)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path, help="new output directory outside the repository")
     parser.add_argument("--go", default="go", help="Go compiler executable, version 1.22 or later")
+    parser.add_argument("--node", default="node", help="Node.js 18+ authoring executable")
+    parser.add_argument("--planet-layout", choices=PLANET_LAYOUTS, default="rifted-continents")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
     out = args.out.absolute()
@@ -74,6 +120,10 @@ def main():
     check = subprocess.run([args.go, "version"], env=env, capture_output=True, text=True)
     if check.returncode or not check.stdout.startswith("go version go"):
         parser.error("--go must identify the Go compiler; the selected executable failed its version check")
+    env.update(NODE_OPTIONS="", NODE_PATH="")
+    node_version = subprocess.run([args.node, "--version"], env=env, capture_output=True, text=True)
+    if node_version.returncode or not node_version.stdout.startswith("v"):
+        parser.error("--node must identify a usable Node.js compiler/runtime")
     out.mkdir(parents=True)
     logs, bins, work, source = [out / p for p in ("logs", "bin", "work", "source")]
     for p in (logs, bins, work, source):
@@ -136,11 +186,26 @@ def main():
     run("generate-base-map", [exe["sf-base-map"], "-out", resources / "MAPS/SFBASE00.MAP"])
     # Owner-directed first-party source is already admitted by the owning DLE.
     # Bind every output to the exact generator and authored-source byte set.
+    planet, planet_repeat = work / "planet", work / "planet-repeat"
+    planet_cmd = [args.node, repo / "tools/planet-layout/generate.mjs", args.planet_layout,
+                  resources / "GEODATA/PALETTES.DAT"]
+    run("generate-planet", planet_cmd + [planet])
+    run("generate-planet-repeat", planet_cmd + [planet_repeat])
+    for name in ("12-planet.rul", "TEXTURE.DAT", "PALETTES.DAT", "metrics.json", "map.svg"):
+        if (planet / name).read_bytes() != (planet_repeat / name).read_bytes():
+            raise RuntimeError("planet generation is not reproducible: " + name)
+    planet_metrics = json.loads((planet / "metrics.json").read_text())
+    if planet_metrics["id"] != args.planet_layout:
+        raise RuntimeError("planet layout identity mismatch")
+    report["planetLayout"] = {"id": args.planet_layout, "nodeVersion": node_version.stdout.strip(),
+                              "metrics": planet_metrics, "assets": apply_planet_overlay(mod, resources, planet),
+                              "nativeGameplay": "NOT_RUN"}
+    save_report()
     inputs = production_source_inputs(repo, names, mod_input)
     provenance = [{"path": p.relative_to(repo).as_posix(), "sha256": sha(p.read_bytes())} for p in inputs]
     provenance_digest = sha(json.dumps(provenance, sort_keys=True, separators=(",", ":")).encode())
     (out / "source-provenance.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
-    ledger = {"format": "signal-frontier/owner-source-ledger/v1", "files": [{"path": p.relative_to(source).as_posix(), "origin": "OWNER_DIRECTED_ORIGINAL", "sourceRef": "owner-source-byte-set:sha256:" + provenance_digest} for p in sorted(source.rglob("*")) if p.is_file()]}
+    ledger = {"format": "signal-frontier/owner-source-ledger/v1", "files": [{"path": p.relative_to(source).as_posix(), "origin": "OWNER_DIRECTED_ORIGINAL", "sourceRef": "owner-source-byte-set:sha256:" + provenance_digest + ":planet-layout:" + args.planet_layout} for p in sorted(source.rglob("*")) if p.is_file()]}
     ledger_path, admission = out / "owner-source-ledger.json", out / "admission.json"
     ledger_path.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
     run("inventory", [exe["sf-master-index"], "-source", source, "-ledger", ledger_path, "-out", admission])

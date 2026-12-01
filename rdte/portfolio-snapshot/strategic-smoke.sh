@@ -41,8 +41,8 @@ step select-beginner-and-accept
 click 320 82
 click 238 344
 snap strategic-03-geoscape-site
-step select-globe-center
-click 256 200
+step select-land-outside-old-triangle
+click 320 205
 snap strategic-04-base-name
 step enter-base-name
 xdotool type --clearmodifiers --delay 70 'RDTE Outpost'
@@ -76,7 +76,8 @@ assert len(b["facilities"])==5, "wrong facility count"
 assert len(b["soldiers"])==4, "wrong roster count"
 assert b["scientists"]==4, "wrong scientist count"
 assert len(b["crafts"])==1, "wrong craft count"
-state={"base":b["name"],"facilities":len(b["facilities"]),"scientists":b["scientists"],"soldiers":len(b["soldiers"]),"crafts":len(b["crafts"]),"funds":g.get("funds")}
+assert abs(b["lat"])<0.08 and 0.25<b["lon"]<0.5, "base not at intended new land site"
+state={"lon":b["lon"],"lat":b["lat"],"base":b["name"],"facilities":len(b["facilities"]),"scientists":b["scientists"],"soldiers":len(b["soldiers"]),"crafts":len(b["crafts"]),"funds":g.get("funds")}
 with open(sys.argv[2],"w") as f: json.dump(state,f,indent=2)
 print(json.dumps(state))
 PY

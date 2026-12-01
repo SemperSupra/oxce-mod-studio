@@ -32,6 +32,7 @@ jobs:
           export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOWORK=off GOENV=off GOFLAGS=''
           go test -race ./cmd/sf-media
           go vet ./...
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
           set +e
           python3 scripts/qualify-signal-frontier-source.py --out "$RUNNER_TEMP/sf-stage"
           rc=$?
@@ -56,6 +57,8 @@ jobs:
             ${{ runner.temp }}/sf-stage/candidate.sha256
             ${{ runner.temp }}/sf-stage/pipeline-receipt.json
             ${{ runner.temp }}/sf-stage/source-provenance.json
+            ${{ runner.temp }}/sf-stage/work/planet/metrics.json
+            ${{ runner.temp }}/sf-stage/work/planet/map.svg
             ${{ runner.temp }}/sf-stage/logs/
           retention-days: 30
           if-no-files-found: warn
