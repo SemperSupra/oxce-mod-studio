@@ -1,0 +1,221 @@
+name: Public portfolio snapshot RDTE
+on:
+  pull_request:
+    paths:
+      - 'rdte/portfolio-snapshot/**'
+      - '.github/workflows/portfolio-snapshot-rdte.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portfolio-snapshot-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  game-source:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23'
+          cache: false
+      - name: Build original game generators and stage actual candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rdte/portfolio-snapshot/signal-frontier
+          export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOWORK=off GOENV=off GOFLAGS=''
+          go vet ./...
+          set +e
+          python3 scripts/qualify-signal-frontier-source.py --out "$RUNNER_TEMP/sf-stage"
+          rc=$?
+          set -e
+          echo "source_pipeline_exit=$rc"
+          test "$rc" = 0 || test "$rc" = 3
+          cd "$RUNNER_TEMP/sf-stage"
+          test -s signal-frontier-source.zip
+          sha256sum signal-frontier-source.zip > candidate.sha256
+          cat pipeline-receipt.json
+          if [ "$rc" = 3 ]; then
+            test ! -e signal-frontier-mission-source.zip
+            echo "Mission source gate BLOCKED; diagnostic startup only" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Retain game package and source-stage evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: sf-source-stage
+          path: |
+            ${{ runner.temp }}/sf-stage/signal-frontier-source.zip
+            ${{ runner.temp }}/sf-stage/candidate.sha256
+            ${{ runner.temp }}/sf-stage/pipeline-receipt.json
+            ${{ runner.temp }}/sf-stage/source-provenance.json
+            ${{ runner.temp }}/sf-stage/logs/
+          retention-days: 30
+          if-no-files-found: warn
+  engine:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [stock, modlab]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Prepare public build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config git libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev
+      - name: Build an exact public corresponding-source tree
+        env:
+          VARIANT: ${{ matrix.variant }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          up=668880bb756852f0734cfe92e438e400080a2f4d
+          src="$RUNNER_TEMP/engine-source"
+          out="$RUNNER_TEMP/engine-output"
+          mkdir -p "$src" "$out/data" "$RUNNER_TEMP/upstream"
+          git -C "$RUNNER_TEMP/upstream" init
+          git -C "$RUNNER_TEMP/upstream" fetch --no-tags --depth=1 https://github.com/MeridianOXC/OpenXcom.git "$up"
+          test "$(git -C "$RUNNER_TEMP/upstream" rev-parse FETCH_HEAD)" = "$up"
+          git -C "$RUNNER_TEMP/upstream" archive FETCH_HEAD | tar -xf - -C "$src"
+          if [ "$VARIANT" = modlab ]; then
+            for p in src/CMakeLists.txt src/Engine/CompileObserver.h src/Engine/FileMap.cpp src/Engine/FileMap.h src/Engine/Game.cpp src/main.cpp; do
+              install -m 644 "rdte/portfolio-snapshot/modlab/$p" "$src/$p"
+            done
+          fi
+          test ! -e "$src/.git"
+          tar --sort=name -czf "$out/corresponding-source.tar.gz" -C "$src" .
+          {
+            echo "public_snapshot=$(git rev-parse HEAD)"
+            echo "public_upstream=$up"
+            echo "variant=$VARIANT"
+            echo "runner_image=$ImageOS:$ImageVersion"
+            cmake --version
+            c++ --version
+            dpkg-query -W build-essential cmake ninja-build libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev
+          } > "$out/build-provenance.txt"
+          cmake -S "$src" -B "$RUNNER_TEMP/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_PACKAGE=OFF -DDEV_BUILD=OFF -DOPENXCOM_VERSION_GIT="$VARIANT-$up" > "$out/configure.log" 2>&1
+          cmake --build "$RUNNER_TEMP/build" --parallel 4 > "$out/build.log" 2>&1
+          install -m 755 "$RUNNER_TEMP/build/bin/openxcom" "$out/openxcom"
+          cp -a "$src/bin/common" "$src/bin/standard" "$out/data/"
+          test ! -e "$out/data/UFO"
+          test ! -e "$out/data/TFTD"
+          readelf -h "$out/openxcom" > "$out/elf.txt"
+          ldd "$out/openxcom" > "$out/ldd.txt"
+          ! grep -q 'not found' "$out/ldd.txt"
+          (cd "$out"; sha256sum openxcom corresponding-source.tar.gz > binary-source.sha256)
+          tar -czf "$RUNNER_TEMP/engine-bundle.tar.gz" -C "$out" .
+          (cd "$RUNNER_TEMP"; sha256sum engine-bundle.tar.gz > engine-bundle.sha256)
+      - name: Retain exact binary and GPL corresponding source
+        if: success()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: engine-${{ matrix.variant }}
+          path: |
+            ${{ runner.temp }}/engine-bundle.tar.gz
+            ${{ runner.temp }}/engine-bundle.sha256
+          retention-days: 30
+          if-no-files-found: error
+      - name: Retain first build failure or successful build evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: build-evidence-${{ matrix.variant }}
+          path: |
+            ${{ runner.temp }}/engine-output/*.log
+            ${{ runner.temp }}/engine-output/*.txt
+            ${{ runner.temp }}/engine-output/*.sha256
+          retention-days: 30
+          if-no-files-found: warn
+  diagnostic:
+    needs: [game-source, engine]
+    if: always() && needs.game-source.result == 'success'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: stock
+            observer: 'off'
+          - variant: modlab
+            observer: 'off'
+          - variant: modlab
+            observer: 'on'
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-${{ matrix.variant }}
+          path: ${{ runner.temp }}/engine-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          path: ${{ runner.temp }}/game-download
+      - name: Install public runtime dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev xvfb xauth imagemagick unzip
+      - name: Execute actual Signal Frontier diagnostic in isolated profile
+        env:
+          VARIANT: ${{ matrix.variant }}
+          OBSERVER: ${{ matrix.observer }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/engine"
+          profile="$RUNNER_TEMP/profile"
+          evidence="$RUNNER_TEMP/native-evidence"
+          mkdir -p "$engine" "$profile" "$evidence"
+          (cd "$RUNNER_TEMP/engine-download"; sha256sum -c engine-bundle.sha256)
+          tar -xzf "$RUNNER_TEMP/engine-download/engine-bundle.tar.gz" -C "$engine"
+          (cd "$engine"; sha256sum -c binary-source.sha256)
+          (cd "$RUNNER_TEMP/game-download"; sha256sum -c candidate.sha256)
+          unzip -q "$RUNNER_TEMP/game-download/signal-frontier-source.zip" -d "$profile"
+          test -s "$profile/user/mods/signal-frontier/metadata.yml"
+          test -d "$profile/data/SF_ORIGINAL"
+          test ! -e "$profile/data/UFO"
+          test ! -e "$profile/data/TFTD"
+          cp -a "$engine/data/common" "$engine/data/standard" "$profile/data/"
+          mkdir -p "$profile/config" "$profile/home" "$profile/tmp"
+          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' '  mute: true' '  playIntro: false' '  lazyLoadResources: true' > "$profile/config/options.cfg"
+          cp "$profile/config/options.cfg" "$evidence/initial-options.cfg"
+          cp "$engine/binary-source.sha256" "$engine/build-provenance.txt" "$evidence/"
+          cp "$RUNNER_TEMP/game-download/candidate.sha256" "$RUNNER_TEMP/game-download/pipeline-receipt.json" "$evidence/"
+          export HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp" SDL_AUDIODRIVER=dummy
+          unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
+          if [ "$OBSERVER" = on ]; then export OXCE_COMPILE_TRACE="$evidence/trace.jsonl"; fi
+          export EVIDENCE="$evidence"
+          ldd "$engine/openxcom" > "$evidence/runtime-ldd.txt"
+          ! grep -q 'not found' "$evidence/runtime-ldd.txt"
+          set +e
+          timeout --kill-after=5s 30s xvfb-run -a bash -c '"$@" > "$EVIDENCE/stdout-stderr.log" 2>&1 & pid=$!; sleep 6; import -window root "$EVIDENCE/screen.png" || true; wait "$pid"' sh "$engine/openxcom" -data "$profile/data" -user "$profile/user" -config "$profile/config"
+          rc=$?
+          set -e
+          printf 'variant=%s\nobserver=%s\nprocess_exit=%s\n' "$VARIANT" "$OBSERVER" "$rc" > "$evidence/result.txt"
+          find "$profile/user" -type f -iname '*openxcom*.log' -exec cp '{}' "$evidence/engine.log" \;
+          if [ -f "$evidence/engine.log" ] && grep -q 'Loading ended.' "$evidence/engine.log" && ! grep -qi '\[FATAL\]' "$evidence/engine.log" && { [ "$rc" = 0 ] || [ "$rc" = 124 ]; }; then
+            echo 'startup=LOAD_MARKER_REACHED' >> "$evidence/result.txt"
+          else
+            echo 'startup=NOT_QUALIFIED' >> "$evidence/result.txt"
+          fi
+          echo 'tactical_mission=NOT_RUN' >> "$evidence/result.txt"
+          cat "$evidence/result.txt"
+          if [ "$OBSERVER" = on ]; then test -s "$evidence/trace.jsonl"; fi
+          grep -qx 'startup=LOAD_MARKER_REACHED' "$evidence/result.txt"
+      - name: Retain native diagnostic and first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: native-${{ matrix.variant }}-${{ matrix.observer }}
+          path: ${{ runner.temp }}/native-evidence/
+          retention-days: 30
+          if-no-files-found: warn
