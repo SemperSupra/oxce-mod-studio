@@ -1,0 +1,70 @@
+name: Public Signal Frontier source build RDTE
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/signal-frontier-source-rdte.yml"
+      - "rdte/signal-frontier-source/**"
+permissions:
+  contents: read
+concurrency:
+  group: sf-source-rdte-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  source-build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23'
+          cache: false
+      - name: Build original game generators and stage reproducible source
+        id: source
+        working-directory: rdte/signal-frontier-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/signal-frontier-source"
+          set +e
+          python3 scripts/qualify-signal-frontier-source.py --out "$out" > "$RUNNER_TEMP/sf-build.stdout" 2> "$RUNNER_TEMP/sf-build.stderr"
+          rc=$?
+          set -e
+          printf 'exit=%s\n' "$rc" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/sf-evidence"
+          cp "$RUNNER_TEMP"/sf-build.{stdout,stderr} "$RUNNER_TEMP/sf-evidence/"
+          if [ -d "$out" ]; then
+            for name in pipeline-receipt.json source-provenance.json owner-source-ledger.json admission.json logs signal-frontier-source.zip signal-frontier-mission-source.zip; do
+              if [ -e "$out/$name" ]; then cp -a "$out/$name" "$RUNNER_TEMP/sf-evidence/"; fi
+            done
+          fi
+          printf '%s\n' "$rc" > "$RUNNER_TEMP/sf-evidence/pipeline-exit.txt"
+          git rev-parse HEAD > "$RUNNER_TEMP/sf-evidence/public-source.txt"
+          cat "$RUNNER_TEMP/sf-build.stdout" "$RUNNER_TEMP/sf-build.stderr"
+          if [ "$rc" != 0 ] && [ "$rc" != 3 ]; then exit "$rc"; fi
+          test -s "$out/signal-frontier-source.zip"
+          cmp "$out/signal-frontier-source.zip" "$out/signal-frontier-repeat.zip"
+          if [ "$rc" = 3 ]; then test ! -e "$out/signal-frontier-mission-source.zip"; fi
+          (cd "$RUNNER_TEMP/sf-evidence" && sha256sum signal-frontier-source.zip > SHA256SUMS)
+      - name: Upload source build artifacts and first failures
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: signal-frontier-source-rdte-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sf-evidence/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Report strict mission gate separately
+        if: steps.source.outcome == 'success'
+        env:
+          PIPELINE_EXIT: ${{ steps.source.outputs.exit }}
+        run: |
+          if [ "$PIPELINE_EXIT" = 3 ]; then
+            echo "Source archive built reproducibly; strict mission source gate BLOCKED; native gameplay NOT_RUN." >> "$GITHUB_STEP_SUMMARY"
+            exit 3
+          fi
+          test "$PIPELINE_EXIT" = 0
+          echo "Source gate passed; native gameplay NOT_RUN." >> "$GITHUB_STEP_SUMMARY"

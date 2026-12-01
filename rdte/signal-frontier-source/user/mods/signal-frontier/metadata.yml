@@ -1,0 +1,11 @@
+id: signal-frontier
+name: "Signal Frontier"
+version: "0.1.0-dev"
+author: "Signal Frontier original development project"
+description: "Original standalone OXCE master; first playable mission under construction."
+isMaster: true
+master: ""
+reservedSpace: 1
+requiredExtendedVersion: "8.6"
+loadResources:
+  - SF_ORIGINAL

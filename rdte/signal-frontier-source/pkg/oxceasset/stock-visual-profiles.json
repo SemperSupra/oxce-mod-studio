@@ -1,0 +1,53 @@
+{
+  "schema": "oxce/stock-visual-profiles/v1",
+  "engine": "MeridianOXC/OpenXcom@668880bb756852f0734cfe92e438e400080a2f4d",
+  "profiles": {
+    "classic-ufo": {
+      "paletteDirectory": "bin/common/Palettes/UFO-JASC",
+      "paletteTree": "4184a561c28d43deffbc8cac303f7447231a3eae",
+      "authoringSafeDirectory": "bin/common/Palettes/UFO-JASC-SAFE",
+      "authoringSafeTree": "46b34b9626f3da3e3886c0b14507413d6afa8d38",
+      "interfaceRules": "bin/standard/xcom1/interfaces.rul",
+      "interfaceBlob": "3de5824c85eab5b871535ae91914e1be139d35d2"
+    },
+    "classic-tftd": {
+      "paletteDirectory": "bin/common/Palettes/TFTD-JASC",
+      "paletteTree": "f155f148667ddf39ad3bc0379c9a884891e48b97",
+      "authoringSafeDirectory": "bin/common/Palettes/TFTD-JASC-SAFE",
+      "authoringSafeTree": "b9b68b628f282b950c629b9f18186d5f87204386",
+      "interfaceRules": "bin/standard/xcom2/interfaces.rul",
+      "interfaceBlob": "b700da9af96a3d4f3f61c154ea182e1cf2bbaed6"
+    }
+  },
+  "ufoRuntimeBankOrder": ["PAL_GEOSCAPE", "PAL_BASESCAPE", "PAL_GRAPHS", "PAL_UFOPAEDIA", "PAL_BATTLEPEDIA"],
+  "font": {
+    "name": "Font.dat",
+    "provider": "stock OXCE common resource layer",
+    "sourceDirectory": "bin/common/Language",
+    "runtimeDirectory": "common/Language",
+    "files": {
+      "Font.dat": "441846b314bc59c3d152fb7c056162e6610642e8",
+      "FontBig.png": "704d136837cdf9786dd7fc1b95a3e3d5fb7aab81",
+      "FontBig_jp.png": "c728909d5e11670be857596f3f8294f26e159a8f",
+      "FontBig_ko.png": "d42a8fb7acf3478dd9ea71e4a95a0b08da06a91d",
+      "FontBig_zh-TW.png": "b02583a48551cf23225020d4df57e2f3b93be297",
+      "FontGeoBig.png": "cc5b347e8f3779ce10ed106e575e81c391ff6169",
+      "FontGeoBig_jp.png": "66c0df5b0bc191edc1d5d8ab2efaefd9dd08e434",
+      "FontGeoBig_ko.png": "f11e9b16ed9c21f3335ab18021b0d376ea0646be",
+      "FontGeoSmall.png": "553fc44271f3fa1c2276fb7fa2b2d97d9a741855",
+      "FontGeoSmall_jp.png": "8fdc5539d1d7a86ad12fcaadb73dc1185d3ce4bb",
+      "FontGeoSmall_ko.png": "eed8ef76c971e070a231ac140ff998907f6dd5da",
+      "FontGeoSmall_zh-TW.png": "e49e8b4c4cd960f5df4d9b5be24e688dc52a52e1",
+      "FontSmall.png": "f6ef7f1cf376fa3a1f7f00219dd9df711f9b1732",
+      "FontSmall_jp.png": "3fc46d7ed9f611c8a8fdbae3c21f32ffc4ce6caa",
+      "FontSmall_ko.png": "268cb00b20facac5daba0135c829e53c0ba9d368",
+      "FontSmall_zh-TW.png": "49eafe83e105d38d90008943e40fdf2c2c859417"
+    },
+    "defaultCells": {
+      "FONT_BIG": [16, 16, 0],
+      "FONT_SMALL": [8, 9, -1],
+      "FONT_GEO_BIG": [5, 9, 1],
+      "FONT_GEO_SMALL": [5, 7, 1]
+    }
+  }
+}
