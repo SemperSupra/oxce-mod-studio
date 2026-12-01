@@ -83,7 +83,11 @@ jobs:
       - name: Install pinned Perfetto experiment dependency
         run: |
           mkdir -p .out/trace-evidence
-          python3 -m pip install --disable-pip-version-check 'perfetto==0.16.0' --report .out/trace-evidence/install.json
+          set -o pipefail
+          python3 -m pip --version > .out/trace-evidence/pip-version.txt
+          python3 -m pip download --no-deps --dest .out/trace-evidence perfetto==0.16.0 2>&1 | tee .out/trace-evidence/acquisition.log
+          sha256sum .out/trace-evidence/perfetto-* > .out/trace-evidence/package-sha256.txt
+          python3 -m pip install --user --disable-pip-version-check .out/trace-evidence/perfetto-*.whl 2>&1 | tee .out/trace-evidence/install.log
           python3 -m pip freeze > .out/trace-evidence/dependencies.txt
       - name: Import recorded compile wall-clock events and query exact counts
         run: python3 rdte/native-audio-inspection/trace_bakeoff.py
@@ -120,7 +124,10 @@ jobs:
           mkdir -p .out/visual-evidence .out/packages
           python3 -m pip download --no-deps --dest .out/packages airtest==1.4.3
           echo '6208e83ca8d3618e32b8eee23b3e857a0077cd59accf158dd567a81df2a3b84c  .out/packages/airtest-1.4.3.tar.gz' | sha256sum --check
-          python3 -m pip install .out/packages/airtest-1.4.3.tar.gz --report .out/visual-evidence/install.json
+          set -o pipefail
+          python3 -m pip --version > .out/visual-evidence/pip-version.txt
+          sha256sum .out/packages/airtest-1.4.3.tar.gz > .out/visual-evidence/package-sha256.txt
+          python3 -m pip install --user --disable-pip-version-check .out/packages/airtest-1.4.3.tar.gz 2>&1 | tee .out/visual-evidence/install.log
           python3 -m pip freeze > .out/visual-evidence/dependencies.txt
       - name: Compare actual Airtest and OpenCV on public native screenshot corpus
         run: python3 rdte/native-audio-inspection/visual_bakeoff.py
