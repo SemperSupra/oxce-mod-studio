@@ -1,0 +1,25 @@
+# OXCE ModStudio — asset inspector R0
+
+Read-only engineering candidate. Select an extracted standalone game or mod resource folder. The browser and JSON CLI use one host-neutral inspection core. No uploads, source modifications, server-side parsing, engine launches, or effective VFS resolution. Use a trusted/quiescent checkout; the CLI is not a concurrent filesystem security sandbox. The folder picker can only inspect bytes supplied by the browser. The initial prototype uses English interface labels.
+
+## Run the browser
+
+Extract this package, then from its folder run `python3 -m http.server 8765 --bind 127.0.0.1`. Open `http://127.0.0.1:8765/index.html` in a recent Chromium browser. Select the extracted mod or game folder. Filter by format or path; select an asset. For sprite frames, enter the actual asset dimensions (32×40 is an initial example, not universal), frame index and an explicit palette bank. For LOFT, choose the raw template index. Close the local server with Ctrl+C. The local server only serves the workbench, not the mod data.
+
+## JSON automation and agent interface (Node 22+)
+
+```
+node cli.mjs capabilities
+node cli.mjs inventory /path/to/extracted-mod
+node cli.mjs inspect /path/to/extracted-mod data/SF_ORIGINAL/UNITS/SFSURVEY.PCK 32 40 32
+node cli.mjs inspect /path/to/extracted-mod data/SF_ORIGINAL/GEODATA/PALETTES.DAT 32 40 0 1
+node --test test.mjs
+```
+
+All responses carry schema version and source-only evidence grade, or a controlled JSON error with exit 2. A source SHA256 identifies each inspected asset; PCK includes the TAB identity. 32-bit TAB frames only; files without a TAB are inventory-only. No implied native frame dimensions or effective palette. PNG header inspection is not full PNG validation; browser decode is separate. CAT supports the named RIFF PCM layout, not all historical CAT variants. MAP/MCD/RMP are basic record metadata, LOFT preview uses raw bits, SCR preview assumes the raw 320×200 profile. Asset inventory is selected-folder scope, not engine-resolved dependency graph. No editing or conversion.
+
+## RDTE
+
+`node --test test.mjs` verifies positive and adverse source cases. `python3 browser-test.py EXTRACTED_PUBLIC_SF_PACKAGE EVIDENCE_DIR` requires Playwright and a Chromium executable on PATH. It exercises the real UI, verifies canvas pixels against CLI data and checks the source bytes are unchanged. The test corpus is the public original-only 90-file Signal Frontier package from run 46673546469, artifact 15501886845, inner SHA256 17b731e2dd60d200e6106c4f651f59c9f442f13e68a4212c6f2cdc677445e864. No private fixtures are needed or included. Browser/CLI equivalence is not manual accessibility or native visual acceptance.
+
+Next: integrate the selected-root adapter into VS Code Web and connect resource-reference and effective resolution evidence from existing Studio semantic provider and ModLab. Do not fork the ruleset editor, asset encoder, or canonical graph.
