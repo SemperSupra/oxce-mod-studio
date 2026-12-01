@@ -126,6 +126,9 @@ func outputs() map[string][]byte {
 	for p, b := range supplemental() {
 		out[p] = b
 	}
+	for p, b := range soundCatalogs() {
+		out[p] = b
+	}
 	return out
 }
 func writeAll(root string, content map[string][]byte) (receipt, error) {

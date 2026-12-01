@@ -1,8 +1,8 @@
 id: signal-frontier
 name: "Signal Frontier"
-version: "0.1.0-dev"
+version: "0.1.0"
 author: "Signal Frontier original development project"
-description: "Original standalone OXCE master; first playable mission under construction."
+description: "Original standalone OXCE master; development snapshot; first playable mission under construction."
 isMaster: true
 master: ""
 reservedSpace: 1
