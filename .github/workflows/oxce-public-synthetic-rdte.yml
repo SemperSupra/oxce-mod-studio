@@ -270,6 +270,31 @@ jobs:
           else
             echo "::error::No verified current build or scoped cached binary"; exit 1
           fi
+      - name: Preserve verified stock engine and corresponding public source
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C .out/upstream rev-parse HEAD)" = "668880bb756852f0734cfe92e438e400080a2f4d"
+          test -z "$(git -C .out/upstream status --porcelain --untracked-files=no)"
+          sha256sum --check --status .out/oxce-build/native-cache.sha256
+          mkdir -p .out/stock-rdte-package
+          cp .out/oxce-build/bin/openxcom .out/stock-rdte-package/openxcom
+          cp .out/upstream/LICENSE.txt .out/stock-rdte-package/LICENSE.txt
+          cp .out/rdte-evidence/native-toolchain.txt .out/stock-rdte-package/
+          cp .out/oxce-build/native-cache-origin.txt .out/stock-rdte-package/
+          cp .github/workflows/oxce-public-synthetic-rdte.yml .out/stock-rdte-package/build-workflow.yml
+          git -C .out/upstream archive --format=tar.gz --prefix=OpenXcom/ HEAD > .out/stock-rdte-package/corresponding-source.tar.gz
+          (cd .out/stock-rdte-package && sha256sum openxcom LICENSE.txt native-toolchain.txt native-cache-origin.txt build-workflow.yml corresponding-source.tar.gz > SHA256SUMS && sha256sum --check SHA256SUMS)
+      - name: Upload reusable verified stock RDTE package
+        if: success()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0 Node24
+        with:
+          name: oxce-stock-rdte-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .out/stock-rdte-package/
+          retention-days: 30
+          if-no-files-found: error
+
       - name: Upload exact-run logs for independent review
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0 Node24
