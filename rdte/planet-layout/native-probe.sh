@@ -43,10 +43,10 @@ click 238 344
 snap strategic-03-geoscape-site
 step ocean-placement-negative-control
 read -r ocean_x ocean_y < <(python3 - "$evidence/layout/metrics.json" <<'PY'
-import json, math, sys
-lon,lat=json.load(open(sys.argv[1]))["oceanProbe"]
-r=180
-print(round(256+r*math.cos(math.radians(lat))*math.sin(math.radians(lon))),round(200+r*math.sin(math.radians(lat))))
+import json,sys
+x,y=json.load(open(sys.argv[1]))["oceanProbePixels"]
+assert 80<=y<=350 and 100<=x<=410
+print(x,y)
 PY
 )
 printf '%s %s\n' "$ocean_x" "$ocean_y" > "$evidence/ocean-click.txt"

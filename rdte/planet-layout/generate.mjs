@@ -314,11 +314,26 @@ function metrics(id,polys){
  let land=0,total=0,biomes=Array(6).fill(0);const grid=[];
  for(let j=0;j<36;j++){let row=[];const lat=-87.5+5*j,w=Math.cos(lat*rad);for(let i=0;i<72;i++){const lon=2.5+5*i;let b=polygonAt(polys,lon,lat);row.push(b);total+=w;if(b>=0){land+=w;biomes[b]+=w;}}grid.push(row);}
  const components=[],seen=new Set();for(let j=0;j<36;j++)for(let i=0;i<72;i++){const k=j*72+i;if(grid[j][i]<0||seen.has(k))continue;let q=[[i,j]],weight=0;seen.add(k);for(let n=0;n<q.length;n++){const [x,y]=q[n];weight+=Math.cos((-87.5+5*y)*rad);for(const [xx,yy] of [[(x+71)%72,y],[(x+1)%72,y],[x,y-1],[x,y+1]])if(yy>=0&&yy<36&&grid[yy][xx]>=0&&!seen.has(yy*72+xx)){seen.add(yy*72+xx);q.push([xx,yy]);}}components.push(weight);}
- const start=polygonAt(polys,0.2,0.2),oceanCandidates=[[0,60],[55,-45],[175,-5],[180,55],[260,-55],[340,0]];
- // Visible ocean from default (0,0) center, for a native reject/accept test.
- let ocean=null;for(let lat of [-30,-20,20,30,40,-40,50,-50])for(let lon of [40,50,60,65,320,310,300,295])if(!ocean&&polygonAt(polys,lon,lat)<0&&Math.cos(lat*rad)*Math.cos(lon*rad)>0.38)ocean=[lon,lat];
+ const start=polygonAt(polys,0.2,0.2);
+ // Choose an ocean test point in the actual 640x400 default orthographic
+ // view, not a possibly marginal lat/lon point. Require 24 screen pixels
+ // of sampled clearance to absorb engine rounding and coastline edges.
+ function project(x,y){
+  const u=(x-256)/180,v=(y-200)/180;
+  if(u*u+v*v>=0.9)return null;
+  return [(Math.atan2(u,Math.sqrt(1-u*u-v*v))/rad+360)%360,Math.asin(v)/rad];
+ }
+ let ocean=null,oceanProbePixels=null;
+ for(let y=80;y<=350&&!ocean;y+=10)for(let x=100;x<=410&&!ocean;x+=10){
+  const c=project(x,y);if(!c||polygonAt(polys,...c)>=0)continue;
+  let ok=true;for(let a=0;a<360;a+=45){
+   const q=project(x+24*Math.cos(a*rad),y+24*Math.sin(a*rad));
+   if(!q||polygonAt(polys,...q)>=0){ok=false;break;}
+  }
+  if(ok){ocean=c;oceanProbePixels=[x,y];}
+ }
  const starts=cfg[id].map(p=>[p[0],p[1]]).filter(([x,y])=>polygonAt(polys,x+0.1,y+0.1)>=0);
- return {id,polygons:polys.length,landPercent:round(100*land/total),components:components.length,majorLandmasses:components.filter(w=>w/land>0.05).length,largestLandmassPercent:round(100*Math.max(...components)/land),biomePercent:biomes.map(w=>round(100*w/land)),baseStart:[0.2,0.2,start],oceanProbe:ocean,interiorSites:starts,method:"5-degree sampled spherical area; source-derived OXCE point test; not native play or climate simulation"};
+ return {id,polygons:polys.length,landPercent:round(100*land/total),components:components.length,majorLandmasses:components.filter(w=>w/land>0.05).length,largestLandmassPercent:round(100*Math.max(...components)/land),biomePercent:biomes.map(w=>round(100*w/land)),baseStart:[0.2,0.2,start],oceanProbe:ocean,oceanProbePixels,interiorSites:starts,method:"5-degree sampled spherical area; source-derived OXCE point test; not native play or climate simulation"};
 }
 
 function textureBytes(){
