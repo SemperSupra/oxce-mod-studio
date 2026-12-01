@@ -70,7 +70,47 @@ jobs:
           craft['fuelMax']=800
           assert a==b
           p.write_bytes(new)
-          pathlib.Path(sys.argv[3],'overlay.json').write_text(json.dumps({'fuel':int(sys.argv[2]),'before':hashlib.sha256(old).hexdigest(),'after':hashlib.sha256(new).hexdigest(),'only_delta':'STR_SF_RESPONDER.fuelMax'},indent=2))
+          changes=[{'file':p.name,'before':hashlib.sha256(old).hexdigest(),'after':hashlib.sha256(new).hexdigest(),'delta':'STR_SF_RESPONDER.fuelMax'}]
+          core=p.with_name('10-core.rul')
+          old=core.read_bytes(); needle=b'      fuel: 800\n'
+          assert old.count(needle)==1
+          new=old.replace(needle,('      fuel: '+sys.argv[2]+'\n').encode())
+          a,b=yaml.safe_load(old),yaml.safe_load(new)
+          craft=next(c for c in b['startingBase']['crafts'] if c['type']=='STR_SF_RESPONDER')
+          assert craft['fuel']==int(sys.argv[2])
+          craft['fuel']=800
+          assert a==b
+          core.write_bytes(new)
+          changes.append({'file':core.name,'before':hashlib.sha256(old).hexdigest(),'after':hashlib.sha256(new).hexdigest(),'delta':'startingBase.crafts[STR_SF_RESPONDER].fuel'})
+          display=p.with_name('11-display.rul')
+          old=display.read_bytes()
+          a=yaml.safe_load(old)
+          definitions={
+              'intercept': {'palette':0,'window':133,'button':133,'text1':138,'text2':138,'list':133,'disabled':48},
+              'confirmDestination': {'palette':0,'window':133,'button':133,'text':138},
+              'multipleTargets': {'palette':0,'window':133,'button':133},
+              'craftError': {'palette':0,'window':133,'button':133,'text1':138},
+              'craftPilotError': {'palette':0,'window':133,'button':133,'text1':138},
+              'errorMessages': {'geoscapeColor':133,'geoscapePalette':0},
+          }
+          existing={i['type'] for i in a['interfaces']}
+          inserts=[]
+          for name,els in definitions.items():
+              if name in existing: continue
+              e={'type':name,'backgroundImage':'BACK01.SCR','elements':[{'id':k,'color':v,**({'color2':138,'border':48} if k=='list' else {})} for k,v in els.items()]}
+              inserts.append(e)
+          assert any(x['type']=='intercept' for x in inserts)
+          # Only prepend new interface records; do not reserialize existing authored geometry or content.
+          block=yaml.safe_dump(inserts,sort_keys=False)
+          block=''.join('  '+line+'\n' for line in block.splitlines())
+          assert old.count(b'interfaces:\n')==1
+          new=old.replace(b'interfaces:\n',b'interfaces:\n'+block.encode(),1)
+          b=yaml.safe_load(new);assert b['interfaces'][:len(inserts)]==inserts
+          b['interfaces']=b['interfaces'][len(inserts):]
+          assert a==b
+          display.write_bytes(new)
+          changes.append({'file':display.name,'before':hashlib.sha256(old).hexdigest(),'after':hashlib.sha256(new).hexdigest(),'delta':'diagnostic-only interface additions','types':[x['type'] for x in inserts]})
+          pathlib.Path(sys.argv[3],'overlay.json').write_text(json.dumps({'fuel':int(sys.argv[2]),'changes':changes,'native_product_ui_qualified':False},indent=2))
           PY
           export HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp" SDL_AUDIODRIVER=dummy
           unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
@@ -112,9 +152,10 @@ jobs:
           import pathlib,sys,yaml,json,math
           p=pathlib.Path(sys.argv[1]); f=int(sys.argv[2])
           def state(n):
-              g=next(d for d in yaml.safe_load_all((p/n).read_text()) if isinstance(d,dict) and 'bases' in d)
+              docs=list(yaml.safe_load_all((p/n).read_text()))
+              g=next(d for d in docs if isinstance(d,dict) and 'bases' in d)
               c=g['bases'][0]['crafts'][0]
-              return {'craft':c,'time':g.get('time'),'base':{k:g['bases'][0][k] for k in ('lon','lat')}}
+              return {'craft':c,'time':next(d.get('time') for d in docs if isinstance(d,dict) and 'time' in d),'base':{k:g['bases'][0][k] for k in ('lon','lat')}}
           a,b,c=[state(n) for n in ('strategic-new-game.asav','flight-launched.asav','flight-outbound.asav')]
           x,y=a['craft'],c['craft']
           d=math.acos(max(-1,min(1,math.sin(x['lat'])*math.sin(y['lat'])+math.cos(x['lat'])*math.cos(y['lat'])*math.cos(x['lon']-y['lon']))))
