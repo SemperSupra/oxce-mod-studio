@@ -1,0 +1,135 @@
+name: Public native audio and inspection bakeoff
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/oxce-native-audio-inspection.yml"
+      - "rdte/native-audio-inspection/**"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: native-audio-inspection-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  audio-native:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: stock
+            artifact: oxce-stock-rdte-46662933274-1
+            run: 46662933274
+          - engine: modlab
+            artifact: oxce-modlab-rdte-46663613122-1
+            run: 46663613122
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: .out/engine
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: signal-frontier-source-rdte-46664571787-1
+          run-id: 46664571787
+          github-token: ${{ github.token }}
+          path: .out/game
+      - name: Acquire verified public original-only generator and runtime dependencies
+        run: |
+          set -euo pipefail
+          mkdir -p .out/audio-evidence
+          git init .out/generator
+          git -C .out/generator remote add origin https://github.com/SemperSupra/oxce-mod-studio.git
+          git -C .out/generator fetch --depth 1 --no-tags origin 8f562311a5c097ce14dfa4f9933bddfa0c794c3e
+          git -C .out/generator checkout --detach FETCH_HEAD
+          test "$(git -C .out/generator rev-parse HEAD)" = "8f562311a5c097ce14dfa4f9933bddfa0c794c3e"
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libgl1-mesa-dev xvfb xauth imagemagick
+          ldd .out/engine/openxcom > .out/audio-evidence/runtime-dependencies.txt
+          ! grep -q 'not found' .out/audio-evidence/runtime-dependencies.txt
+      - name: Run paired native baseline and two-catalog overlay
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: python3 rdte/native-audio-inspection/audio_probe.py "$ENGINE"
+      - name: Retain evidence including first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: audio-native-${{ matrix.engine }}
+          path: .out/audio-evidence/
+          retention-days: 30
+          if-no-files-found: warn
+  trace:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: oxce-modlab-evidence-46663613122-1
+          run-id: 46663613122
+          github-token: ${{ github.token }}
+          path: .out/compile
+      - name: Install pinned Perfetto experiment dependency
+        run: |
+          mkdir -p .out/trace-evidence
+          python3 -m pip install --disable-pip-version-check 'perfetto==0.16.0' --report .out/trace-evidence/install.json
+          python3 -m pip freeze > .out/trace-evidence/dependencies.txt
+      - name: Import recorded compile wall-clock events and query exact counts
+        run: python3 rdte/native-audio-inspection/trace_bakeoff.py
+      - name: Retain evidence including first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: compile-perfetto-evidence
+          path: .out/trace-evidence/
+          retention-days: 30
+          if-no-files-found: warn
+  visual:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: oxce-native-batch-46162722911
+          run-id: 46162722911
+          github-token: ${{ github.token }}
+          path: .out/historical
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: signal-frontier-stock-startup-46665118579-1
+          run-id: 46665118579
+          github-token: ${{ github.token }}
+          path: .out/sf-screen
+      - name: Acquire pinned Airtest and record actual dependencies
+        run: |
+          mkdir -p .out/visual-evidence .out/packages
+          python3 -m pip download --no-deps --dest .out/packages airtest==1.4.3
+          echo '6208e83ca8d3618e32b8eee23b3e857a0077cd59accf158dd567a81df2a3b84c  .out/packages/airtest-1.4.3.tar.gz' | sha256sum --check
+          python3 -m pip install .out/packages/airtest-1.4.3.tar.gz --report .out/visual-evidence/install.json
+          python3 -m pip freeze > .out/visual-evidence/dependencies.txt
+      - name: Compare actual Airtest and OpenCV on public native screenshot corpus
+        run: python3 rdte/native-audio-inspection/visual_bakeoff.py
+      - name: Retain evidence including first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: airtest-opencv-evidence
+          path: .out/visual-evidence/
+          retention-days: 30
+          if-no-files-found: warn
+
