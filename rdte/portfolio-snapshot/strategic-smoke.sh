@@ -82,3 +82,52 @@ with open(sys.argv[2],"w") as f: json.dump(state,f,indent=2)
 print(json.dumps(state))
 PY
 echo 'strategic_new_game=PASS' >> "$evidence/strategic-result.txt"
+
+step open-frontier-archive
+click 578 73
+snap archive-01-sections
+step open-field-guide
+click 320 112
+snap archive-02-entries
+step open-cairn-article
+click 320 108
+snap archive-03-cairn
+step next-article
+click 180 24
+snap archive-04-service
+step next-article
+click 180 24
+snap archive-05-instrument
+step next-article-wrap
+click 180 24
+snap archive-06-wrap
+# Verify actual pixels against the unique existing source illustrations in
+# the unoccluded right panel. Distinguishes a real article from an arbitrary
+# successful click. Use ImageMagick, already installed on the runner.
+python3 - "$profile" "$evidence" <<'PY'
+import pathlib,subprocess,sys
+profile,evidence=map(pathlib.Path,sys.argv[1:])
+geo=profile/"data/SF_ORIGINAL/GEOGRAPH"
+pal=(profile/"data/SF_ORIGINAL/GEODATA/PALETTES.DAT").read_bytes()
+colors=[tuple(min(255,v*4) for v in pal[3*774+i*3:3*774+i*3+3]) for i in range(256)]
+def score(name,art):
+    raw=subprocess.check_output(["convert",str(evidence/name),"-depth","8","rgb:-"])
+    assert len(raw)==640*400*3, "unexpected native screen size"
+    b=(geo/art).read_bytes()
+    matches=total=0
+    for y in range(30,190,2):
+        for x in range(167,313,2):
+            c=colors[b[y*320+x]]
+            p=(2*y*640+2*x)*3
+            q=raw[p:p+3]
+            matches+=int(max(abs(a-b) for a,b in zip(c,q))<=5)
+            total+=1
+    return matches/total
+for name,art in [("archive-03-cairn.png","SFARC01.SCR"),("archive-04-service.png","SFARC02.SCR"),("archive-05-instrument.png","SFARC03.SCR"),("archive-06-wrap.png","SFARC01.SCR")]:
+    v=score(name,art)
+    print(name,art,"pixel_match",v)
+    assert v>0.85, "expected actual article artwork was not rendered"
+    other=[score(name,f"SFARC0{i}.SCR") for i in range(1,5) if f"SFARC0{i}.SCR"!=art]
+    assert v>max(other)+0.04, "artwork identity ambiguous"
+PY
+echo 'frontier_archive_navigation=PASS' >> "$evidence/strategic-result.txt"

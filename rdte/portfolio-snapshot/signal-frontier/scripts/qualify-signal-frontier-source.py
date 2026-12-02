@@ -47,7 +47,7 @@ def production_source_inputs(repo, names, mod_input):
     """
     shared = repo / "pkg" / "oxceasset"
     required = {repo / "go.mod", shared / "pck.go", shared / "stock-visual-profiles.json",
-                repo / "tools/planet-layout/generate.mjs"}
+                repo / "tools/planet-layout/generate.mjs", repo / "tools/frontier-archive/generate.py"}
     if not all(p.is_file() for p in required):
         raise RuntimeError("missing shared generator source or module declaration")
     inputs = ({p for name in names for p in (repo / "cmd" / name).glob("*.go")}
@@ -200,6 +200,9 @@ def main():
     report["planetLayout"] = {"id": args.planet_layout, "nodeVersion": node_version.stdout.strip(),
                               "metrics": planet_metrics, "assets": apply_planet_overlay(mod, resources, planet),
                               "nativeGameplay": "NOT_RUN"}
+    save_report()
+    art = run("generate-archive-art", [sys.executable, repo / "tools/frontier-archive/generate.py", source])
+    report["frontierArchive"] = json.loads(art.stdout)
     save_report()
     inputs = production_source_inputs(repo, names, mod_input)
     provenance = [{"path": p.relative_to(repo).as_posix(), "sha256": sha(p.read_bytes())} for p in inputs]

@@ -16,7 +16,7 @@ class SharedSourceTests(unittest.TestCase):
             root = Path(d).resolve()
             paths = ['go.mod', 'pkg/oxceasset/pck.go', 'pkg/oxceasset/stock-visual-profiles.json',
                      'cmd/sf-media/main.go',
-                     'scripts/qualify-signal-frontier-source.py', 'tools/planet-layout/generate.mjs', 'mod/metadata.yml']
+                     'scripts/qualify-signal-frontier-source.py', 'tools/planet-layout/generate.mjs', 'tools/frontier-archive/generate.py', 'mod/metadata.yml']
             for name in paths:
                 p = root/name
                 p.parent.mkdir(parents=True, exist_ok=True)
