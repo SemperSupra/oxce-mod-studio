@@ -116,7 +116,27 @@ jobs:
           if (!$msbuild) { throw 'MSBuild missing' }
           $sln = Get-ChildItem $src -Recurse -Filter *.sln | Select-Object -First 1
           if (!$sln) { throw 'solution missing' }
-          & $msbuild $sln.FullName /p:Configuration=Release /p:Platform='Any CPU' /m /nologo *> "$e/build.log"
+          $buildArgs = @('/p:Configuration=Release', '/p:Platform=Any CPU', '/m', '/nologo')
+          if ($env:UPSTREAM -eq 'bohemond-of-antioch/HandObMaker') {
+            # Preserve the upstream v4.5 target; supply the official pinned reference pack in the disposable runner only.
+            $packId = 'Microsoft.NETFramework.ReferenceAssemblies.net45'
+            $packVersion = '1.0.3'
+            $packages = Join-Path $env:RUNNER_TEMP reference-packs
+            & nuget install $packId -Version $packVersion -Source 'https://api.nuget.org/v3/index.json' -OutputDirectory $packages -NonInteractive -DirectDownload -NoCache -PackageSaveMode nupkg *> "$e/reference-pack.log"
+            if ($LASTEXITCODE -ne 0) { throw 'pinned reference pack acquisition failed' }
+            $pack = Join-Path $packages "$packId.$packVersion"
+            $nupkg = Join-Path $pack "$packId.$packVersion.nupkg"
+            if (!(Test-Path -LiteralPath $nupkg -PathType Leaf)) { throw 'reference pack archive missing' }
+            & nuget verify -Signatures $nupkg *> "$e/reference-pack-verification.log"
+            if ($LASTEXITCODE -ne 0) { throw 'reference pack signature verification failed' }
+            $root = Join-Path $pack build
+            if (!(Test-Path -LiteralPath (Join-Path $root '.NETFramework/v4.5/RedistList/FrameworkList.xml') -PathType Leaf) -or !(Test-Path -LiteralPath (Join-Path $root '.NETFramework/v4.5/mscorlib.dll') -PathType Leaf)) { throw 'v4.5 reference pack incomplete' }
+            "package=$packId@$packVersion" | Set-Content "$e/reference-pack.txt"
+            "sha256=$((Get-FileHash $nupkg -Algorithm SHA256).Hash.ToLowerInvariant())" | Add-Content "$e/reference-pack.txt"
+            'signature=PASS' | Add-Content "$e/reference-pack.txt"
+            $buildArgs += "/p:TargetFrameworkRootPath=$root/"
+          }
+          & $msbuild $sln.FullName @buildArgs *> "$e/build.log"
           $rc = $LASTEXITCODE
           "build.exit=$rc" | Set-Content "$e/result.txt"
           if ($rc -eq 0) {
@@ -141,6 +161,7 @@ jobs:
           foreach ($f in $before) {if ((Get-FileHash $f.Path -Algorithm SHA256).Hash -ne $f.Hash) {throw 'original asset modified'}}
           'original_package_unchanged=PASS' | Add-Content "$e/result.txt"
           'scope=Windows source build and process smoke only; source PNG inspected independently, no tool import/export claimed' | Add-Content "$e/result.txt"
+          if ($rc -ne 0) { exit $rc }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
