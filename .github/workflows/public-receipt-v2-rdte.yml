@@ -1,0 +1,37 @@
+name: Public receipt v2 structural smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/public-receipt-v2-rdte.yml'
+      - 'packages/weapon-editor/scripts/public-receipt-*-v2.mjs'
+      - 'tests/public-receipt-git-v2.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: receipt-v2-rdte-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Execute actual Git-object and synthetic negative controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .out/receipt-smoke
+          node --version > .out/receipt-smoke/node.txt
+          git --version > .out/receipt-smoke/git.txt
+          git rev-parse HEAD > .out/receipt-smoke/public-commit.txt
+          sha256sum packages/weapon-editor/scripts/public-receipt-*-v2.mjs tests/public-receipt-git-v2.test.mjs > .out/receipt-smoke/source.sha256
+          node --test tests/public-receipt-git-v2.test.mjs | tee .out/receipt-smoke/tests.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: receipt-v2-synthetic-smoke
+          path: .out/receipt-smoke/
+          retention-days: 30
