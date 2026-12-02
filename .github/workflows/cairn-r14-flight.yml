@@ -1,0 +1,278 @@
+name: Cairn R15 native sortie lifecycle
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cairn-r14-flight.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  flight:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        fuel: [800, 480, 360]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-stock
+          run-id: 46682239054
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/engine-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 46682239054
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/game-download
+      - name: Install runtime dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev xvfb xauth imagemagick unzip xdotool python3-yaml
+      - name: Native sortie, automatic return and refuel
+        env:
+          FUEL: ${{ matrix.fuel }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/engine"
+          profile="$RUNNER_TEMP/profile"
+          evidence="$RUNNER_TEMP/evidence"
+          mkdir -p "$engine" "$profile" "$evidence"
+          (cd "$RUNNER_TEMP/engine-download"; sha256sum -c engine-bundle.sha256)
+          tar -xzf "$RUNNER_TEMP/engine-download/engine-bundle.tar.gz" -C "$engine"
+          (cd "$engine"; sha256sum -c binary-source.sha256)
+          (cd "$RUNNER_TEMP/game-download"; sha256sum -c candidate.sha256; echo '4c7a306dfe010621efee71895bd1122228c7d740dd5673c8f0309afa64499d6a  signal-frontier-source.zip' | sha256sum -c -)
+          unzip -q "$RUNNER_TEMP/game-download/signal-frontier-source.zip" -d "$profile"
+          test ! -e "$profile/data/UFO"
+          test ! -e "$profile/data/TFTD"
+          cp -a "$engine/data/common" "$engine/data/standard" "$profile/data/"
+          mkdir -p "$profile/config" "$profile/home" "$profile/tmp"
+          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' '  mute: false' '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' > "$profile/config/options.cfg"
+          cp "$engine/binary-source.sha256" "$engine/build-provenance.txt" "$evidence/"
+          cp "$RUNNER_TEMP/game-download/candidate.sha256" "$evidence/"
+          /usr/bin/python3 - "$profile" "$FUEL" "$evidence" <<'PY'
+          import sys,pathlib,hashlib,yaml,json
+          p=pathlib.Path(sys.argv[1])/'user/mods/signal-frontier/Ruleset/30-strategy.rul'
+          old=p.read_bytes()
+          needle=b'    fuelMax: 800\n'
+          assert old.count(needle)==1
+          new=old.replace(needle,('    fuelMax: '+sys.argv[2]+'\n').encode())
+          a,b=yaml.safe_load(old),yaml.safe_load(new)
+          craft=next(c for c in b['crafts'] if c['type']=='STR_SF_RESPONDER')
+          assert craft['speedMax']==950 and craft['fuelMax']==int(sys.argv[2])
+          craft['fuelMax']=800
+          assert a==b
+          p.write_bytes(new)
+          changes=[{'file':p.name,'before':hashlib.sha256(old).hexdigest(),'after':hashlib.sha256(new).hexdigest(),'delta':'STR_SF_RESPONDER.fuelMax'}]
+          core=p.with_name('10-core.rul')
+          old=core.read_bytes(); needle=b'      fuel: 800\n'
+          assert old.count(needle)==1
+          new=old.replace(needle,('      fuel: '+sys.argv[2]+'\n').encode())
+          a,b=yaml.safe_load(old),yaml.safe_load(new)
+          craft=next(c for c in b['startingBase']['crafts'] if c['type']=='STR_SF_RESPONDER')
+          assert craft['fuel']==int(sys.argv[2])
+          craft['fuel']=800
+          assert a==b
+          core.write_bytes(new)
+          changes.append({'file':core.name,'before':hashlib.sha256(old).hexdigest(),'after':hashlib.sha256(new).hexdigest(),'delta':'startingBase.crafts[STR_SF_RESPONDER].fuel'})
+          display=p.with_name('11-display.rul')
+          old=display.read_bytes()
+          a=yaml.safe_load(old)
+          definitions={
+              'intercept': {'palette':0,'window':133,'button':133,'text1':138,'text2':138,'list':133,'disabled':48},
+              'confirmDestination': {'palette':0,'window':133,'button':133,'text':138},
+              'multipleTargets': {'palette':0,'window':133,'button':133},
+              'lowFuel': {'palette':0,'window':133,'button':133,'text':138},
+              'craftPatrol': {'palette':0,'window':133,'button':133,'text1':138},
+              'craftError': {'palette':0,'window':133,'button':133,'text1':138},
+              'craftPilotError': {'palette':0,'window':133,'button':133,'text1':138},
+              'errorMessages': {'geoscapeColor':133,'geoscapePalette':0},
+          }
+          existing={i['type'] for i in a['interfaces']}
+          inserts=[]
+          for name,els in definitions.items():
+              if name in existing: continue
+              e={'type':name,'backgroundImage':'BACK01.SCR','elements':[{'id':k,'color':v,**({'color2':138,'border':48} if k=='list' else {})} for k,v in els.items()]}
+              inserts.append(e)
+          assert any(x['type']=='intercept' for x in inserts)
+          # Only prepend new interface records; do not reserialize existing authored geometry or content.
+          block=yaml.safe_dump(inserts,sort_keys=False)
+          block=''.join('  '+line+'\n' for line in block.splitlines())
+          assert old.count(b'interfaces:\n')==1
+          new=old.replace(b'interfaces:\n',b'interfaces:\n'+block.encode(),1)
+          b=yaml.safe_load(new);assert b['interfaces'][:len(inserts)]==inserts
+          b['interfaces']=b['interfaces'][len(inserts):]
+          assert a==b
+          display.write_bytes(new)
+          changes.append({'file':display.name,'before':hashlib.sha256(old).hexdigest(),'after':hashlib.sha256(new).hexdigest(),'delta':'diagnostic-only interface additions','types':[x['type'] for x in inserts]})
+          pathlib.Path(sys.argv[3],'overlay.json').write_text(json.dumps({'fuel':int(sys.argv[2]),'changes':changes,'native_product_ui_qualified':False},indent=2))
+          PY
+          export HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp" SDL_AUDIODRIVER=dummy
+          unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
+          cp rdte/portfolio-snapshot/strategic-smoke.sh "$RUNNER_TEMP/flight.sh"
+          cat >> "$RUNNER_TEMP/flight.sh" <<'DRIVER'
+          save_stage() {
+            local label="$1" n
+            test ! -e "$evidence/$label.asav"
+            rm -f "${saves[0]}"
+            xdotool key F5
+            for n in $(seq 1 20); do
+              alive
+              if test -s "${saves[0]}"; then break; fi
+              sleep 0.5
+            done
+            sleep 1
+            cp "${saves[0]}" "$evidence/$label.asav"
+          }
+          step launch-intercept-menu
+          click 575 10
+          snap flight-01-intercept
+          step select-first-responder
+          click 100 160
+          snap flight-02-destination
+          step select-distant-waypoint
+          click 125 200
+          snap flight-03-confirm
+          xdotool key Return
+          sleep 1
+          snap flight-04-launch
+          save_stage flight-launched
+          step advance-five-minute-speed
+          xdotool mousemove 540 264 click 1
+          sleep 2
+          xdotool mousemove 540 235 click 1
+          sleep 0.3
+          snap flight-05-outbound
+          save_stage flight-outbound
+          /usr/bin/python3 - "$evidence" "$FUEL" <<'PY'
+          import pathlib,sys,yaml,json,math
+          p=pathlib.Path(sys.argv[1]); f=int(sys.argv[2])
+          def state(n):
+              docs=list(yaml.safe_load_all((p/n).read_text()))
+              g=next(d for d in docs if isinstance(d,dict) and 'bases' in d)
+              c=g['bases'][0]['crafts'][0]
+              return {'craft':c,'time':next(d.get('time') for d in docs if isinstance(d,dict) and 'time' in d),'base':{k:g['bases'][0][k] for k in ('lon','lat')}}
+          a,b,c=[state(n) for n in ('strategic-new-game.asav','flight-launched.asav','flight-outbound.asav')]
+          x,y=a['craft'],c['craft']
+          d=math.acos(max(-1,min(1,math.sin(x['lat'])*math.sin(y['lat'])+math.cos(x['lat'])*math.cos(y['lat'])*math.cos(x['lon']-y['lon']))))
+          loss=x['fuel']-y['fuel']
+          report={'initial':a,'launch':b,'outbound':c,'fuel_loss':loss,'angular_movement_deg':math.degrees(d)}
+          (p/'flight-state.json').write_text(json.dumps(report,indent=2))
+          assert x['type']=='STR_SF_RESPONDER' and x['fuel']==f
+          assert b['craft']['status']=='STR_OUT' and y['status']=='STR_OUT'
+          assert d>0.00001 and loss>0 and loss%9==0
+          print('native outbound movement and fuel quantum PASS',loss,math.degrees(d))
+          PY
+          step advance-to-native-flight-event
+          fast_until_popup() {
+            local label="$1"
+            xdotool mousemove 606 264 click 1
+            sleep 7
+            snap "$label-popup"
+            # Both stock CraftPatrolState and LowFuelState bind Escape to OK.
+            xdotool key Escape
+            xdotool mousemove 540 235 click 1
+            sleep 0.3
+            snap "$label-dismissed"
+            save_stage "$label"
+          }
+          state_field() {
+            /usr/bin/python3 - "$evidence/$1.asav" "$2" <<'PY'
+          import sys,yaml
+          g=next(d for d in yaml.safe_load_all(open(sys.argv[1])) if isinstance(d,dict) and 'bases' in d)
+          c=g['bases'][0]['crafts'][0]
+          print(c.get(sys.argv[2],False))
+          PY
+          }
+          fast_until_popup event-first
+          test "$(state_field event-first status)" = STR_OUT
+          if test "$(state_field event-first lowFuel)" = True; then
+            cp "$evidence/event-first.asav" "$evidence/return-trigger.asav"
+          else
+            test "$(state_field event-first speed)" = 475
+            cp "$evidence/event-first.asav" "$evidence/patrol.asav"
+            step advance-patrol-to-low-fuel
+            fast_until_popup event-second
+            test "$(state_field event-second lowFuel)" = True
+            cp "$evidence/event-second.asav" "$evidence/return-trigger.asav"
+          fi
+          step observe-automatic-return
+          landed=false
+          for n in $(seq 1 16); do
+            xdotool mousemove 540 264 click 1
+            sleep 0.5
+            xdotool mousemove 540 235 click 1
+            save_stage "return-$n"
+            status="$(state_field return-$n status)"
+            echo "return sample $n $status"
+            if test "$status" = STR_REFUELLING; then
+              cp "$evidence/return-$n.asav" "$evidence/landed.asav"
+              landed=true; break
+            fi
+            test "$status" = STR_OUT
+          done
+          test "$landed" = true
+          step observe-refuelling
+          ready=false
+          for n in $(seq 1 24); do
+            xdotool mousemove 540 264 click 1
+            sleep 0.5
+            xdotool mousemove 540 235 click 1
+            save_stage "refuel-$n"
+            status="$(state_field refuel-$n status)"
+            echo "refuel sample $n $status"
+            if test "$status" = STR_READY; then
+              cp "$evidence/refuel-$n.asav" "$evidence/ready.asav"
+              ready=true; break
+            fi
+            test "$status" = STR_REFUELLING
+          done
+          test "$ready" = true
+          snap lifecycle-ready
+          /usr/bin/python3 - "$evidence" "$FUEL" <<'PY'
+          import pathlib,sys,yaml,json,math,datetime
+          p=pathlib.Path(sys.argv[1]); cap=int(sys.argv[2])
+          def state(n):
+              docs=list(yaml.safe_load_all((p/n).read_text()))
+              g=next(d for d in docs if isinstance(d,dict) and 'bases' in d)
+              c=g['bases'][0]['crafts'][0]; b=g['bases'][0]
+              t=next(d['time'] for d in docs if isinstance(d,dict) and 'time' in d)
+              dt=datetime.datetime(**{k:t[k] for k in ('year','month','day','hour','minute','second')})
+              d=math.acos(max(-1,min(1,math.sin(c['lat'])*math.sin(b['lat'])+math.cos(c['lat'])*math.cos(b['lat'])*math.cos(c['lon']-b['lon']))))
+              return {'file':n,'time':dt.isoformat(),'fuel':c['fuel'],'status':c['status'],'speed':c.get('speed',0),'lowFuel':c.get('lowFuel',False),'destination':c.get('dest'),'distance_from_base_deg':math.degrees(d)}
+          trigger=state('return-trigger.asav'); landed=state('landed.asav'); ready=state('ready.asav')
+          rs=[state(x.name) for x in sorted(p.glob('return-[0-9]*.asav'),key=lambda x:int(x.stem.split('-')[-1]))]
+          fs=[landed]+[state(x.name) for x in sorted(p.glob('refuel-[0-9]*.asav'),key=lambda x:int(x.stem.split('-')[-1]))]
+          report={'cap':cap,'trigger':trigger,'landed':landed,'ready':ready,'return_samples':rs,'refuel_samples':fs,'patrol':state('patrol.asav') if (p/'patrol.asav').exists() else None}
+          (p/'lifecycle.json').write_text(json.dumps(report,indent=2))
+          assert trigger['lowFuel'] and trigger['status']=='STR_OUT' and trigger['destination']['type']=='STR_BASE'
+          assert all(a['distance_from_base_deg']>=b['distance_from_base_deg']-1e-6 for a,b in zip([trigger]+rs,rs))
+          assert all(a['time']<b['time'] for a,b in zip([trigger]+rs,rs))
+          assert landed['status']=='STR_REFUELLING' and landed['distance_from_base_deg']<0.0001 and not landed['lowFuel']
+          assert ready['status']=='STR_READY' and ready['fuel']==cap and ready['distance_from_base_deg']<0.0001
+          assert all(a['fuel']<=b['fuel'] and (b['fuel']==cap or (b['fuel']-a['fuel'])%40==0) for a,b in zip(fs,fs[1:]))
+          assert any(b['fuel']>a['fuel'] for a,b in zip(fs,fs[1:]))
+          for a,b in zip(fs,fs[1:]):
+              ta=datetime.datetime.fromisoformat(a['time']); tb=datetime.datetime.fromisoformat(b['time'])
+              ticks=int(tb.timestamp()//1800)-int(ta.timestamp()//1800)
+              assert tb>ta and b['fuel']==min(cap,a['fuel']+40*ticks), (a,b,ticks)
+          print(json.dumps({k:report[k] for k in ('cap','trigger','landed','ready','patrol')},indent=2))
+          print('native automatic return, landing and refuelling PASS')
+          PY
+          DRIVER
+          timeout --kill-after=5s 240s xvfb-run -a -s '-screen 0 640x400x24' bash "$RUNNER_TEMP/flight.sh" "$engine/openxcom" "$profile" "$evidence"
+      - name: Preserve raw saves and first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: cairn-r15-lifecycle-${{ matrix.fuel }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 30
+          if-no-files-found: warn
