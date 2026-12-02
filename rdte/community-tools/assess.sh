@@ -60,7 +60,20 @@ root=pathlib.Path(sys.argv[1]).resolve()
 mod=pathlib.Path(sys.argv[2])
 def validate(schema_path, files):
     schema=json.loads(schema_path.read_text())
-    resolver=jsonschema.RefResolver(base_uri=schema_path.as_uri(), referrer=schema)
+    # Resolve exact built resources locally, including their canonical upstream $id values.
+    store={}
+    for sp in root.rglob("*.json"):
+        obj=json.loads(sp.read_text())
+        store[sp.as_uri()]=obj
+        if isinstance(obj,dict):
+            for key in ("$id","id"):
+                if isinstance(obj.get(key),str):
+                    store[obj[key]]=obj
+        if sp.parent.name in ("oxc","oxce"):
+            store["https://openxcom.org/schemas/"+sp.parent.name+"/"+sp.name]=obj
+    def forbidden(uri):
+        raise RuntimeError("unregistered remote schema URI: "+uri)
+    resolver=jsonschema.RefResolver(base_uri=schema_path.as_uri(), referrer=schema,store=store,handlers={"https":forbidden,"http":forbidden})
     cls=jsonschema.validators.validator_for(schema)
     validator=cls(schema, resolver=resolver)
     total=0
@@ -116,16 +129,21 @@ exports.run=async function(){
   const details=defs.map(d=>({file:path.relative(root,(d.uri||d.targetUri).fsPath),line:(d.range||d.targetRange).start.line+1}));
   const out={extensionActive:ext.isActive,rulesetFiles:files.length,target,definitions:details,diagnostics};
   console.log(JSON.stringify(out,null,2));
-  fs.writeFileSync(path.join(process.env.RUNNER_TEMP,"evidence","linker-signal.json"),JSON.stringify(out,null,2));
+  fs.writeFileSync(path.join(process.env.RUNNER_TEMP,"evidence",process.env.RDTE_CASE==="whole"?"linker-signal-whole.json":"linker-signal.json"),JSON.stringify(out,null,2));
   if(!details.some(d=>d.file.endsWith("10-core.rul")&&d.line>position.line+1)) throw Error("known native definition not resolved");
 };
 JS
     cat > "$S/rdte-host.cjs" <<'JS'
 const {runTests}=require("@vscode/test-electron"),path=require("path");
 const w=path.join(process.env.RUNNER_TEMP,"work");
-runTests({version:"1.106.1",extensionDevelopmentPath:process.cwd(),extensionTestsPath:path.join(w,"linker-host.cjs"),launchArgs:[path.join(w,"mod"),"--disable-telemetry","--skip-welcome","--skip-release-notes","--disable-workspace-trust","--user-data-dir",path.join(w,"vscode-user"),"--extensions-dir",path.join(w,"vscode-ext")]}).catch(e=>{console.error(e);process.exit(1)});
+runTests({version:"1.106.1",extensionDevelopmentPath:process.cwd(),extensionTestsPath:path.join(w,"linker-host.cjs"),launchArgs:[path.join(w,process.env.RDTE_CASE==="whole"?"full-profile":"mod"),"--disable-telemetry","--skip-welcome","--skip-release-notes","--disable-workspace-trust","--user-data-dir",path.join(w,process.env.RDTE_CASE==="whole"?"vscode-user-whole":"vscode-user"),"--extensions-dir",path.join(w,"vscode-ext")]}).catch(e=>{console.error(e);process.exit(1)});
 JS
     probe signal-extension-host timeout --kill-after=10s 300s xvfb-run -a node rdte-host.cjs
+    cp -a "$P" "$W/full-profile"
+    mkdir -p "$W/full-profile/.vscode" "$W/vscode-user-whole/User"
+    cp "$W/mod/.vscode/settings.json" "$W/full-profile/.vscode/settings.json"
+    cp "$W/mod/.vscode/settings.json" "$W/vscode-user-whole/User/settings.json"
+    probe signal-full-profile-host env RDTE_CASE=whole timeout --kill-after=10s 300s xvfb-run -a node rdte-host.cjs
     probe upstream-tests timeout --kill-after=10s 240s xvfb-run -a npm test
     result 'scope=actual extension host; diagnostics are not engine-authoritative; CSV write and full UI usability NOT_RUN'
   fi
@@ -187,7 +205,15 @@ class Probe {
      var ss=new Spriteset(Path.GetFileNameWithoutExtension(p),Palette.UfoBattle,b,t,32,40,4,false);
      Console.WriteLine("PCK "+Path.GetFileName(p)+" TAB4 count="+ss.Count+" fail="+ss.Failreason);
      if(ss.Count==0 || ss.Count!=t.Length/4) throw new Exception("sprite count differs from 32-bit TAB");
-     ss.Dispose();
+     string stem=Path.Combine(output,Guid.NewGuid().ToString());
+     if(!ss.WriteSpriteset(stem)) throw new Exception("PCK export failed");
+     string xp=Directory.GetFiles(output).First(f=>Path.GetFileNameWithoutExtension(f)==Path.GetFileName(stem)&&Path.GetExtension(f).Equals(".PCK",StringComparison.OrdinalIgnoreCase));
+     string xt=Directory.GetFiles(output).First(f=>Path.GetFileNameWithoutExtension(f)==Path.GetFileName(stem)&&Path.GetExtension(f).Equals(".TAB",StringComparison.OrdinalIgnoreCase));
+     var second=new Spriteset("roundtrip",Palette.UfoBattle,File.ReadAllBytes(xp),File.ReadAllBytes(xt),32,40,4,false);
+     if(second.Count!=ss.Count) throw new Exception("PCK roundtrip frame count");
+     for(int i=0;i<ss.Count;i++) if(!ss[i].GetBindata().SequenceEqual(second[i].GetBindata())) throw new Exception("PCK indexed pixels differ");
+     Console.WriteLine("PCK "+Path.GetFileName(p)+" indexed_roundtrip=PASS frames="+ss.Count+" bytes_identical="+(b.SequenceEqual(File.ReadAllBytes(xp))&&t.SequenceEqual(File.ReadAllBytes(xt))));
+     second.Dispose(); ss.Dispose();
     } else {
      using(var f=File.OpenRead(p)){
       var ss=new Spriteset("LOFTEMPS",f,SpritesetType.LoFT);
@@ -210,11 +236,19 @@ CS
   need probe-build mcs -r:"$dll" -r:System.Drawing -r:System.Windows.Forms -out:"$W/Probe.exe" "$W/Probe.cs"
   export MONO_PATH="$(dirname "$dll")"
   probe signal-native-assets timeout --kill-after=10s 90s xvfb-run -a mono "$W/Probe.exe" "$P/data/SF_ORIGINAL" "$W/roundtrip"
-  # GUI smoke: inspect process/window presence only, never publish bundled upstream artwork.
+  # Probe the configured editors with actual first-party files. Keep upstream art off evidence uploads.
+  cp -a "$P/data/SF_ORIGINAL" "$W/native-assets"
   for name in MapView PckView McdView; do
     exe=$(find "$S/$name/bin" -iname "$name.exe" -print -quit 2>/dev/null || true)
     if [ -z "$exe" ]; then result "gui-$name=NOT_RUN_BUILD_MISSING"; continue; fi
-    probe "gui-$name" timeout --kill-after=5s 20s xvfb-run -a bash -c 'mono "$1" & p=$!; sleep 6; kill -0 "$p"; xdotool search --onlyvisible --pid "$p" getwindowname %@ || xdotool search --onlyvisible --name . getwindowname %@; kill "$p" || true' sh "$exe"
+    mkdir -p "$(dirname "$exe")/settings"
+    cp "$S/MapView/_Embedded/MapViewers.yml" "$(dirname "$exe")/settings/MapViewers.yml"
+    asset=""
+    case "$name" in
+      PckView) asset=$(find "$W/native-assets" -iname SFROOM.PCK -print -quit);;
+      McdView) asset=$(find "$W/native-assets" -iname SFROOM.MCD -print -quit);;
+    esac
+    probe "gui-$name" timeout --kill-after=5s 20s xvfb-run -a bash -c 'if [ -n "$2" ]; then mono "$1" "$2" & else mono "$1" & fi; p=$!; sleep 6; kill -0 "$p"; xdotool search --onlyvisible --pid "$p" getwindowname %@ || xdotool search --onlyvisible --name . getwindowname %@; kill "$p" || true' sh "$exe" "$asset"
   done
   result 'status=MEASURED'
   result 'scope=Mono/Linux source builds, GUI launch smoke, upstream asset API; Windows native GUI and full MAP editing NOT_RUN'
