@@ -55,27 +55,43 @@ schema|linker)
     PY="$W/venv/bin/python"
     need python-dependencies "$PY" -m pip install --disable-pip-version-check PyYAML==6.0.2 jsonschema==4.23.0
     cat > "$W/schema-probe.py" <<'PY'
-import json, sys, pathlib, yaml, jsonschema
+import json, sys, pathlib, yaml, jsonschema, hashlib
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT7
 root=pathlib.Path(sys.argv[1]).resolve()
 mod=pathlib.Path(sys.argv[2])
+# Separate physical resources from declared aliases. Never let a duplicate
+# copied OXC $id silently replace an OXC resource or another generated file.
+resources={}
+aliases={}
+for folder in ("oxc","oxce"):
+    for sp in sorted((root/folder).glob("*.json")):
+        obj=json.loads(sp.read_text())
+        uri="https://openxcom.org/schemas/"+folder+"/"+sp.name
+        resources[uri]=Resource.from_contents(obj,default_specification=DRAFT7)
+        declared=obj.get("$id")
+        if declared != uri:
+            aliases[uri]=declared
+for sp in sorted(root.glob("*.json")):
+    obj=json.loads(sp.read_text())
+    uri=obj.get("$id",sp.as_uri())
+    if uri in resources: raise ValueError("duplicate canonical root "+uri)
+    resources[uri]=Resource.from_contents(obj,default_specification=DRAFT7)
+registry=Registry().with_resources(resources.items())
+# Test the resolver independently before measuring game compatibility.
+# Local fragments must remain in their originating document after a sibling ref.
+base="https://schema.invalid/a.json"
+s={"$schema":"http://json-schema.org/draft-07/schema#","$id":base,"definitions":{"delete":{"type":"integer"}},"type":"array","items":{"anyOf":[{"$ref":"b.json"},{"$ref":"#/definitions/delete"}]}}
+b={"$schema":s["$schema"],"$id":"https://schema.invalid/b.json","type":"string"}
+r=Registry().with_resources([(base,Resource.from_contents(s)),(b["$id"],Resource.from_contents(b))])
+v=jsonschema.Draft7Validator(s,registry=r)
+assert v.is_valid(["x",1]) and not v.is_valid([False])
+print("resolver_positive_negative=PASS; network retrieval disabled; original schemas unchanged")
+print("copied_aliases="+json.dumps(aliases,sort_keys=True))
 def validate(schema_path, files):
     schema=json.loads(schema_path.read_text())
-    # Resolve exact built resources locally, including their canonical upstream $id values.
-    store={}
-    for sp in root.rglob("*.json"):
-        obj=json.loads(sp.read_text())
-        store[sp.as_uri()]=obj
-        if isinstance(obj,dict):
-            for key in ("$id","id"):
-                if isinstance(obj.get(key),str):
-                    store[obj[key]]=obj
-        if sp.parent.name in ("oxc","oxce"):
-            store["https://openxcom.org/schemas/"+sp.parent.name+"/"+sp.name]=obj
-    def forbidden(uri):
-        raise RuntimeError("unregistered remote schema URI: "+uri)
-    resolver=jsonschema.RefResolver(base_uri=schema_path.as_uri(), referrer=schema,store=store,handlers={"https":forbidden,"http":forbidden})
     cls=jsonschema.validators.validator_for(schema)
-    validator=cls(schema, resolver=resolver)
+    validator=cls(schema,registry=registry)
     total=0
     for p in files:
         data=yaml.safe_load(p.read_text(encoding="utf-8-sig"))
