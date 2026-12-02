@@ -88,13 +88,54 @@ v=jsonschema.Draft7Validator(s,registry=r)
 assert v.is_valid(["x",1]) and not v.is_valid([False])
 print("resolver_positive_negative=PASS; network retrieval disabled; original schemas unchanged")
 print("copied_aliases="+json.dumps(aliases,sort_keys=True))
+# JSON Schema object member names are strings, while native OXCE YAML
+# legitimately uses integer keys (e.g. sprite/resource index maps).
+# Construct a separate JSON-shaped inspection view, rejecting ambiguity
+# before PyYAML can collapse differently typed keys. Never rewrite a .rul.
+class JsonObjectLoader(yaml.SafeLoader):
+    def __init__(self, stream):
+        super().__init__(stream)
+        self.integer_keys=0
+def json_object(loader,node,deep=False):
+    loader.flatten_mapping(node)
+    out={}
+    for kn,vn in node.value:
+        key=loader.construct_object(kn,deep=True)
+        if type(key) is int:
+            key=str(key)
+            loader.integer_keys+=1
+        elif not isinstance(key,str):
+            raise ValueError("non-string/non-integer YAML mapping key")
+        if key in out:
+            raise ValueError("duplicate or JSON-projected key collision: "+key)
+        out[key]=loader.construct_object(vn,deep=True)
+    return out
+JsonObjectLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,json_object)
+def project_yaml(source):
+    loader=JsonObjectLoader(source)
+    try:
+        obj=loader.get_single_data()
+        return obj,loader.integer_keys
+    finally:
+        loader.dispose()
+assert project_yaml('files: {12: a, "13": b}')[0]=={"files":{"12":"a","13":"b"}}
+assert project_yaml('files: {12: a}')[1]==1
+for source in ['files: {12: a, "12": b}','files: {x: a, x: b}','files: {true: a}','files: {1.5: a}']:
+    try:
+        project_yaml(source)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("ambiguous key accepted")
+print("yaml_projection_controls=PASS (2 positive, 4 negative); source bytes unchanged")
 def validate(schema_path, files):
     schema=json.loads(schema_path.read_text())
     cls=jsonschema.validators.validator_for(schema)
     validator=cls(schema,registry=registry)
     total=0
     for p in files:
-        data=yaml.safe_load(p.read_text(encoding="utf-8-sig"))
+        data,integer_keys=project_yaml(p.read_text(encoding="utf-8-sig"))
+        print(f"{p.relative_to(mod)}: integer keys projected={integer_keys}")
         errors=list(validator.iter_errors(data))
         total+=len(errors)
         print(f"{p.relative_to(mod)}: {len(errors)} schema findings")

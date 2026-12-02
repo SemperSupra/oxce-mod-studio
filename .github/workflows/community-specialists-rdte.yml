@@ -43,12 +43,25 @@ jobs:
           import fs from "node:fs";
           import path from "node:path";
           import {loadFromFiles} from "./src/load";
-          const root=path.resolve(process.env.RUNNER_TEMP!,"profile");
+          const temp=path.resolve(process.env.RUNNER_TEMP!);
+          const root=path.resolve(process.env.RDTE_PROFILE||path.join(temp,"profile"));
+          if(!root.startsWith(temp+path.sep))throw Error("profile outside disposable runner root");
           const access:string[]=[];
           function locate(p:string){const q=path.resolve(root,p.replace(/^\/+/, ""));if(q!==root&&!q.startsWith(root+path.sep))throw Error("path escape");return q;}
           (globalThis as any).fsFile=(p:string)=>{access.push(p);return fs.readFileSync(locate(p),"utf8")};
           (globalThis as any).fsDir=(p:string,full:boolean)=>{access.push(p);try{return fs.readdirSync(locate(p),{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name)).map(e=>(full?p:"")+e.name+(e.isDirectory()?"/":""));}catch{return []}};
-          async function run(){try{const d=await loadFromFiles();console.log(JSON.stringify({mods:d.mods,rulesetFiles:d.ruls.map((r:any)=>r.file),languages:Object.keys(d.langs),access},null,2));if(!d.mods.some((m:any)=>m.id==="signal-frontier")||d.ruls.filter((r:any)=>r.file.mod==="signal-frontier").length!==5)process.exitCode=2;}catch(e){console.error(e);console.log(JSON.stringify({access},null,2));process.exitCode=3;}}
+          async function run(){
+            try {
+              const d=await loadFromFiles();
+              const sfDir="/user/mods/signal-frontier/";
+              const sf=d.mods.filter((m:any)=>m.id==="signal-frontier");
+              const expected=fs.readdirSync(locate(sfDir+"Ruleset/")).filter(x=>x.endsWith(".rul")).sort().map(x=>sfDir+"Ruleset/"+x);
+              const actual=d.ruls.filter((r:any)=>r.file.mod==="signal-frontier").map((r:any)=>r.file.path).sort();
+              const ok=sf.length===1 && sf[0].dir===sfDir && expected.length===5 && JSON.stringify(expected)===JSON.stringify(actual) && Object.hasOwn(d.langs,"en-US");
+              console.log(JSON.stringify({mods:d.mods,rulesetFiles:d.ruls.map((r:any)=>r.file),languages:Object.keys(d.langs),expected,actual,attributionPass:ok,access},null,2));
+              if(!ok)process.exitCode=2;
+            } catch(e) {console.error(e);console.log(JSON.stringify({access},null,2));process.exitCode=3;}
+          }
           run();
           EOF
             ./node_modules/.bin/esbuild rdte-loader.ts --bundle --platform=node --outfile=rdte-loader.cjs > "$E/probe-build.log" 2>&1
@@ -57,6 +70,39 @@ jobs:
             if [ "$rc" = 0 ]; then
               node rdte-loader.cjs > "$E/native-loader.log" 2>&1
               echo "native-loader.exit=$?" >> "$E/result.txt"
+              # A separate synthetic standard-master stub isolates the index-pairing
+              # defect. It supplies NO original game rules, assets or translations.
+              STUB="$RUNNER_TEMP/xpedia-stub-profile"
+              cp -a "$RUNNER_TEMP/profile" "$STUB"
+              mkdir -p "$STUB/standard/xcom1"
+              printf '%s\n' 'id: xcom1' 'name: Synthetic empty master for loader assay' 'isMaster: true' 'master: ""' > "$STUB/standard/xcom1/metadata.yml"
+              printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options: {}' > "$STUB/user/options.cfg"
+              RDTE_PROFILE="$STUB" node rdte-loader.cjs > "$E/synthetic-master-loader.log" 2>&1
+              echo "synthetic-master-loader.exit=$?" >> "$E/result.txt"
+              # Independent BLUE experiment: keep each metadata response paired
+              # with its directory in the temporary upstream checkout. No upstream
+              # commit, product code or actual mod source is modified.
+              python3 - <<'PY' > "$E/pairing-patch.log" 2>&1
+          from pathlib import Path
+          p=Path("src/load.ts")
+          s=p.read_text()
+          old="let modMetadata = await Promise.all(allModDirs.map(dir => readYaml(\x60\x24{dir}metadata.yml\x60)))\n  modMetadata = modMetadata.filter(m=>m);\n\n  for (let i in modMetadata) {\n    let data = modMetadata[i];"
+          new="let metadataByDir = await Promise.all(allModDirs.map(dir => readYaml(\x60\x24{dir}metadata.yml\x60)))\n  let modMetadata = metadataByDir.filter(m=>m);\n\n  for (let i in metadataByDir) {\n    let data = metadataByDir[i];"
+          assert s.count(old)==1,"upstream pairing seam changed"
+          p.write_text(s.replace(old,new))
+          PY
+              patch_rc=$?
+              echo "pairing-patch.exit=$patch_rc" >> "$E/result.txt"
+              if [ "$patch_rc" = 0 ]; then
+                git diff -- src/load.ts > "$E/pairing-patch.diff"
+                ./node_modules/.bin/esbuild rdte-loader.ts --bundle --platform=node --outfile=rdte-loader-patched.cjs > "$E/patched-probe-build.log" 2>&1
+                patch_build=$?
+                echo "patched-probe-build.exit=$patch_build" >> "$E/result.txt"
+                if [ "$patch_build" = 0 ]; then
+                  node rdte-loader-patched.cjs > "$E/patched-native-loader.log" 2>&1
+                  echo "patched-native-loader.exit=$?" >> "$E/result.txt"
+                fi
+              fi
             fi
           fi
           set -e
