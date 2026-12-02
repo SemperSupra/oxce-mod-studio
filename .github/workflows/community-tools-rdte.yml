@@ -1,0 +1,97 @@
+name: Community tools source and Signal Frontier compatibility RDTE
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/community-tools-rdte.yml'
+      - 'rdte/community-tools/**'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: community-tools-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  assess:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: modgen
+            upstream: menottim/oxce-modgen
+            sha: 31f76b053d1ba331454ba1b0704572b2c4c80978
+          - kind: schema
+            upstream: OpenXcom/vscode-ruleset
+            sha: 70f02dadba84d57890c36ee1e5bba60bfbd9dddb
+          - kind: linker
+            upstream: pedroterzero/oxce-yaml-helper
+            sha: 8bed101369044690dd249cd2c28709bbf4906646
+          - kind: legacy
+            upstream: kevL/OpenXCOM.Tools
+            sha: 7858bcb452dfe1632d00437eaba353d48f1868a2
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Recover previously built public first-party package
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 46785086421
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/game
+      - name: Verify package and fetch exact upstream source
+        env:
+          KIND: ${{ matrix.kind }}
+          UPSTREAM: ${{ matrix.upstream }}
+          UPSTREAM_SHA: ${{ matrix.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/evidence" "$RUNNER_TEMP/profile" "$RUNNER_TEMP/source"
+          (cd "$RUNNER_TEMP/game"; sha256sum -c candidate.sha256)
+          cp "$RUNNER_TEMP/game/candidate.sha256" "$RUNNER_TEMP/game/pipeline-receipt.json" "$RUNNER_TEMP/evidence/"
+          unzip -q "$RUNNER_TEMP/game/signal-frontier-source.zip" -d "$RUNNER_TEMP/profile"
+          test -s "$RUNNER_TEMP/profile/user/mods/signal-frontier/metadata.yml"
+          test -d "$RUNNER_TEMP/profile/data/SF_ORIGINAL"
+          test ! -e "$RUNNER_TEMP/profile/data/UFO"
+          test ! -e "$RUNNER_TEMP/profile/data/TFTD"
+          git -C "$RUNNER_TEMP/source" init
+          git -C "$RUNNER_TEMP/source" fetch --no-tags --depth=1 "https://github.com/$UPSTREAM.git" "$UPSTREAM_SHA"
+          test "$(git -C "$RUNNER_TEMP/source" rev-parse FETCH_HEAD)" = "$UPSTREAM_SHA"
+          git -C "$RUNNER_TEMP/source" checkout --detach FETCH_HEAD
+          {
+            echo "kind=$KIND"
+            echo "upstream=$UPSTREAM"
+            echo "upstream_sha=$UPSTREAM_SHA"
+            echo "signal_frontier_public_snapshot=d863363e8db7f4dc6debe1fdcc421047e6d7e10f"
+            echo "signal_frontier_run=46785086421"
+            echo "runner=$ImageOS:$ImageVersion"
+            node --version
+            npm --version
+            python3 --version
+          } > "$RUNNER_TEMP/evidence/inputs.txt"
+          (cd "$RUNNER_TEMP/profile"; find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/evidence/before.sha256"
+      - name: Execute isolated assessment
+        env:
+          KIND: ${{ matrix.kind }}
+        shell: bash
+        run: |
+          bash rdte/community-tools/assess.sh
+      - name: Verify source package was not modified
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/evidence/before.sha256" ]; then
+            (cd "$RUNNER_TEMP/profile"; sha256sum -c "$RUNNER_TEMP/evidence/before.sha256" --quiet)
+            echo "original_package_unchanged=PASS" | tee -a "$RUNNER_TEMP/evidence/result.txt"
+          fi
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: community-tool-${{ matrix.kind }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 30
+          if-no-files-found: warn
