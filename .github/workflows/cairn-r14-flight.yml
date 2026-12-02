@@ -119,7 +119,8 @@ jobs:
           cp rdte/portfolio-snapshot/strategic-smoke.sh "$RUNNER_TEMP/flight.sh"
           cat >> "$RUNNER_TEMP/flight.sh" <<'DRIVER'
           save_stage() {
-            local label="$1"
+            local label="$1" n
+            test ! -e "$evidence/$label.asav"
             rm -f "${saves[0]}"
             xdotool key F5
             for n in $(seq 1 20); do
@@ -251,11 +252,17 @@ jobs:
           fs=[landed]+[state(x.name) for x in sorted(p.glob('refuel-[0-9]*.asav'),key=lambda x:int(x.stem.split('-')[-1]))]
           report={'cap':cap,'trigger':trigger,'landed':landed,'ready':ready,'return_samples':rs,'refuel_samples':fs,'patrol':state('patrol.asav') if (p/'patrol.asav').exists() else None}
           (p/'lifecycle.json').write_text(json.dumps(report,indent=2))
-          assert trigger['lowFuel'] and trigger['status']=='STR_OUT' and trigger['destination'] is not None
+          assert trigger['lowFuel'] and trigger['status']=='STR_OUT' and trigger['destination']['type']=='STR_BASE'
+          assert all(a['distance_from_base_deg']>=b['distance_from_base_deg']-1e-6 for a,b in zip([trigger]+rs,rs))
+          assert all(a['time']<b['time'] for a,b in zip([trigger]+rs,rs))
           assert landed['status']=='STR_REFUELLING' and landed['distance_from_base_deg']<0.0001 and not landed['lowFuel']
           assert ready['status']=='STR_READY' and ready['fuel']==cap and ready['distance_from_base_deg']<0.0001
           assert all(a['fuel']<=b['fuel'] and (b['fuel']==cap or (b['fuel']-a['fuel'])%40==0) for a,b in zip(fs,fs[1:]))
           assert any(b['fuel']>a['fuel'] for a,b in zip(fs,fs[1:]))
+          for a,b in zip(fs,fs[1:]):
+              ta=datetime.datetime.fromisoformat(a['time']); tb=datetime.datetime.fromisoformat(b['time'])
+              ticks=int(tb.timestamp()//1800)-int(ta.timestamp()//1800)
+              assert tb>ta and b['fuel']==min(cap,a['fuel']+40*ticks), (a,b,ticks)
           print(json.dumps({k:report[k] for k in ('cap','trigger','landed','ready','patrol')},indent=2))
           print('native automatic return, landing and refuelling PASS')
           PY
