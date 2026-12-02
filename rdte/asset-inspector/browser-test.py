@@ -12,8 +12,8 @@ with sync_playwright() as pw:
     errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
     page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
     page.locator('#folder').set_input_files(str(fixture))
-    expect(page.locator("#count")).to_contain_text("90 / 90",timeout=15000)
-    checks.append('real folder upload, 90 assets')
+    expect(page.locator("#count")).to_contain_text("95 / 95",timeout=15000)
+    checks.append('real folder upload, 95 assets')
     page.locator('#search').fill('SFSURVEY.PCK')
     assert page.locator('#list button').count()==1
     button=page.locator('#list button').first;button.focus();button.press('Enter')
@@ -35,7 +35,23 @@ with sync_playwright() as pw:
     page.locator('#search').fill('SAMPLE2.CAT');page.locator('#list button').click();expect(page.locator("#status")).to_contain_text("Inspected CAT",timeout=15000);assert len(json.loads(page.locator('#detail').inner_text())['detail']['records'])==40;checks.append('40 real CAT records')
     page.locator('#search').fill('gmgeo1.wav');page.locator('#list button').click();expect(page.locator("#status")).to_contain_text("Inspected WAV",timeout=15000);assert page.locator('audio').count()==1;checks.append('WAV metadata and playback element')
     page.locator('#search').fill('sf-globe-markers.png');page.locator('#list button').click();expect(page.locator("#status")).to_contain_text("Inspected PNG",timeout=15000);assert page.locator('img').count()==1;checks.append('indexed PNG preview')
+    archive_hashes=set()
+    for i in range(1,5):
+        page.locator('#search').fill(f'SFARC{i:02}.SCR');page.locator('#list button').click()
+        expect(page.locator("#status")).to_contain_text("Inspected SCR",timeout=15000)
+        r=json.loads(page.locator('#detail').inner_text())
+        cli=json.loads(subprocess.check_output(['node',str(root/'cli.mjs'),'inspect',str(fixture),r['path']]))
+        assert (r['sourceSha256'],r['detail']['width'],r['detail']['height'])==(cli['sourceSha256'],320,200)
+        archive_hashes.add(r['sourceSha256'])
+        pal=json.loads(subprocess.check_output(['node',str(root/'cli.mjs'),'inspect',str(fixture),r['palette']['path'],'32','40','0',str(r['palette']['bank'])]))['detail']['rgb']
+        rgba=page.locator('canvas').evaluate('(c)=>Array.from(c.getContext("2d").getImageData(0,0,c.width,c.height).data)')
+        expected=[]
+        for j in cli['detail']['pixels']:expected.extend(pal[j*3:j*3+3]+[255])
+        assert len(rgba)==320*200*4 and rgba==expected
+    assert len(archive_hashes)==4
+    page.screenshot(path=str(evidence/'archive-art-preview.png'))
+    checks.append('four distinct current archive SCRs, 256000 pixels equal CLI palette projection')
     assert not errors, errors; browser.close()
-after={str(p.relative_to(fixture)):hashlib.sha256(p.read_bytes()).hexdigest() for p in fixture.rglob('*') if p.is_file()};assert before==after;checks.append('all 90 files byte-identical after browsing')
-(evidence/'browser-receipt.json').write_text(json.dumps({'evidenceClass':'ACTUAL_CHROMIUM_READ_ONLY_BROWSER_AND_NODE_CLI','checks':checks,'fixture_sha256':'17b731e2dd60d200e6106c4f651f59c9f442f13e68a4212c6f2cdc677445e864','files_unchanged':len(before),'humanAcceptance':'NOT_RUN','engineAuthority':'NOT_RUN'},indent=2)+'\n')
+after={str(p.relative_to(fixture)):hashlib.sha256(p.read_bytes()).hexdigest() for p in fixture.rglob('*') if p.is_file()};assert before==after;checks.append('all 95 files byte-identical after browsing')
+(evidence/'browser-receipt.json').write_text(json.dumps({'evidenceClass':'ACTUAL_CHROMIUM_READ_ONLY_BROWSER_AND_NODE_CLI','checks':checks,'fixture_sha256':'27bca952e7f493d8672c98dcb6a2eccbbd3ed4c3dbf80d38786e78ebbfec75d9','files_unchanged':len(before),'humanAcceptance':'NOT_RUN','engineAuthority':'NOT_RUN'},indent=2)+'\n')
 print(json.dumps(checks,indent=2));server.shutdown()
