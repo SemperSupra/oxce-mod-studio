@@ -1,0 +1,192 @@
+# Original Signal Frontier game rules, deliberately excluding the incomplete SFROOM
+# terrain/mapScript/deployment binding. This is a core SOURCE milestone, not
+# a full independently loadable or playable game.
+# Keep the initial economy consistent with the existing 2,000k funding council.
+initialFunding: 2000
+costEngineer: 25000
+costScientist: 30000
+timePersonnel: 72
+countries:
+  - type: STR_SF_ASTER_COUNCIL
+    fundingBase: 2000
+    fundingCap: 10000
+    labelLon: 120
+    labelLat: -20
+    areas:
+      - [0, 360, -65, 65]
+regions:
+  - type: STR_SF_ASTER_SECTOR
+    cost: 50000
+    regionWeight: 1
+    areas:
+      - [0, 360, -65, 65]
+    missionWeights: {}
+startingBase:
+  # Connected expedition outpost; capacity/balance baseline, not base-defense qualification.
+  facilities:
+    - type: STR_SF_ACCESS_LIFT
+      x: 0
+      y: 0
+      buildTime: 0
+    - type: STR_SF_QUARTERS
+      x: 1
+      y: 0
+      buildTime: 0
+    - type: STR_SF_LAB
+      x: 2
+      y: 0
+      buildTime: 0
+    - type: STR_SF_STORES
+      x: 0
+      y: 1
+      buildTime: 0
+    - type: STR_SF_HANGAR
+      x: 1
+      y: 1
+      buildTime: 0
+  crafts:
+    - type: STR_SF_RESPONDER
+      id: 1
+      fuel: 800
+      damage: 0
+      items:
+        STR_SF_SURVEY_TOOL: 4
+        STR_SF_CELL: 16
+  items:
+    STR_SF_SURVEY_SHELL: 4
+  randomSoldiers:
+    STR_SF_SURVEYOR: 4
+  scientists: 4
+  engineers: 0
+facilities:
+  - type: STR_SF_ACCESS_LIFT
+    lift: true
+    fireSound: -1
+    hitSound: -1
+    placeSound: -1
+    spriteShape: 2
+    spriteFacility: 17
+    sizeX: 1
+    sizeY: 1
+    buildCost: 500
+    buildTime: 0
+    monthlyCost: 20
+    mapName: SFBASE00
+# Strategic rooms use the existing generic base-floor map placeholder.
+# Distinct tactical room geometry and base-defense gameplay remain unqualified.
+  - type: STR_SF_QUARTERS
+    fireSound: -1
+    hitSound: -1
+    placeSound: -1
+    spriteShape: 1
+    spriteFacility: 18
+    sizeX: 1
+    sizeY: 1
+    buildCost: 160000
+    buildTime: 12
+    monthlyCost: 10000
+    personnel: 16
+    mapName: SFBASE00
+  - type: STR_SF_LAB
+    fireSound: -1
+    hitSound: -1
+    placeSound: -1
+    spriteShape: 1
+    spriteFacility: 19
+    sizeX: 1
+    sizeY: 1
+    buildCost: 240000
+    buildTime: 16
+    monthlyCost: 15000
+    labs: 8
+    mapName: SFBASE00
+  - type: STR_SF_STORES
+    fireSound: -1
+    hitSound: -1
+    placeSound: -1
+    spriteShape: 1
+    spriteFacility: 20
+    sizeX: 1
+    sizeY: 1
+    buildCost: 100000
+    buildTime: 8
+    monthlyCost: 5000
+    storage: 40
+    mapName: SFBASE00
+  - type: STR_SF_HANGAR
+    fireSound: -1
+    hitSound: -1
+    placeSound: -1
+    spriteShape: 1
+    spriteFacility: 21
+    sizeX: 1
+    sizeY: 1
+    buildCost: 200000
+    buildTime: 20
+    monthlyCost: 18000
+    crafts: 1
+    mapName: SFBASE00
+# Tactical choices are preserved in core rules, without pretending the G1
+# mission terrain or its native deployment is admitted yet.
+items:
+  - type: STR_SF_SURVEY_SHELL
+    # 136..143: sealed evidence shell, independently drawn in M2 media
+    bigSprite: 136
+    floorSprite: 136
+    handSprite: 136
+    battleType: 11
+    size: 0.4
+    invWidth: 1
+    invHeight: 1
+  - type: STR_SF_CELL
+    # 128..135: amber power cell, distinct from instrument and evidence
+    bigSprite: 128
+    floorSprite: 128
+    handSprite: 128
+    battleType: 2
+    size: 0.1
+    clipSize: 4
+    power: 5
+    damageType: 1
+  - type: STR_SF_SURVEY_TOOL
+    # 120..127: directional sensor wand and folded instrument case
+    bigSprite: 120
+    floorSprite: 120
+    handSprite: 120
+    battleType: 1
+    size: 1.0
+    compatibleAmmo: [STR_SF_CELL]
+    accuracySnap: 50
+    tuSnap: 40
+invs:
+  - id: STR_GROUND
+    x: 0
+    y: 140
+    type: 2
+    costs: {STR_RIGHT_HAND: 8, STR_LEFT_HAND: 8, STR_BELT: 8, STR_BACK_PACK: 12}
+  - id: STR_RIGHT_HAND
+    x: 240
+    y: 72
+    type: 1
+    costs: {STR_GROUND: 0, STR_LEFT_HAND: 4, STR_BELT: 8, STR_BACK_PACK: 12}
+  - id: STR_LEFT_HAND
+    x: 208
+    y: 72
+    type: 1
+    costs: {STR_GROUND: 0, STR_RIGHT_HAND: 4, STR_BELT: 8, STR_BACK_PACK: 12}
+  - id: STR_BELT
+    x: 80
+    y: 112
+    type: 0
+    slots: [[0, 0], [1, 0], [2, 0], [3, 0]]
+    costs: {STR_GROUND: 0, STR_RIGHT_HAND: 8, STR_LEFT_HAND: 8, STR_BACK_PACK: 12}
+  - id: STR_BACK_PACK
+    x: 8
+    y: 64
+    type: 0
+    slots: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1]]
+    costs: {STR_GROUND: 0, STR_RIGHT_HAND: 12, STR_LEFT_HAND: 12, STR_BELT: 8}
+research:
+  - name: STR_SF_RELAY_RESEARCH
+    cost: 1
+    points: 1
