@@ -26,9 +26,9 @@ case "$KIND" in
 modgen)
   python3 -m venv "$W/venv"
   PY="$W/venv/bin/python"
-  need dependencies "$PY" -m pip install --disable-pip-version-check PyYAML==6.0.2
+  need dependencies "$PY" -m pip install --disable-pip-version-check PyYAML==6.0.2 pytest==8.3.5
   need compile "$PY" -m py_compile scripts/validate_mod.py
-  need upstream-tests "$PY" -m unittest discover -s tests -v
+  need upstream-tests "$PY" -m pytest -q tests
   probe signal-native "$PY" scripts/validate_mod.py "$W/mod"
   mkdir -p "$W/layout-only/Rulesets"
   cp "$M/metadata.yml" "$W/layout-only/"
@@ -40,6 +40,8 @@ modgen)
   if step negative "$PY" scripts/validate_mod.py "$W/negative"; then
     result 'negative_control=FAIL_ACCEPTED'; exit 1
   fi
+  grep -q 'zz-invalid.rul: YAML parse error' "$E/negative.log"
+  result 'negative_control=PASS_PARSE_ERROR'
   result 'status=MEASURED'
   result 'scope=validator only; natural-language generation and native gameplay NOT_RUN'
   ;;
