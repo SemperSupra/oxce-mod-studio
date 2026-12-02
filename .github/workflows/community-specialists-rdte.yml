@@ -1,0 +1,149 @@
+name: Specialist OXCE tool RDTE
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/community-specialists-rdte.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  xpedia:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 46785086421
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/game
+      - name: Source build and native loader compatibility
+        shell: bash
+        run: |
+          set -eu
+          E="$RUNNER_TEMP/evidence"
+          mkdir -p "$E" "$RUNNER_TEMP/profile" "$RUNNER_TEMP/source"
+          (cd "$RUNNER_TEMP/game"; sha256sum -c candidate.sha256)
+          unzip -q "$RUNNER_TEMP/game/signal-frontier-source.zip" -d "$RUNNER_TEMP/profile"
+          (cd "$RUNNER_TEMP/profile"; find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$E/before.sha256"
+          cd "$RUNNER_TEMP/source"
+          git init
+          git fetch --no-tags --depth=1 https://github.com/baturinsky/xpedia2.git 4a9d2f5ca2557ff3c2fafd8ef2894cbe210d981c
+          git checkout --detach FETCH_HEAD
+          git rev-parse HEAD > "$E/source-commit.txt"
+          test "$(cat "$E/source-commit.txt")" = 4a9d2f5ca2557ff3c2fafd8ef2894cbe210d981c
+          set +e
+          yarn install --frozen-lockfile --ignore-scripts > "$E/install.log" 2>&1
+          rc=$?
+          echo "install.exit=$rc" > "$E/result.txt"
+          if [ "$rc" = 0 ]; then
+            npm run build > "$E/build.log" 2>&1
+            echo "build.exit=$?" >> "$E/result.txt"
+            cat > rdte-loader.ts <<'EOF'
+          import fs from "node:fs";
+          import path from "node:path";
+          import {loadFromFiles} from "./src/load";
+          const root=path.resolve(process.env.RUNNER_TEMP!,"profile");
+          const access:string[]=[];
+          function locate(p:string){const q=path.resolve(root,p.replace(/^\/+/, ""));if(q!==root&&!q.startsWith(root+path.sep))throw Error("path escape");return q;}
+          (globalThis as any).fsFile=(p:string)=>{access.push(p);return fs.readFileSync(locate(p),"utf8")};
+          (globalThis as any).fsDir=(p:string,full:boolean)=>{access.push(p);try{return fs.readdirSync(locate(p),{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name)).map(e=>(full?p:"")+e.name+(e.isDirectory()?"/":""));}catch{return []}};
+          async function run(){try{const d=await loadFromFiles();console.log(JSON.stringify({mods:d.mods,rulesetFiles:d.ruls.map((r:any)=>r.file),languages:Object.keys(d.langs),access},null,2));if(!d.mods.some((m:any)=>m.id==="signal-frontier")||d.ruls.filter((r:any)=>r.file.mod==="signal-frontier").length!==5)process.exitCode=2;}catch(e){console.error(e);console.log(JSON.stringify({access},null,2));process.exitCode=3;}}
+          run();
+          EOF
+            ./node_modules/.bin/esbuild rdte-loader.ts --bundle --platform=node --outfile=rdte-loader.cjs > "$E/probe-build.log" 2>&1
+            rc=$?
+            echo "probe-build.exit=$rc" >> "$E/result.txt"
+            if [ "$rc" = 0 ]; then
+              node rdte-loader.cjs > "$E/native-loader.log" 2>&1
+              echo "native-loader.exit=$?" >> "$E/result.txt"
+            fi
+          fi
+          set -e
+          (cd "$RUNNER_TEMP/profile"; sha256sum -c "$E/before.sha256" --quiet)
+          echo "original_package_unchanged=PASS" >> "$E/result.txt"
+          echo "scope=source build and upstream loader via read-only filesystem bridge, not full browser UX" >> "$E/result.txt"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: specialist-xpedia
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 30
+  artists:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: unitsprite
+            upstream: bohemond-of-antioch/OpenXcom-UnitSpriteStudio
+            sha: 2d3dccbf23dd5c6c40ff174afef174a0c169b0c2
+          - kind: handob
+            upstream: bohemond-of-antioch/HandObMaker
+            sha: 4dd79fa9999eb12d2c0ae6c682dc58ccce5ef4c7
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 46785086421
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/game
+      - name: Build exact upstream and check process startup
+        shell: pwsh
+        env:
+          UPSTREAM: ${{ matrix.upstream }}
+          UPSTREAM_SHA: ${{ matrix.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $e = Join-Path $env:RUNNER_TEMP evidence
+          $src = Join-Path $env:RUNNER_TEMP source
+          $profile = Join-Path $env:RUNNER_TEMP profile
+          New-Item -ItemType Directory -Force $e,$src,$profile | Out-Null
+          $zip = Join-Path $env:RUNNER_TEMP game/signal-frontier-source.zip
+          $expected = ((Get-Content (Join-Path $env:RUNNER_TEMP game/candidate.sha256) -Raw).Trim() -split '\s+')[0]
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'source package hash mismatch' }
+          Expand-Archive $zip $profile
+          Get-ChildItem $profile -Recurse -File | Get-FileHash -Algorithm SHA256 | ConvertTo-Json | Set-Content "$e/before.json"
+          Set-Location $src
+          git init
+          git fetch --no-tags --depth=1 "https://github.com/$env:UPSTREAM.git" $env:UPSTREAM_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'fetch failed' }
+          git checkout --detach FETCH_HEAD
+          if ((git rev-parse HEAD) -ne $env:UPSTREAM_SHA) { throw 'revision mismatch' }
+          git rev-parse HEAD | Set-Content "$e/source-commit.txt"
+          $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+          if (!$msbuild) { throw 'MSBuild missing' }
+          $sln = Get-ChildItem $src -Recurse -Filter *.sln | Select-Object -First 1
+          if (!$sln) { throw 'solution missing' }
+          & $msbuild $sln.FullName /p:Configuration=Release /p:Platform='Any CPU' /m /nologo *> "$e/build.log"
+          $rc = $LASTEXITCODE
+          "build.exit=$rc" | Set-Content "$e/result.txt"
+          if ($rc -eq 0) {
+            $exe = Get-ChildItem $src -Recurse -Filter *.exe | Where-Object { $_.FullName -match '[\\/]bin[\\/]Release[\\/]' -and $_.BaseName -notmatch 'vshost' } | Select-Object -First 1
+            if ($exe) {
+              try {
+                $p = Start-Process $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
+                Start-Sleep -Seconds 5
+                $p.Refresh()
+                "process_running=$(!$p.HasExited)" | Add-Content "$e/result.txt"
+                "window_title=$($p.MainWindowTitle)" | Add-Content "$e/result.txt"
+                if (!$p.HasExited) { Stop-Process -Id $p.Id -Force }
+              } catch { "launch_exception=$($_.Exception.Message)" | Add-Content "$e/result.txt" }
+            } else { 'launch=NO_EXE_FOUND' | Add-Content "$e/result.txt" }
+          }
+          Add-Type -AssemblyName System.Drawing
+          $img = Join-Path $profile 'data/SF_ORIGINAL/multiplayer/sf-survey-paperdoll.png'
+          $bitmap = [System.Drawing.Bitmap]::new($img)
+          "sf_png_dimensions=$($bitmap.Width)x$($bitmap.Height)" | Add-Content "$e/result.txt"
+          $bitmap.Dispose()
+          $before = Get-Content "$e/before.json" -Raw | ConvertFrom-Json
+          foreach ($f in $before) {if ((Get-FileHash $f.Path -Algorithm SHA256).Hash -ne $f.Hash) {throw 'original asset modified'}}
+          'original_package_unchanged=PASS' | Add-Content "$e/result.txt"
+          'scope=Windows source build and process smoke only; source PNG inspected independently, no tool import/export claimed' | Add-Content "$e/result.txt"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: specialist-${{ matrix.kind }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 30
