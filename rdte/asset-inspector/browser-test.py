@@ -51,6 +51,33 @@ with sync_playwright() as pw:
     assert len(archive_hashes)==4
     page.screenshot(path=str(evidence/'archive-art-preview.png'))
     checks.append('four distinct current archive SCRs, 256000 pixels equal CLI palette projection')
+    # Independent byte-level reference, not a second invocation of the JS parser.
+    for pattern in ['SF_ROOM10.MAP','SFROOM.MCD','SF_ROOM10.RMP']:
+        page.locator('#search').fill(pattern);page.locator('#list button').click()
+        kind=pattern.split('.')[-1]
+        expect(page.locator('#status')).to_contain_text('Inspected '+kind,timeout=15000)
+        r=json.loads(page.locator('#detail').inner_text())
+        d=r['detail'];raw=(fixture/r['path']).read_bytes()
+        cli=json.loads(subprocess.check_output(['node',str(root/'cli.mjs'),'inspect',str(fixture),r['path']]))
+        assert d==cli['detail'] and r['sourceSha256']==hashlib.sha256(raw).hexdigest()
+        if kind=='MAP':
+            h,w,z=raw[:3];assert (d['height'],d['width'],d['levels'])==(h,w,z)
+            assert d['tileParts']==list(raw[3+4*(z-1)*w*h:])
+            table=page.locator('table.tile-grid')
+            assert table.locator('tbody td').count()==h*w
+            assert table.locator('tbody td').all_inner_texts()==[' / '.join(str(v) for v in d['tileParts'][i:i+4]) for i in range(0,len(d['tileParts']),4)]
+            page.screenshot(path=str(evidence/'terrain-map-layer.png'))
+        elif kind=='MCD':
+            assert d['frames']==list(raw[:8]) and d['loftIds']==list(raw[8:20]) and d['rawBytes']==list(raw[:62])
+            page.locator('#frame').fill('3');page.locator('#frame').press('Tab')
+            expect(page.locator('#detail')).to_contain_text('"index": 3,',timeout=15000)
+            d=json.loads(page.locator('#detail').inner_text())['detail'];a=raw[3*62:4*62]
+            assert d['rawBytes']==list(a) and d['terrainLevel']==int.from_bytes(a[48:49],'little',signed=True)
+        else:
+            assert d['rawBytes']==list(raw[:24]) and (d['x'],d['y'],d['fileZ'])==(raw[1],raw[0],raw[2])
+            assert d['inMapBounds'] is True and d['map']['path'].endswith('SF_ROOM10.MAP')
+            assert [v['raw'] for v in d['links']]==list(raw[4:19:3])
+        checks.append('R2 real '+kind+' browser, CLI and independent raw-byte agreement')
     assert not errors, errors; browser.close()
 after={str(p.relative_to(fixture)):hashlib.sha256(p.read_bytes()).hexdigest() for p in fixture.rglob('*') if p.is_file()};assert before==after;checks.append('all 95 files byte-identical after browsing')
 (evidence/'browser-receipt.json').write_text(json.dumps({'evidenceClass':'ACTUAL_CHROMIUM_READ_ONLY_BROWSER_AND_NODE_CLI','checks':checks,'fixture_sha256':'27bca952e7f493d8672c98dcb6a2eccbbd3ed4c3dbf80d38786e78ebbfec75d9','files_unchanged':len(before),'humanAcceptance':'NOT_RUN','engineAuthority':'NOT_RUN'},indent=2)+'\n')

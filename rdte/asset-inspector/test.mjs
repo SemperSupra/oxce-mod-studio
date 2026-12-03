@@ -25,3 +25,42 @@ test('R1 valid padded odd PCM is accepted',async()=>{const r=await inspectWav(pc
 test('R1 missing odd-chunk pad refuses',async()=>{await assert.rejects(inspectWav(pcm({pad:false})),/padding/);});
 test('R1 incomplete trailing chunk header refuses',async()=>{await assert.rejects(inspectWav(pcm({trailing:1})),/chunk header/);});
 test('R1 inconsistent PCM byte rate refuses',async()=>{await assert.rejects(inspectWav(pcm({byteRate:7999})),/invalid PCM/);});
+
+
+const singleAsset=(path,b,frame=0)=>inspect(inventory([{path,size:b.length}]),async()=>b,{path,frame});
+test('R2 MAP file order and lower/upper z orientation',async()=>{
+  const b=bytes(1,2,2, 1,2,3,4, 5,6,7,8, 9,0,0,0, 0,10,0,11);
+  const low=(await singleAsset('a.map',b,0)).detail,high=(await singleAsset('a.map',b,1)).detail;
+  assert.deepEqual(low.tileParts,[9,0,0,0,0,10,0,11]);
+  assert.deepEqual(low.nonzeroParts,[1,1,0,1]);assert.equal(low.fileLevel,1);
+  assert.deepEqual(high.tileParts,[1,2,3,4,5,6,7,8]);assert.equal(high.fileLevel,0);
+});
+test('R2 MAP refuses out-of-range logical layer',async()=>{
+  const b=bytes(1,1,1,1,2,3,4);
+  await assert.rejects(singleAsset('a.map',b,1),/MAP level/);
+});
+test('R2 MCD exact selected bytes, unsigned indices and signed terrain level',async()=>{
+  const b=new Uint8Array(124),a=b.subarray(62);for(let i=0;i<62;i++)a[i]=i;
+  a[20]=0x34;a[21]=0x12;a[48]=249;
+  const d=(await singleAsset('a.mcd',b,1)).detail;
+  assert.deepEqual(d.frames,[0,1,2,3,4,5,6,7]);assert.deepEqual(d.loftIds,Array.from({length:12},(_,i)=>i+8));
+  assert.equal(d.scanG,0x1234);assert.equal(d.terrainLevel,-7);assert.equal(d.armor,42);
+  assert.deepEqual(d.tu,{walk:39,slide:40,fly:41});assert.deepEqual(d.rawBytes,Array.from(a));
+  await assert.rejects(singleAsset('a.mcd',b,2),/MCD record/);
+});
+test('R2 RMP raw node, links and conventional sibling MAP pairing',async()=>{
+  const map=bytes(2,2,2,...Array(32).fill(0));
+  const rmp=new Uint8Array(48);rmp.set([1,0,0,7,1,9,8,250,6,5,254,0,0,251,0,0,255,0,0,3,4,5,6,7]);
+  const names={'x/MAPS/ROOM.MAP':map,'x/ROUTES/room.rmp':rmp};
+  const d=(await inspect(inventory(Object.entries(names).map(([path,b])=>({path,size:b.length}))),async p=>names[p],{path:'x/ROUTES/room.rmp',frame:0})).detail;
+  assert.deepEqual([d.x,d.y,d.fileZ,d.localZ,d.inMapBounds],[0,1,0,1,true]);
+  assert.equal(d.map.path,'x/MAPS/ROOM.MAP');assert.match(d.map.sha256,/^[a-f0-9]{64}$/);
+  assert.deepEqual(d.links.map(l=>[l.kind,l.withinFile]),[['local',true],['local',false],['north',null],['west',null],['unused',null]]);
+  assert.equal(d.links[0].distanceByte,9);assert.equal(d.links[0].thirdByte,8);assert.equal(d.priority,7);
+});
+test('R2 RMP without MAP does not invent bounds or z coordinate',async()=>{
+  const b=new Uint8Array(24);b[0]=255;
+  const d=(await singleAsset('unpaired.rmp',b)).detail;
+  assert.equal(d.map,null);assert.equal(d.inMapBounds,null);assert.equal(d.localZ,null);
+  await assert.rejects(singleAsset('unpaired.rmp',b,1),/RMP record/);
+});

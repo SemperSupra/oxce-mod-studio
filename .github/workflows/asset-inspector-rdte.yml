@@ -22,19 +22,19 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-          ref: 42486aeb9e096539ce008ae956b69b843575363e
+          ref: 6632967e08f87e1d9a10c59278a2eb6791fa202a
           path: .out/asset-baseline
       - name: Preserve exact baseline RED and independent positive control
         run: |
           mkdir -p .out/asset-source
           set +e
-          ASSET_INSPECTOR_CORE="$PWD/.out/asset-baseline/rdte/asset-inspector/core.mjs" node --test --test-name-pattern=R1 rdte/asset-inspector/test.mjs > .out/asset-source/baseline-red.txt 2>&1
+          ASSET_INSPECTOR_CORE="$PWD/.out/asset-baseline/rdte/asset-inspector/core.mjs" node --test --test-name-pattern=R2 rdte/asset-inspector/test.mjs > .out/asset-source/baseline-red.txt 2>&1
           rc=$?
           set -e
           cat .out/asset-source/baseline-red.txt
           test "$rc" -eq 1
           grep -qx '# fail 5' .out/asset-source/baseline-red.txt
-          grep -qx '# pass 1' .out/asset-source/baseline-red.txt
+          grep -qx '# pass 0' .out/asset-source/baseline-red.txt
       - name: Test shared inspection contract
         run: |
           set -o pipefail
