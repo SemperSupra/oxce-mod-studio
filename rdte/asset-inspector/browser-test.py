@@ -65,8 +65,21 @@ with sync_playwright() as pw:
             assert d['tileParts']==list(raw[3+4*(z-1)*w*h:])
             table=page.locator('table.tile-grid')
             assert table.locator('tbody td').count()==h*w
-            assert table.locator('tbody td').all_inner_texts()==[' / '.join(str(v) for v in d['tileParts'][i:i+4]) for i in range(0,len(d['tileParts']),4)]
+            assert table.locator('tbody td').all_inner_texts()==['/'.join(str(v) for v in d['tileParts'][i:i+4]) for i in range(0,len(d['tileParts']),4)]
+            expect(page.locator('#indexLabel')).to_have_text('MAP level (z)')
+            for control in ['widthControl','heightControl','paletteControl','bankControl']:
+                expect(page.locator('#'+control)).to_be_hidden()
+            assert table.locator('tbody td').first.evaluate("(e)=>getComputedStyle(e).whiteSpace")=='nowrap'
             page.screenshot(path=str(evidence/'terrain-map-layer.png'))
+            page.set_viewport_size({'width':375,'height':812})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+            preview=page.locator('#preview')
+            assert preview.evaluate("(e)=>e.scrollWidth>e.clientWidth")
+            preview.evaluate("(e)=>e.scrollLeft=e.scrollWidth")
+            assert preview.evaluate("(e)=>e.scrollLeft>0")
+            page.screenshot(path=str(evidence/'terrain-map-mobile.png'),full_page=False)
+            page.set_viewport_size({'width':1360,'height':900})
+            checks.append('R2.1 MAP context controls and contained horizontal scroll at 375px')
         elif kind=='MCD':
             assert d['frames']==list(raw[:8]) and d['loftIds']==list(raw[8:20]) and d['rawBytes']==list(raw[:62])
             page.locator('#frame').fill('3');page.locator('#frame').press('Tab')

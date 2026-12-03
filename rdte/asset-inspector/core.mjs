@@ -48,7 +48,7 @@ function mapLevel(b,z=0){
   const nonzeroParts=[0,0,0,0];
   for(let i=0;i<tileParts.length;i++)if(tileParts[i])nonzeroParts[i%4]++;
   return {...m,level:z,fileLevel:m.levels-1-z,partOrder:['floor','westWall','northWall','object'],
-    tileParts,nonzeroParts,note:'Raw dataset-relative tile indices, 0 means no part; effective terrain resolution NOT_RUN.'};
+    tileParts,nonzeroParts,note:'Raw terrain indices before ordered dataset resolution, 0 means no part; effective terrain resolution NOT_RUN.'};
 }
 function mcdRecord(b,index=0){
   bounded(b);fail(b.length>0&&b.length%62===0,'Invalid MCD record length');
