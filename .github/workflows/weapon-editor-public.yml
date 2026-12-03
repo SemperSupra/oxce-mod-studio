@@ -36,6 +36,9 @@ jobs:
     steps:
       - name: Checkout public candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Checkout pinned Ruleset Tools upstream
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,6 +46,7 @@ jobs:
           repository: OpenXcom/vscode-ruleset
           ref: 089e560e60819ec0b35d834f0b6dc65b5ea76d06
           path: .upstream/vscode-ruleset
+          persist-credentials: false
 
       - name: Checkout pinned Red Hat YAML web dependency
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,6 +54,7 @@ jobs:
           repository: redhat-developer/vscode-yaml
           ref: 85e1754a4e71b54f0f49ddddcbdecb50b9abbe6b
           path: .upstream/vscode-yaml
+          persist-credentials: false
 
       - name: Set up Node 22
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -60,6 +65,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
           test "$(git -C .upstream/vscode-ruleset rev-parse HEAD)" = "$RULESET_TOOLS_SHA"
           test "$(git -C .upstream/vscode-yaml rev-parse HEAD)" = "$VSCODE_YAML_SHA"
           node -e "const p=require('./.upstream/vscode-yaml/package.json'); if(p.version!=='1.24.0'||!p.browser) process.exit(1); console.log('redhat.vscode-yaml', p.version, p.browser)"
@@ -198,8 +204,11 @@ jobs:
   verify-promotion-lineage:
     if: github.event_name == 'push' && github.ref == 'refs/heads/semper/weapon-editor-exp'
     runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
-      authorized: ${{ steps.receipt.outputs.authorized }}
+      structural_verified: ${{ steps.receipt.outputs.structural_verified }}
 
     steps:
       - name: Checkout exact public candidate
@@ -207,8 +216,9 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
+          persist-credentials: false
 
-      - name: Verify governed promotion receipt when present
+      - name: Verify public receipt v2 structure when present
         id: receipt
         shell: bash
         run: |
@@ -216,24 +226,38 @@ jobs:
           MANIFEST="promotion-manifest.json"
           STRICT_VERIFIER="packages/weapon-editor/scripts/verify-public-receipt-strict.mjs"
           VERIFIER="packages/weapon-editor/scripts/verify-public-receipt.mjs"
-          if [[ ! -f "$MANIFEST" || ! -f "$STRICT_VERIFIER" || ! -f "$VERIFIER" ]]; then
-            echo "authorized=false" >> "$GITHUB_OUTPUT"
-            echo "No governed promotion receipt/verifier is present on this transitional public commit; build/test remains allowed but publication is disabled."
+          if [[ ! -f "$MANIFEST" ]]; then
+            echo "structural_verified=false" >> "$GITHUB_OUTPUT"
+            echo "No public receipt; ordinary build/test remains allowed."
             exit 0
           fi
-          node "$STRICT_VERIFIER" --manifest "$MANIFEST" | tee promotion-receipt-verification.json
-          echo "authorized=true" >> "$GITHUB_OUTPUT"
+          # Never run a legacy verifier or print legacy receipt contents.
+          node -e 'const fs=require("node:fs");const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(m.schema!==2||m.releaseReceipt?.schema!==2)process.exit(2)' "$MANIFEST"
+          test -s "$STRICT_VERIFIER"
+          test -s "$VERIFIER"
+          node "$STRICT_VERIFIER" --manifest "$MANIFEST" > promotion-receipt-verification.json
+          node -e 'const fs=require("node:fs");const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(r.schema!==2||r.status!=="pass"||r.publicHeadSha!==process.env.GITHUB_SHA||r.authorizationAssurance?.cryptographicallySigned!==false)process.exit(2)' promotion-receipt-verification.json
+          echo "structural_verified=true" >> "$GITHUB_OUTPUT"
+          echo "Public structural verification passed; publication authority remains separate."
+
+      - name: Verify structurally valid candidate Apache release rights
+        if: steps.receipt.outputs.structural_verified == 'true'
+        run: node .github/scripts/verify-release-rights.mjs --require-package
 
   publish-rolling-experimental:
     needs:
       - build-test-package
       - verify-promotion-lineage
-    if: github.event_name == 'push' && github.ref == 'refs/heads/semper/weapon-editor-exp' && needs.verify-promotion-lineage.outputs.authorized == 'true'
+    # Deliberate hard hold: a receipt, candidate commit, or workflow output cannot grant release authority.
+    # Preserve the reviewed publisher implementation for a separately admitted release-control transition.
+    if: ${{ false }}
     runs-on: ubuntu-22.04
     permissions:
-      contents: write
+      contents: read
+    concurrency:
+      group: studio-exp-rolling-publisher
+      cancel-in-progress: false
     env:
-      GH_TOKEN: ${{ github.token }}
       CANDIDATE_SHA: ${{ github.sha }}
 
     steps:
@@ -242,6 +266,29 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Require current branch tip and unchanged release controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          CURRENT_TIP="$(git ls-remote origin refs/heads/semper/weapon-editor-exp | cut -f1)"
+          test -n "$CURRENT_TIP"
+          if [[ "$CURRENT_TIP" != "$CANDIDATE_SHA" ]]; then
+            echo "Candidate ${CANDIDATE_SHA} is stale; current branch tip is ${CURRENT_TIP}. Refusing rolling publication." >&2
+            exit 1
+          fi
+
+          PARENT="$(git rev-parse "${CANDIDATE_SHA}^")"
+          mapfile -t CHANGED < <(git diff --name-only "$PARENT" "$CANDIDATE_SHA")
+          for FILE in "${CHANGED[@]}"; do
+            case "$FILE" in
+              LICENSE|NOTICE|THIRD_PARTY_NOTICES|release-policy.json|.github/scripts/verify-release-rights.mjs|.github/workflows/license-policy.yml|.github/workflows/publication-policy.yml|.github/workflows/weapon-editor-public.yml|.github/workflows/verify-experimental-release.yml|.github/workflows/sanitized-cross-platform-smoke.yml|.github/workflows/stable-candidate-lineage.yml|.github/workflows/verify-no-publication-mutation.yml|.github/scripts/verify-rolling-release-state.mjs|.github/evidence/72-pre-hardening-rolling-state.json)
+                echo "Candidate changes release-control file ${FILE}; land and validate control changes separately before a subsequent governed publication candidate." >&2
+                exit 1
+                ;;
+            esac
+          done
 
       - name: Download validated package
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -294,6 +341,16 @@ jobs:
               checksum_lines.append(f"{digest(path)}  {path.name}")
           (root / 'SHA256SUMS.txt').write_text('\n'.join(checksum_lines) + '\n', encoding='utf-8')
           PY
+
+      - name: Recheck current branch tip before mutation
+        shell: bash
+        run: |
+          set -euo pipefail
+          CURRENT_TIP="$(git ls-remote origin refs/heads/semper/weapon-editor-exp | cut -f1)"
+          if [[ "$CURRENT_TIP" != "$CANDIDATE_SHA" ]]; then
+            echo "Candidate ${CANDIDATE_SHA} was superseded by ${CURRENT_TIP}; refusing rolling mutation." >&2
+            exit 1
+          fi
 
       - name: Move rolling experimental tag
         shell: bash
