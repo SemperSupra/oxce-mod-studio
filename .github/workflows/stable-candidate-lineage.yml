@@ -72,4 +72,7 @@ jobs:
           test -s "$MANIFEST"
           test -s "$STRICT_VERIFIER"
           test -s "$VERIFIER"
-          node "$STRICT_VERIFIER" --manifest "$MANIFEST" | tee stable-candidate-receipt-verification.json
+          node -e 'const fs=require("node:fs");const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(m.schema!==2||m.releaseReceipt?.schema!==2)process.exit(2)' "$MANIFEST"
+          node "$STRICT_VERIFIER" --manifest "$MANIFEST" > stable-candidate-receipt-verification.json
+          node -e 'const fs=require("node:fs");const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(r.schema!==2||r.status!=="pass"||r.publicHeadSha!==process.env.CANDIDATE_SHA||r.publicProjectionBaseSha!==process.env.BASE_SHA||r.authorizationAssurance?.cryptographicallySigned!==false)process.exit(2)' stable-candidate-receipt-verification.json
+          echo "Stable candidate structural lineage passed; no release authority granted."

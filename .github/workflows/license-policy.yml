@@ -47,10 +47,10 @@ jobs:
       - name: Validate Apache-2.0 release-rights contract
         run: node .github/scripts/verify-release-rights.mjs
 
-      - name: Verify receipt-authorized publication also requires strict package rights
+      - name: Verify structural candidate also requires strict package rights
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq "Verify authorized candidate Apache release rights" .github/workflows/weapon-editor-public.yml
+          grep -Fq "Verify structurally valid candidate Apache release rights" .github/workflows/weapon-editor-public.yml
           grep -Fq "verify-release-rights.mjs --require-package" .github/workflows/weapon-editor-public.yml
           grep -Fq "LICENSE|NOTICE|THIRD_PARTY_NOTICES|release-policy.json" .github/workflows/weapon-editor-public.yml

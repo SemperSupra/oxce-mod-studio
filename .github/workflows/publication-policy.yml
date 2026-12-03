@@ -86,6 +86,10 @@ jobs:
               'structural receipt assurance mode': release.get('promotion_receipt_assurance_mode') == 'structural-hash-commitment',
               'receipt not falsely claimed cryptographically signed': release.get('promotion_receipt_cryptographically_signed') is False,
               'publication without receipt forbidden': release.get('publication_without_valid_promotion_receipt_allowed') is False,
+              'v2 receipt required': release.get('promotion_receipt_schema') == 2,
+              'structural receipt is not release authorization': release.get('structural_receipt_authorizes_publication') is False,
+              'external release admission required': release.get('external_release_admission_required') is True,
+              'publication mutation on hold': release.get('publication_mutation_enabled') is False,
               'transitional build/test without receipt allowed': release.get('transitional_build_test_without_promotion_receipt_allowed') is True,
               'rolling tag not immutable package version': release.get('mutable_channel_is_immutable_package_version') is False,
               'no evidence-layer promotion': evidence.get('lower_layer_may_claim_higher_layer') is False,
@@ -178,8 +182,25 @@ jobs:
               'negative-proof verifier is release control': '|.github/scripts/verify-rolling-release-state.mjs|',
               'negative-proof baseline is release control': '|.github/evidence/72-pre-hardening-rolling-state.json)',
               'pre-mutation freshness recheck': 'Recheck current branch tip before mutation',
-              'publisher push-only guard': "if: github.event_name == 'push' && github.ref == 'refs/heads/semper/weapon-editor-exp' && needs.verify-promotion-lineage.outputs.authorized == 'true'",
+              'publisher hard hold': 'if: $' + '{{ false }}',
+              'structural receipt output only': 'structural_verified=true',
+              'exact build source check': 'test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"',
           }
+          # Validate actual mutation job separately from the ordinary build and receipt jobs.
+          publisher = release_workflow.split('  publish-rolling-experimental:', 1)[1]
+          expected_hold = '    if: $' + '{{ false }}'
+          if expected_hold not in publisher.splitlines():
+              raise SystemExit('publication mutation hold was removed')
+          if re.search(r'(?m)^\s*contents:\s*write\s*$', release_workflow):
+              raise SystemExit('hold candidate must not request write credentials')
+          if 'authorized=true' in release_workflow or 'outputs.authorized' in release_workflow:
+              raise SystemExit('structural verification cannot grant publication authority')
+          if re.search(r'(?m)^\s*GH_TOKEN\s*:', publisher):
+              raise SystemExit('dormant publisher must not receive a token')
+          if 'm.schema!==2||m.releaseReceipt?.schema!==2' not in release_workflow:
+              raise SystemExit('legacy receipt must be refused before verifier execution')
+          if 'r.publicHeadSha!==process.env.GITHUB_SHA' not in release_workflow:
+              raise SystemExit('receipt output must identify exact public head')
           missing_release = [name for name, marker in required_release_controls.items() if marker not in release_workflow]
           if missing_release:
               raise SystemExit('release workflow lost publication hardening controls: ' + ', '.join(missing_release))
@@ -232,7 +253,7 @@ jobs:
           grep -Fq 'exact-public-candidate-commit' .github/workflows/weapon-editor-public.yml
           grep -Fq 'private_validator_assets_included' .github/workflows/weapon-editor-public.yml
           grep -Fq 'STRICT_VERIFIER="packages/weapon-editor/scripts/verify-public-receipt-strict.mjs"' .github/workflows/weapon-editor-public.yml
-          grep -Fq 'needs.verify-promotion-lineage.outputs.authorized' .github/workflows/weapon-editor-public.yml
+          grep -Fq 'structural_verified=true' .github/workflows/weapon-editor-public.yml
           grep -Fq 'group: studio-exp-rolling-publisher' .github/workflows/weapon-editor-public.yml
           grep -Fq 'Candidate changes release-control file' .github/workflows/weapon-editor-public.yml
           grep -Fq 'stable-candidate-lineage' .github/workflows/stable-candidate-lineage.yml

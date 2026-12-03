@@ -19,7 +19,11 @@
     "publication_without_valid_promotion_receipt_allowed": false,
     "transitional_build_test_without_promotion_receipt_allowed": true,
     "mutable_experimental_channel": "studio-exp-current",
-    "mutable_channel_is_immutable_package_version": false
+    "mutable_channel_is_immutable_package_version": false,
+    "promotion_receipt_schema": 2,
+    "structural_receipt_authorizes_publication": false,
+    "external_release_admission_required": true,
+    "publication_mutation_enabled": false
   },
   "licensing": {
     "project_license_spdx": "Apache-2.0",
