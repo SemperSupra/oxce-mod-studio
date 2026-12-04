@@ -51,7 +51,7 @@ try:
     assert sh("xdotool","getdisplaygeometry")=="640 400"
     # Same actual UI path as the previously qualified stock strategic probe.
     click(220,200);click(320,82);click(238,344);click(320,205)
-    subprocess.run(["xdotool","type","--clearmodifiers","--delay","60","Audio QA Outpost"],check=True)
+    subprocess.run(["xdotool","type","--clearmodifiers","--delay","70","RDTE Outpost"],check=True)
     subprocess.run(["xdotool","key","Return"],check=True);time.sleep(2);snap("geoscape")
     subprocess.run(["xdotool","key","F5"],check=True)
     for _ in range(20):
@@ -61,7 +61,10 @@ try:
     assert len(saves)==1
     docs=list(yaml.safe_load_all(saves[0].read_text()))
     game=next(d for d in docs if isinstance(d,dict) and isinstance(d.get("bases"),list))
-    assert len(game["bases"])==1 and game["bases"][0]["name"]=="Audio QA Outpost"
+    bases=game["bases"]
+    (out/"save-state.json").write_text(json.dumps({"base_count":len(bases),"names":[b.get("name") for b in bases],"positions":[[b.get("lon"),b.get("lat")] for b in bases]},indent=2)+"\n")
+    assert len(bases)==1 and bases[0]["name"]=="RDTE Outpost", "native base identity differs from established UI fixture"
+    assert abs(bases[0]["lat"])<.08 and .25<bases[0]["lon"]<.5,"native base position differs"
     inputs=sh("pactl","list","short","sink-inputs")
     (out/"sink-inputs.txt").write_text(inputs+"\n")
     # Music only, no user input during the window.
