@@ -310,7 +310,7 @@ jobs:
           if-no-files-found: warn
 
   native-avqa:
-    # Paired original/corrected stock runs and a muted negative control.
+    # Paired original/corrected stock runs and a zero-volume negative control.
     # Reuse the already staged package, engine and strategic driver.
     needs: [game-source, engine]
     if: needs.game-source.result == 'success' && needs.engine.result == 'success'
@@ -319,7 +319,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [original, corrected, muted]
+        mode: [original, corrected, volume-zero]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -370,9 +370,12 @@ jobs:
           chmod 700 "$RUNNER_TEMP/avqa-pulse"
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/avqa-pulse"
           export HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp"
-          mute=false
-          if [ "$MODE" = muted ]; then mute=true; fi
-          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' "  mute: $mute" '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' > "$profile/config/options.cfg"
+          # Stock Game::Game resets runtime Options::mute; it is not a
+          # persisted audio preference. Use the actual registered mixer sliders.
+          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' > "$profile/config/options.cfg"
+          if [ "$MODE" = volume-zero ]; then
+            printf '%s\n' '  musicVolume: 0' '  soundVolume: 0' '  uiVolume: 0' >> "$profile/config/options.cfg"
+          fi
           cp "$profile/config/options.cfg" "$evidence/options.cfg"
           cp "$engine/binary-source.sha256" "$engine/build-provenance.txt" "$evidence/"
           cp "$RUNNER_TEMP/avqa-game-download/candidate.sha256" "$evidence/"
@@ -441,9 +444,9 @@ jobs:
           rms = math.sqrt(sum(x*x for x in samples) / max(n, 1))
           clipped = sum(x in (-32768, 32767) for x in samples)
           above = sum(abs(x) > 32 for x in samples)
-          # Silence on the mute control must be observed in a nonempty stream.
+          # Silence on the zero-volume control must be observed in a nonempty stream.
           passed = n >= 4*22050 and clipped == 0 and (
-              (peak <= 2 if mode == "muted" else peak > 100 and above >= 2205))
+              (peak <= 2 if mode == "volume-zero" else peak > 100 and above >= 2205))
           report = {"scope": "ACTUAL_STOCK_AUDIO_MONITOR_SIGNAL_ONLY",
                     "mode": mode, "sample_rate": 22050, "channels": 1,
                     "frames": n, "duration_seconds": n/22050,
