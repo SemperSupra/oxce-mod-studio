@@ -64,3 +64,28 @@ test('R2 RMP without MAP does not invent bounds or z coordinate',async()=>{
   assert.equal(d.map,null);assert.equal(d.inMapBounds,null);assert.equal(d.localZ,null);
   await assert.rejects(singleAsset('unpaired.rmp',b,1),/RMP record/);
 });
+
+function pcm16(samples,channels=1){
+  const b=new Uint8Array(44+samples.length*2),v=new DataView(b.buffer),str=(i,s)=>b.set(new TextEncoder().encode(s),i);
+  str(0,'RIFF');v.setUint32(4,b.length-8,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,channels,true);v.setUint32(24,8000,true);v.setUint32(28,8000*channels*2,true);v.setUint16(32,channels*2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,samples.length*2,true);samples.forEach((s,i)=>v.setInt16(44+2*i,s,true));return b;
+}
+function catFixture(wavs){
+  const first=wavs.length*8,b=new Uint8Array(first+wavs.reduce((n,w)=>n+2+w.length,0)),v=new DataView(b.buffer);
+  let off=first;wavs.forEach((w,i)=>{v.setUint32(i*8,off,true);v.setUint32(i*8+4,w.length,true);b.set([1,65+i],off);b.set(w,off+2);off+=2+w.length;});return b;
+}
+test('R3 exact unsigned PCM8 signal, rails and end discontinuity',async()=>{
+  const d=(await inspectWav(pcm())).detail.signal;assert.equal(d.sampleCount,3);assert.equal(d.railSamples,2);assert.equal(d.peak,1);assert.equal(d.zeroSamples,0);assert.equal(d.rms,Math.round(Math.sqrt((1+1/16384+16129/16384)/3)*1e6)/1e6);assert.ok(d.reviewCues.includes('BOUNDARY_DISCONTINUITY_REVIEW'));assert.equal(d.perceptualCritique,'NOT_RUN');
+});
+test('R3 exact signed stereo PCM and per-channel DC cancellation',async()=>{
+  const d=(await inspectWav(pcm16([0,0,16384,-16384,16384,-16384,0,0],2))).detail.signal;
+  assert.equal(d.dc,0);assert.equal(d.channels[0].dc,0.25);assert.equal(d.channels[1].dc,-0.25);assert.equal(d.peak,0.5);assert.equal(d.rms,0.353553);assert.equal(d.leadingZeroFrames,1);assert.equal(d.trailingZeroFrames,1);assert.equal(d.longestZeroFrames,1);assert.deepEqual(d.reviewCues,['DC_OFFSET_REVIEW']);
+});
+test('R3 exact silent PCM has no invented finite dBFS',async()=>{
+  const d=(await inspectWav(pcm16([0,0,0,0]))).detail.signal;assert.equal(d.peakDbFS,null);assert.equal(d.rmsDbFS,null);assert.equal(d.zeroSamples,4);assert.equal(d.longestZeroFrames,4);assert.deepEqual(d.reviewCues,['DIGITAL_SILENCE']);
+});
+test('R3 CAT selected source sample and all-record metrics, bounds and bytes',async()=>{
+  const wavs=[pcm16([0,0,0]),pcm16([-32768,32767,0])],cat=catFixture(wavs);
+  const d=(await singleAsset('test.cat',cat,1)).detail;assert.equal(d.selected,1);assert.equal(d.records[0].signal.zeroSamples,3);assert.equal(d.records[1].signal.railSamples,2);
+  const {catWavBytes}=await import('./audio.mjs');assert.deepEqual(catWavBytes(cat,1),wavs[1]);await assert.rejects(singleAsset('test.cat',cat,2),/CAT record outside/);assert.throws(()=>catWavBytes(cat,-1),/CAT record outside/);
+  const broken=cat.slice();broken[12]++;await assert.rejects(singleAsset('test.cat',broken,0),/CAT layout/);
+});
