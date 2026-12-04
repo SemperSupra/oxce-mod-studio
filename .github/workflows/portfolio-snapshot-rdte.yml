@@ -308,3 +308,163 @@ jobs:
           path: ${{ runner.temp }}/strategic-evidence/
           retention-days: 30
           if-no-files-found: warn
+
+  native-avqa:
+    # Paired original/corrected stock runs and a muted negative control.
+    # Reuse the already staged package, engine and strategic driver.
+    needs: [game-source, engine]
+    if: needs.game-source.result == 'success' && needs.engine.result == 'success'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [original, corrected, muted]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-stock
+          path: ${{ runner.temp }}/avqa-engine-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: matrix.mode == 'original'
+        with:
+          name: sf-source-stage
+          run-id: 46785086421
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/avqa-game-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: matrix.mode != 'original'
+        with:
+          name: sf-source-stage
+          path: ${{ runner.temp }}/avqa-game-download
+      - name: Install stock runtime and isolated audio capture dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev xvfb xauth imagemagick unzip xdotool python3-yaml pulseaudio pulseaudio-utils
+      - name: Capture actual stock audio and strategic screenshots
+        env:
+          MODE: ${{ matrix.mode }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/avqa-engine"
+          profile="$RUNNER_TEMP/avqa-profile"
+          evidence="$RUNNER_TEMP/avqa-evidence"
+          mkdir -p "$engine" "$profile" "$evidence"
+          (cd "$RUNNER_TEMP/avqa-engine-download"; sha256sum -c engine-bundle.sha256)
+          tar -xzf "$RUNNER_TEMP/avqa-engine-download/engine-bundle.tar.gz" -C "$engine"
+          (cd "$engine"; sha256sum -c binary-source.sha256)
+          (cd "$RUNNER_TEMP/avqa-game-download"; sha256sum -c candidate.sha256)
+          if [ "$MODE" = original ]; then
+            echo '27bca952e7f493d8672c98dcb6a2eccbbd3ed4c3dbf80d38786e78ebbfec75d9  signal-frontier-source.zip' | (cd "$RUNNER_TEMP/avqa-game-download"; sha256sum -c -)
+          fi
+          unzip -q "$RUNNER_TEMP/avqa-game-download/signal-frontier-source.zip" -d "$profile"
+          test ! -e "$profile/data/UFO"
+          test ! -e "$profile/data/TFTD"
+          cp -a "$engine/data/common" "$engine/data/standard" "$profile/data/"
+          mkdir -p "$profile/config" "$profile/home" "$profile/tmp" "$RUNNER_TEMP/avqa-pulse"
+          chmod 700 "$RUNNER_TEMP/avqa-pulse"
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/avqa-pulse"
+          export HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp"
+          mute=false
+          if [ "$MODE" = muted ]; then mute=true; fi
+          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' "  mute: $mute" '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' > "$profile/config/options.cfg"
+          cp "$profile/config/options.cfg" "$evidence/options.cfg"
+          cp "$engine/binary-source.sha256" "$engine/build-provenance.txt" "$evidence/"
+          cp "$RUNNER_TEMP/avqa-game-download/candidate.sha256" "$evidence/"
+          git rev-parse HEAD > "$evidence/public-head.txt"
+          printf '%s\n' "$MODE" > "$evidence/mode.txt"
+          (cd "$profile"; find data/SF_ORIGINAL/SOUND -type f -print0 | sort -z | xargs -0 sha256sum) > "$evidence/input-audio.sha256"
+          pulseaudio --start --exit-idle-time=-1
+          export PULSE_SERVER="unix:$XDG_RUNTIME_DIR/pulse/native"
+          module="$(pactl load-module module-null-sink sink_name=oxce_avqa rate=44100 channels=2)"
+          export PULSE_SINK=oxce_avqa SDL_AUDIODRIVER=pulse
+          pactl set-default-sink oxce_avqa
+          pactl set-sink-volume oxce_avqa 100%
+          pactl set-sink-mute oxce_avqa 0
+          pactl info > "$evidence/audio-server.txt"
+          pactl list short sinks >> "$evidence/audio-server.txt"
+          unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
+          parec --raw --device=oxce_avqa.monitor --format=s16le --rate=22050 --channels=1 > "$evidence/capture.pcm" 2>"$evidence/parec.log" &
+          recorder=$!
+          cleanup() {
+            kill "$recorder" 2>/dev/null || true
+            wait "$recorder" 2>/dev/null || true
+            pactl unload-module "$module" 2>/dev/null || true
+            pulseaudio -k 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          for n in $(seq 1 40); do
+            kill -0 "$recorder"
+            if [ -s "$evidence/capture.pcm" ]; then break; fi
+            sleep 0.25
+          done
+          test -s "$evidence/capture.pcm"
+          date -u +%FT%T.%NZ > "$evidence/capture-ready-utc.txt"
+          set +e
+          timeout --kill-after=5s 90s xvfb-run -a -s '-screen 0 640x400x24' bash rdte/portfolio-snapshot/strategic-smoke.sh "$engine/openxcom" "$profile" "$evidence" &
+          trial=$!
+          while kill -0 "$trial" 2>/dev/null; do
+            date -u +%FT%T.%NZ
+            pactl list short sink-inputs
+            sleep 1
+          done > "$evidence/sink-input-observations.txt"
+          wait "$trial"
+          rc=$?
+          set -e
+          printf '%s\n' "$rc" > "$evidence/strategic-exit.txt"
+          kill "$recorder" 2>/dev/null || true
+          wait "$recorder" 2>/dev/null || true
+          date -u +%FT%T.%NZ > "$evidence/capture-stop-utc.txt"
+          python3 - "$evidence" "$MODE" <<'PY'
+          import array, hashlib, json, math, pathlib, sys, wave
+          p = pathlib.Path(sys.argv[1])
+          mode = sys.argv[2]
+          raw = (p / "capture.pcm").read_bytes()
+          if len(raw) % 2:
+              raise SystemExit("partial PCM sample")
+          samples = array.array("h")
+          samples.frombytes(raw)
+          if sys.byteorder != "little":
+              samples.byteswap()
+          with wave.open(str(p / "capture.wav"), "wb") as w:
+              w.setnchannels(1)
+              w.setsampwidth(2)
+              w.setframerate(22050)
+              w.writeframes(raw)
+          n = len(samples)
+          peak = max(map(abs, samples), default=0)
+          rms = math.sqrt(sum(x*x for x in samples) / max(n, 1))
+          clipped = sum(x in (-32768, 32767) for x in samples)
+          above = sum(abs(x) > 32 for x in samples)
+          # Silence on the mute control must be observed in a nonempty stream.
+          passed = n >= 4*22050 and clipped == 0 and (
+              (peak <= 2 if mode == "muted" else peak > 100 and above >= 2205))
+          report = {"scope": "ACTUAL_STOCK_AUDIO_MONITOR_SIGNAL_ONLY",
+                    "mode": mode, "sample_rate": 22050, "channels": 1,
+                    "frames": n, "duration_seconds": n/22050,
+                    "peak": peak, "rms": rms, "clipped": clipped,
+                    "samples_above_32": above,
+                    "pcm_sha256": hashlib.sha256(raw).hexdigest(),
+                    "signal_gate": "PASS" if passed else "FAIL",
+                    "event_mapping": "NOT_QUALIFIED",
+                    "perceptual_acceptance": "NOT_RUN",
+                    "visual_critique": "SEPARATE_SCREENSHOT_REVIEW_REQUIRED"}
+          (p / "audio-qa-receipt.json").write_text(json.dumps(report, indent=2)+"\n")
+          print(json.dumps(report))
+          if not passed:
+              raise SystemExit(1)
+          PY
+          test "$rc" = 0
+      - name: Preserve unmodified audio, native screenshots and first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: native-avqa-${{ matrix.mode }}
+          path: ${{ runner.temp }}/avqa-evidence/
+          retention-days: 30
+          if-no-files-found: warn
