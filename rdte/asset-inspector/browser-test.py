@@ -5,7 +5,7 @@ root=pathlib.Path(__file__).resolve().parent; fixture=pathlib.Path(sys.argv[1]).
 server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory=str(root)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 before={str(p.relative_to(fixture)):hashlib.sha256(p.read_bytes()).hexdigest() for p in fixture.rglob('*') if p.is_file()}
-checks=[]
+checks=[];visual_cases=[]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1360,'height':900},device_scale_factor=1)
@@ -70,16 +70,50 @@ with sync_playwright() as pw:
             for control in ['widthControl','heightControl','paletteControl','bankControl']:
                 expect(page.locator('#'+control)).to_be_hidden()
             assert table.locator('tbody td').first.evaluate("(e)=>getComputedStyle(e).whiteSpace")=='nowrap'
-            page.screenshot(path=str(evidence/'terrain-map-layer.png'))
-            page.set_viewport_size({'width':375,'height':812})
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+            expect(page.locator('#assetTitle')).to_have_text('SF_ROOM10.MAP')
+            expect(page.locator('#mapGuide')).to_contain_text('Floor / west wall / north wall / object')
             preview=page.locator('#preview')
-            assert preview.evaluate("(e)=>e.scrollWidth>e.clientWidth")
-            preview.evaluate("(e)=>e.scrollLeft=e.scrollWidth")
-            assert preview.evaluate("(e)=>e.scrollLeft>0")
-            page.screenshot(path=str(evidence/'terrain-map-mobile.png'),full_page=False)
+            assert preview.get_attribute('tabindex')=='0' and preview.get_attribute('role')=='region'
+            assert preview.get_attribute('aria-labelledby')=='mapGuide'
+            for width,height in [(1360,900),(768,1024),(375,812),(320,640)]:
+                page.set_viewport_size({'width':width,'height':height})
+                preview.evaluate("(e)=>{e.scrollLeft=0;e.scrollTop=0}")
+                page.locator('#assetTitle').scroll_into_view_if_needed()
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+                expect(page.locator('#mapGuide')).to_be_visible()
+                guide=page.locator('#mapGuide')
+                guide_before=guide.bounding_box()
+                start_image=evidence/f'terrain-map-{width}-start.png'
+                page.screenshot(path=str(start_image),animations='disabled')
+                overflow=preview.evaluate("(e)=>e.scrollWidth>e.clientWidth")
+                record={'viewport':[width,height],'no_page_overflow':True,'legend_visible':True,
+                    'scroll_region_named':True,'start_png':start_image.name,'start_sha256':hashlib.sha256(start_image.read_bytes()).hexdigest()}
+                if width<=375:
+                    assert overflow
+                    # Tab-focusable scrolling region with a visible keyboard focus cue.
+                    preview.focus()
+                    assert preview.evaluate("(e)=>document.activeElement===e")
+                    preview.press('ArrowRight')
+                    page.wait_for_function("document.getElementById('preview').scrollLeft>0")
+                    assert preview.evaluate("(e)=>getComputedStyle(e).outlineStyle")!='none'
+                    preview.evaluate("(e)=>e.scrollLeft=e.scrollWidth")
+                    geom=preview.evaluate("""(e)=>{
+                        const r=e.getBoundingClientRect(),th=e.querySelector('tbody th').getBoundingClientRect();
+                        const top=e.querySelector('thead th').getBoundingClientRect();
+                        return {scroll:e.scrollLeft,left:th.left-r.left,right:th.right-r.left,
+                            viewport:e.clientWidth,cornerLeft:top.left-r.left}
+                    }""")
+                    assert geom['scroll']>0 and -1<=geom['left']<=3 and geom['right']<geom['viewport']
+                    assert -1<=geom['cornerLeft']<=3
+                    assert abs(guide.bounding_box()['x']-guide_before['x'])<=1
+                    end_image=evidence/f'terrain-map-{width}-scrolled.png'
+                    page.screenshot(path=str(end_image),animations='disabled')
+                    record.update({'keyboard_scroll':True,'sticky_row_header':True,'sticky_corner':True,
+                        'legend_stationary':True,'scrolled_png':end_image.name,
+                        'scrolled_sha256':hashlib.sha256(end_image.read_bytes()).hexdigest()})
+                visual_cases.append(record)
             page.set_viewport_size({'width':1360,'height':900})
-            checks.append('R2.1 MAP context controls and contained horizontal scroll at 375px')
+            checks.append('R2.2 four-width visual matrix, stationary legend and coordinate headers, keyboard scrolling')
         elif kind=='MCD':
             assert d['frames']==list(raw[:8]) and d['loftIds']==list(raw[8:20]) and d['rawBytes']==list(raw[:62])
             page.locator('#frame').fill('3');page.locator('#frame').press('Tab')
@@ -94,4 +128,5 @@ with sync_playwright() as pw:
     assert not errors, errors; browser.close()
 after={str(p.relative_to(fixture)):hashlib.sha256(p.read_bytes()).hexdigest() for p in fixture.rglob('*') if p.is_file()};assert before==after;checks.append('all 95 files byte-identical after browsing')
 (evidence/'browser-receipt.json').write_text(json.dumps({'evidenceClass':'ACTUAL_CHROMIUM_READ_ONLY_BROWSER_AND_NODE_CLI','checks':checks,'fixture_sha256':'27bca952e7f493d8672c98dcb6a2eccbbd3ed4c3dbf80d38786e78ebbfec75d9','files_unchanged':len(before),'humanAcceptance':'NOT_RUN','engineAuthority':'NOT_RUN'},indent=2)+'\n')
+(evidence/'visual-qa-receipt.json').write_text(json.dumps({'schema':1,'scope':'ACTUAL_CHROMIUM_GEOMETRY_AND_KEYBOARD','public_commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'cases':visual_cases,'visualCritic':'separate screenshot review required','humanAcceptance':'NOT_RUN','engineAuthority':'NOT_RUN'},indent=2)+'\n')
 print(json.dumps(checks,indent=2));server.shutdown()
