@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     checks.append('keyboard asset selection and filtering')
     page.locator('#frame').fill('32');page.locator('#frame').press('Tab')
     expect(page.locator("#detail")).to_contain_text('"frame": 32,',timeout=15000)
-    r=json.loads(page.locator('#detail').inner_text());cli=json.loads(subprocess.check_output(['node',str(root/'cli.mjs'),'inspect',str(fixture),r['path'],'32','40','32']))
+    r=json.loads(page.locator('#detail').text_content());cli=json.loads(subprocess.check_output(['node',str(root/'cli.mjs'),'inspect',str(fixture),r['path'],'32','40','32']))
     assert all(r[k]==cli[k] for k in ('path','sourceSha256','engineAuthority','evidenceClass','size','kind')); assert r['detail']['tabSha256']==cli['detail']['tabSha256']; assert r['detail']['opaque']==cli['detail']['opaque']==322
     # verify actual canvas pixel values against independent CLI indices and palette bank
     rgba=page.locator('canvas').evaluate('(c)=>Array.from(c.getContext("2d").getImageData(0,0,c.width,c.height).data)')
@@ -32,14 +32,76 @@ with sync_playwright() as pw:
     page.locator('#search').fill('UNITS/');page.screenshot(path=str(evidence/'asset-browser-preview.png'))
     page.locator('#frame').fill('9999');page.locator('#frame').press('Tab');expect(page.locator("#status")).to_contain_text("Frame outside TAB",timeout=15000);assert page.locator('canvas').count()==0;checks.append('invalid frame clears stale preview')
     page.locator('#search').fill('LOFTEMPS');page.locator('#list button').click();expect(page.locator("#status")).to_contain_text("Inspected LOFT",timeout=15000);assert page.locator('canvas').get_attribute('width')=='16';checks.append('raw LOFT preview')
-    page.locator('#search').fill('SAMPLE2.CAT');page.locator('#list button').click();expect(page.locator("#status")).to_contain_text("Inspected CAT",timeout=15000);assert len(json.loads(page.locator('#detail').inner_text())['detail']['records'])==40;checks.append('40 real CAT records')
-    page.locator('#search').fill('gmgeo1.wav');page.locator('#list button').click();expect(page.locator("#status")).to_contain_text("Inspected WAV",timeout=15000);assert page.locator('audio').count()==1;checks.append('WAV metadata and playback element')
+    # Exact selected catalog clip: independent Python extraction and actual
+    # media-element playback, with Web Audio signal observation.
+    import struct,io,wave,math
+    audio_checks=[]
+    def verify_audio(kind):
+        r=json.loads(page.locator('#detail').text_content());d=r['detail'];a=d['selected'] if kind=='CAT' else d
+        raw=(fixture/r['path']).read_bytes()
+        if kind=='CAT':
+            off,n=struct.unpack_from('<II',raw,a['index']*8)
+            start=off+1+raw[off];raw=raw[start:start+n]
+        assert hashlib.sha256(raw).hexdigest()==a['clipSha256']
+        with wave.open(io.BytesIO(raw)) as w:
+            assert w.getframerate()==a['rate'] and w.getnframes()==a['frames']
+            samples=struct.unpack('<'+'h'*w.getnframes(),w.readframes(w.getnframes()))
+        peak=max(abs(s) for s in samples)/32768
+        rms=math.sqrt(sum((s/32768)**2 for s in samples)/len(samples))
+        assert abs(peak-a['metrics'][0]['peak'])<1e-7 and abs(rms-a['metrics'][0]['rms'])<1e-7
+        assert page.locator('#rawDetails').get_attribute('open') is None
+        expect(page.locator('#semanticSummary')).to_contain_text('Duration')
+        media=page.locator('audio');assert media.count()==1
+        # The actual HTMLMediaElement must decode the Blob and advance.
+        for _ in range(40):
+            if media.evaluate("(e)=>e.readyState>=1"):break
+            page.wait_for_timeout(50)
+        assert abs(media.evaluate("(e)=>e.duration")-a['seconds'])<.002
+        # Capture decoded audio graph output, not merely an element in the DOM.
+        result=media.evaluate("""async e=>{
+          const ctx=new AudioContext(),node=ctx.createMediaElementSource(e),an=ctx.createAnalyser();
+          an.fftSize=1024;node.connect(an);an.connect(ctx.destination);
+          await ctx.resume();const values=new Float32Array(an.fftSize);
+          let peak=0;await e.play();
+          for(let i=0;i<80;i++){
+            an.getFloatTimeDomainData(values);
+            for(const v of values)peak=Math.max(peak,Math.abs(v));
+            if(e.ended||e.currentTime>.25)break;
+            await new Promise(resolve=>setTimeout(resolve,5));
+          }
+          const time=e.currentTime;e.pause();await ctx.close();
+          return {peak,time};
+        }""")
+        assert result['peak']>0.001 and result['time']>0,result
+        audio_checks.append({'kind':kind,'index':a['index'],'clip_sha256':a['clipSha256'],'source_peak':peak,'source_rms':rms,'actual_media_graph':result})
+    page.locator('#search').fill('SAMPLE2.CAT');page.locator('#list button').click()
+    expect(page.locator('#status')).to_contain_text('Inspected CAT',timeout=15000)
+    assert len(json.loads(page.locator('#detail').text_content())['detail']['records'])==40
+    page.locator('#frame').fill('5');page.locator('#frame').press('Tab')
+    expect(page.locator('#semanticSummary')).to_contain_text('ID 5',timeout=15000)
+    verify_audio('CAT')
+    page.locator('#assetPanel').scroll_into_view_if_needed()
+    page.screenshot(path=str(evidence/'audio-cat-preview.png'))
+    page.locator('#frame').fill('9999');page.locator('#frame').press('Tab')
+    expect(page.locator('#status')).to_contain_text('CAT record outside range',timeout=15000)
+    assert page.locator('audio').count()==0 and page.locator('#semanticSummary').text_content()==''
+    checks.append('R3 selected CAT PCM source and actual playback graph; invalid selection clears audio')
+    page.locator('#search').fill('gmgeo1.wav');page.locator('#list button').click()
+    expect(page.locator('#status')).to_contain_text('Inspected WAV',timeout=15000)
+    verify_audio('WAV')
+    page.set_viewport_size({'width':375,'height':812})
+    page.locator('#assetTitle').scroll_into_view_if_needed()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+    page.screenshot(path=str(evidence/'audio-wav-mobile.png'))
+    page.set_viewport_size({'width':1360,'height':900})
+    checks.append('R3 actual WAV decode/playback graph and PCM metrics at mobile width')
+
     page.locator('#search').fill('sf-globe-markers.png');page.locator('#list button').click();expect(page.locator("#status")).to_contain_text("Inspected PNG",timeout=15000);assert page.locator('img').count()==1;checks.append('indexed PNG preview')
     archive_hashes=set()
     for i in range(1,5):
         page.locator('#search').fill(f'SFARC{i:02}.SCR');page.locator('#list button').click()
         expect(page.locator("#status")).to_contain_text("Inspected SCR",timeout=15000)
-        r=json.loads(page.locator('#detail').inner_text())
+        r=json.loads(page.locator('#detail').text_content())
         cli=json.loads(subprocess.check_output(['node',str(root/'cli.mjs'),'inspect',str(fixture),r['path']]))
         assert (r['sourceSha256'],r['detail']['width'],r['detail']['height'])==(cli['sourceSha256'],320,200)
         archive_hashes.add(r['sourceSha256'])
@@ -56,7 +118,7 @@ with sync_playwright() as pw:
         page.locator('#search').fill(pattern);page.locator('#list button').click()
         kind=pattern.split('.')[-1]
         expect(page.locator('#status')).to_contain_text('Inspected '+kind,timeout=15000)
-        r=json.loads(page.locator('#detail').inner_text())
+        r=json.loads(page.locator('#detail').text_content())
         d=r['detail'];raw=(fixture/r['path']).read_bytes()
         cli=json.loads(subprocess.check_output(['node',str(root/'cli.mjs'),'inspect',str(fixture),r['path']]))
         assert d==cli['detail'] and r['sourceSha256']==hashlib.sha256(raw).hexdigest()
@@ -93,8 +155,9 @@ with sync_playwright() as pw:
             assert preview.get_attribute('aria-labelledby')=='mapGuide'
             for width,height in [(1360,900),(768,1024),(375,812),(320,640)]:
                 page.set_viewport_size({'width':width,'height':height})
-                preview.evaluate("(e)=>{e.scrollLeft=0;e.scrollTop=0}")
                 page.locator('#assetTitle').scroll_into_view_if_needed()
+                preview.evaluate("(e)=>{e.scrollLeft=0;e.scrollTop=0}")
+                assert preview.evaluate("(e)=>e.scrollLeft")<=1
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
                 expect(page.locator('#mapGuide')).to_be_visible()
                 guide=page.locator('#mapGuide')
@@ -103,7 +166,7 @@ with sync_playwright() as pw:
                 page.screenshot(path=str(start_image),animations='disabled')
                 overflow=preview.evaluate("(e)=>e.scrollWidth>e.clientWidth")
                 record={'viewport':[width,height],'no_page_overflow':True,'legend_visible':True,
-                    'scroll_region_named':True,'start_png':start_image.name,'start_sha256':hashlib.sha256(start_image.read_bytes()).hexdigest()}
+                    'scroll_region_named':True,'start_scroll_left':preview.evaluate('(e)=>e.scrollLeft'),'start_png':start_image.name,'start_sha256':hashlib.sha256(start_image.read_bytes()).hexdigest()}
                 if width<=375:
                     assert overflow
                     search_box=page.locator('#search').bounding_box();format_box=page.locator('#type').bounding_box()
@@ -142,7 +205,7 @@ with sync_playwright() as pw:
                     page.screenshot(path=str(end_image),animations='disabled')
                     record['visible_grid_height_px']=round(visible,1)
                     record.update({'keyboard_scroll':True,'sticky_row_header':True,'sticky_corner':True,
-                        'legend_stationary':True,'scrolled_png':end_image.name,
+                        'legend_stationary':True,'end_scroll_left':preview.evaluate('(e)=>e.scrollLeft'),'scrolled_png':end_image.name,
                         'scrolled_sha256':hashlib.sha256(end_image.read_bytes()).hexdigest()})
                 visual_cases.append(record)
             page.set_viewport_size({'width':1360,'height':900})
@@ -151,7 +214,7 @@ with sync_playwright() as pw:
             assert d['frames']==list(raw[:8]) and d['loftIds']==list(raw[8:20]) and d['rawBytes']==list(raw[:62])
             page.locator('#frame').fill('3');page.locator('#frame').press('Tab')
             expect(page.locator('#detail')).to_contain_text('"index": 3,',timeout=15000)
-            d=json.loads(page.locator('#detail').inner_text())['detail'];a=raw[3*62:4*62]
+            d=json.loads(page.locator('#detail').text_content())['detail'];a=raw[3*62:4*62]
             assert d['rawBytes']==list(a) and d['terrainLevel']==int.from_bytes(a[48:49],'little',signed=True)
         else:
             assert d['rawBytes']==list(raw[:24]) and (d['x'],d['y'],d['fileZ'])==(raw[1],raw[0],raw[2])
@@ -174,4 +237,5 @@ with sync_playwright() as pw:
 after={str(p.relative_to(fixture)):hashlib.sha256(p.read_bytes()).hexdigest() for p in fixture.rglob('*') if p.is_file()};assert before==after;checks.append('all 95 files byte-identical after browsing')
 (evidence/'browser-receipt.json').write_text(json.dumps({'evidenceClass':'ACTUAL_CHROMIUM_READ_ONLY_BROWSER_AND_NODE_CLI','checks':checks,'fixture_sha256':'27bca952e7f493d8672c98dcb6a2eccbbd3ed4c3dbf80d38786e78ebbfec75d9','files_unchanged':len(before),'humanAcceptance':'NOT_RUN','engineAuthority':'NOT_RUN'},indent=2)+'\n')
 (evidence/'visual-qa-receipt.json').write_text(json.dumps({'schema':1,'scope':'ACTUAL_CHROMIUM_GEOMETRY_AND_KEYBOARD','public_commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'cases':visual_cases,'ax_summary':ax_summary,'visualCritic':'separate screenshot review required','humanAcceptance':'NOT_RUN','engineAuthority':'NOT_RUN'},indent=2)+'\n')
+(evidence/'audio-qa-receipt.json').write_text(json.dumps({'schema':1,'scope':'ACTUAL_BROWSER_MEDIA_GRAPH_AND_INDEPENDENT_PCM','checks':audio_checks,'physicalSpeaker':'NOT_RUN','listeningAcceptance':'NOT_RUN'},indent=2)+'\n')
 print(json.dumps(checks,indent=2));server.shutdown()

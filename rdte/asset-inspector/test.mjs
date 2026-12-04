@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-const {inventory,inspect,palette,pckFrame,safePath,kind}=await import(process.env.ASSET_INSPECTOR_CORE?pathToFileURL(process.env.ASSET_INSPECTOR_CORE).href:'./core.mjs');
+const {inventory,inspect,palette,pckFrame,safePath,kind,selectedAudio}=await import(process.env.ASSET_INSPECTOR_CORE?pathToFileURL(process.env.ASSET_INSPECTOR_CORE).href:'./core.mjs');
 const bytes=(...b)=>Uint8Array.from(b);
 const tab=bytes(0,0,0,0,6,0,0,0);
 const pck=bytes(0,1,254,2,2,255,1,3,255);
@@ -63,4 +63,28 @@ test('R2 RMP without MAP does not invent bounds or z coordinate',async()=>{
   const d=(await singleAsset('unpaired.rmp',b)).detail;
   assert.equal(d.map,null);assert.equal(d.inMapBounds,null);assert.equal(d.localZ,null);
   await assert.rejects(singleAsset('unpaired.rmp',b,1),/RMP record/);
+});
+
+
+function packCatalog(clips){
+  const n=clips.length*8+clips.reduce((n,b)=>n+b.length+1,0),b=new Uint8Array(n),v=new DataView(b.buffer);
+  let p=clips.length*8;
+  clips.forEach((clip,i)=>{v.setUint32(i*8,p,true);v.setUint32(i*8+4,clip.length,true);b[p++]=0;b.set(clip,p);p+=clip.length;});
+  return b;
+}
+test('R3 8-bit PCM metrics include exact endpoints and clipping observations',async()=>{
+  const r=await inspectWav(pcm()),d=r.detail,m=d.metrics[0];
+  assert.equal(d.frames,3);assert.equal(m.first,-1);assert.equal(m.last,127/128);
+  assert.equal(m.fullScaleSamples,2);assert.equal(m.peak,1);assert.equal(m.silent,false);
+  assert.equal(d.waveform[0].length,3);assert.match(d.clipSha256,/^[a-f0-9]{64}$/);
+});
+test('R3 CAT selected payload exact, stale source and out-of-range refusal',async()=>{
+  const a=pcm(),b=pcm();b[44]=128;b[45]=128;b[46]=128;
+  const cat=packCatalog([a,b]),c=inventory([{path:'test.cat',size:cat.length}]);
+  const r=await inspect(c,async()=>cat,{path:'test.cat',frame:1});
+  assert.equal(r.detail.records.length,2);assert.equal(r.detail.selected.index,1);assert.equal(r.detail.selected.metrics[0].silent,true);
+  const s=await selectedAudio(cat,'CAT',1,r.sourceSha256);
+  assert.deepEqual(s.bytes,b);assert.equal(s.detail.clipSha256,r.detail.selected.clipSha256);
+  await assert.rejects(selectedAudio(cat,'CAT',0,'0'.repeat(64)),/source changed/);
+  await assert.rejects(inspect(c,async()=>cat,{path:'test.cat',frame:2}),/CAT record/);
 });
