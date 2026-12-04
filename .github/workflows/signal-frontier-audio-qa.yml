@@ -1,0 +1,125 @@
+name: Signal Frontier actual audio source and stock mixer QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/signal-frontier-audio-qa.yml'
+      - 'rdte/audio-qa/**'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: sf-audio-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  source:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 46785086421
+          github-token: ${{ github.token }}
+          path: .out/game
+      - name: Reproduce actual source PCM and qualify continuity correction
+        run: |
+          set -euo pipefail
+          mkdir -p .out/evidence
+          go version > .out/evidence/go-version.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-numpy
+          go run rdte/audio-qa/phase.go .out/rendered
+          /usr/bin/python3 rdte/audio-qa/audio_report.py .out/game/signal-frontier-source.zip .out/rendered .out/evidence
+          go run rdte/audio-qa/phase.go .out/repeat
+          diff -r .out/rendered .out/repeat
+          cp -a .out/rendered .out/evidence/
+          git rev-parse HEAD > .out/evidence/public-commit.txt
+          sha256sum rdte/audio-qa/* > .out/evidence/source.sha256
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: audio-source-qa
+          path: .out/evidence/
+          retention-days: 30
+  native:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        case: [baseline, corrected, zero-volume]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-stock
+          run-id: 46785086421
+          github-token: ${{ github.token }}
+          path: .out/engine-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 46785086421
+          github-token: ${{ github.token }}
+          path: .out/game
+      - name: Verify pinned public input and prepare disposable PCM output monitor
+        env:
+          CASE: ${{ matrix.case }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .out/evidence .out/engine .out/profile
+          echo 'c8ecc5a2647a7120628244005287b7922f6504fbad55ff5bb16b241b9e024971  .out/engine-download/engine-bundle.tar.gz' | sha256sum -c -
+          echo '27bca952e7f493d8672c98dcb6a2eccbbd3ed4c3dbf80d38786e78ebbfec75d9  .out/game/signal-frontier-source.zip' | sha256sum -c -
+          tar -xzf .out/engine-download/engine-bundle.tar.gz -C .out/engine
+          (cd .out/engine; sha256sum -c binary-source.sha256)
+          unzip -q .out/game/signal-frontier-source.zip -d .out/profile
+          test ! -e .out/profile/data/UFO
+          test ! -e .out/profile/data/TFTD
+          cp -a .out/engine/data/common .out/engine/data/standard .out/profile/data/
+          go run rdte/audio-qa/phase.go .out/rendered
+          python3 - <<'PY'
+          import hashlib,pathlib,os,shutil
+          p=pathlib.Path('.out/profile/data/SF_ORIGINAL/SOUND')
+          r=pathlib.Path('.out/rendered')
+          for f in (r/'baseline').glob('*.wav'):
+              assert (p/f.name).read_bytes()==f.read_bytes()
+          if os.environ['CASE']=='corrected':
+              for f in (r/'corrected').glob('*.wav'):shutil.copyfile(f,p/f.name)
+          PY
+          mkdir -p .out/profile/config .out/profile/home
+          volume=128; if [ "$CASE" = zero-volume ]; then volume=0; fi
+          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' '  mute: false' '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' '  audioSampleRate: 22050' '  audioBitDepth: 16' "  musicVolume: $volume" "  soundVolume: $volume" "  uiVolume: $volume" > .out/profile/config/options.cfg
+          cp .out/profile/config/options.cfg .out/evidence/options.cfg
+          cp .out/engine/binary-source.sha256 .out/evidence/
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev xvfb xauth imagemagick xdotool pulseaudio pulseaudio-utils python3-numpy python3-yaml
+          ldd .out/engine/openxcom > .out/evidence/runtime-dependencies.txt
+          ! grep -q 'not found' .out/evidence/runtime-dependencies.txt
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=oxce_qa rate=22050 channels=2 > .out/evidence/sink-module.txt
+          pactl set-default-sink oxce_qa
+          pactl set-sink-volume oxce_qa 100%
+          pactl set-sink-mute oxce_qa 0
+          pactl list short sinks > .out/evidence/sinks.txt
+      - name: Actual stock game with digitally captured output (no dummy audio driver)
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD > .out/evidence/public-commit.txt
+          timeout --kill-after=5s 110s xvfb-run -a -s '-screen 0 640x400x24' /usr/bin/python3 rdte/audio-qa/native_capture.py "$PWD/.out/engine/openxcom" "$PWD/.out/profile" "$PWD/.out/evidence" "$CASE"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: audio-native-${{ matrix.case }}
+          path: .out/evidence/
+          retention-days: 30
