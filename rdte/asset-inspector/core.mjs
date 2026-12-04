@@ -1,5 +1,6 @@
 // OXCE ModStudio asset inspection R0. Read-only, host-neutral source observations.
 // Native PCK subset: pinned OXCE 8.6.5 SurfaceSet::loadPck, 32-bit TAB only.
+import {inspectPCM,inspectCAT} from './audio.mjs';
 export const contract = Object.freeze({schemaVersion:1, evidenceClass:'SOURCE_ASSET_ONLY', engineAuthority:'NOT_RUN', operations:['capabilities','inventory','inspect'], limits:{files:4096, fileBytes:16*1024*1024, framePixels:65536, frames:65536}, writes:false});
 const fail=(ok,msg)=>{if(!ok)throw Error(msg);};
 export function safePath(path){
@@ -29,8 +30,6 @@ export function pckFrame(pck,tab,w,h,frame){
   while(i<end){const v=pck[i++];if(v===255){done=true;break;}if(v===254){fail(i<end&&pck[i]>0,'Invalid transparent run');pos+=pck[i++];}else{fail(pos<pixels.length,'Pixel outside frame');pixels[pos++]=v;}fail(pos<=pixels.length,'Decoded frame overflow');}
   fail(done&&i===end,'Missing terminator or TAB/frame span mismatch');return {width:w,height:h,frame,frames:offsets.length,opaque:pixels.reduce((n,x)=>n+(x!==0),0),pixels:Array.from(pixels)};
 }
-function wav(b){fail(b.length>=12&&ascii(b,0,4)==='RIFF'&&ascii(b,8,4)==='WAVE'&&u32(b,4)+8===b.length,'Invalid RIFF/WAVE length');let fmt,data,byteRate;for(let i=12;i<b.length;){fail(i+8<=b.length,'Truncated RIFF chunk header');const n=u32(b,i+4),start=i+8,end=start+n;fail(end+(n&1)<=b.length,'Truncated RIFF chunk or padding');const k=ascii(b,i,4);if(k==='fmt '){fail(!fmt&&n>=16,'Invalid fmt chunk');const v=view(b);fmt={format:v.getUint16(start,true),channels:v.getUint16(start+2,true),rate:u32(b,start+4),bits:v.getUint16(start+14,true),align:v.getUint16(start+12,true)};byteRate=u32(b,start+8);}if(k==='data'){fail(data===undefined,'Duplicate data chunk');data=n;}i=end+(n&1);}fail(fmt&&fmt.format===1&&[8,16].includes(fmt.bits)&&fmt.channels>0&&fmt.rate>0&&fmt.align===fmt.channels*fmt.bits/8&&byteRate===fmt.rate*fmt.align&&data>0&&data%fmt.align===0,'Unsupported or invalid PCM');return {...fmt,frames:data/fmt.align,seconds:data/fmt.align/fmt.rate};}
-function cat(b){fail(b.length>=8,'Short CAT');const first=u32(b,0);fail(first>=8&&first%8===0&&first<b.length&&first/8<=4096,'Invalid CAT table');const records=[];for(let i=0;i<first/8;i++){const off=u32(b,i*8),len=u32(b,i*8+4),end=i+1<first/8?u32(b,(i+1)*8):b.length;fail(off>=first&&off<end&&end<=b.length,'Invalid CAT span');const n=b[off],start=off+1+n;fail(start<=end&&end-start===len,'Unsupported named WAV CAT layout');records.push({index:i,...wav(b.subarray(start,end))});}return {records};}
 // Read-only stock-format observations; not VFS or patched effective data.
 // Coordinates follow the pinned stock MAP/RMP loader: file rows are y/x,
 // and file level zero is the highest local z. MCD is a packed 62-byte record.
@@ -86,8 +85,8 @@ export async function inspect(catalog,read,request){
   if(entry.kind==='PNG'){fail(b.length>=33&&[137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v)&&ascii(b,12,4)==='IHDR','Invalid PNG header');let width=view(b).getUint32(16),height=view(b).getUint32(20);fail(width>0&&height>0&&width*height<=16777216,'PNG pixel budget');detail={width,height,bitDepth:b[24],colorType:b[25],indexed:b[25]===3};}
   else if(entry.kind==='PALETTE'){detail={bank:r.bank??0,banks:5,rgb:palette(b,r.bank??0)};}
   else if(entry.kind==='PCK'){const tab=catalog.files.find(e=>e.path.toLowerCase()===path.replace(/\.pck$/i,'.tab').toLowerCase());if(!tab)detail={note:'No matching TAB; legacy SPK or other PCK layout requires a separate profile.'};else {fail(tab.inspectable,'TAB byte limit');const t=await get(tab);detail={...pckFrame(b,t,r.width,r.height,r.frame??0),tabPath:tab.path,tabSha256:await hash(t),profile:'explicit dimensions / 32-bit TAB'};}}
-  else if(entry.kind==='WAV')detail=wav(b);
-  else if(entry.kind==='CAT')detail=cat(b);
+  else if(entry.kind==='WAV')detail=inspectPCM(b);
+  else if(entry.kind==='CAT')detail=inspectCAT(b,r.frame??0);
   else if(entry.kind==='LOFT'){fail(b.length>0&&b.length%32===0,'Invalid LOFT length');let index=r.frame??0;fail(Number.isInteger(index)&&index>=0&&index<b.length/32,'LOFT template outside range');detail={templates:b.length/32,index,width:16,height:16,pixels:Array.from({length:256},(_,i)=>(view(b).getUint16(index*32+Math.floor(i/16)*2,true)>>(i%16))&1),note:'Raw bit order; not effective engine geometry.'};}
   else if(entry.kind==='MAP')detail=mapLevel(b,r.frame??0);
   else if(entry.kind==='MCD')detail=mcdRecord(b,r.frame??0);

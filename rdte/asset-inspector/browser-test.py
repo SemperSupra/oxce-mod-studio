@@ -33,7 +33,55 @@ with sync_playwright() as pw:
     page.locator('#frame').fill('9999');page.locator('#frame').press('Tab');expect(page.locator("#status")).to_contain_text("Frame outside TAB",timeout=15000);assert page.locator('canvas').count()==0;checks.append('invalid frame clears stale preview')
     page.locator('#search').fill('LOFTEMPS');page.locator('#list button').click();expect(page.locator("#status")).to_contain_text("Inspected LOFT",timeout=15000);assert page.locator('canvas').get_attribute('width')=='16';checks.append('raw LOFT preview')
     page.locator('#search').fill('SAMPLE2.CAT');page.locator('#list button').click();expect(page.locator("#status")).to_contain_text("Inspected CAT",timeout=15000);assert len(json.loads(page.locator('#detail').inner_text())['detail']['records'])==40;checks.append('40 real CAT records')
+    # Independently validate the selected embedded PCM against the standard Python wave decoder.
+    import io,wave,math,struct
+    def independent_pcm(raw,d):
+        with wave.open(io.BytesIO(raw),'rb') as w:
+            assert (w.getnchannels(),w.getframerate(),w.getsampwidth()*8,w.getnframes())==(d['channels'],d['rate'],d['bits'],d['frames'])
+            data=w.readframes(w.getnframes()); scale=128 if w.getsampwidth()==1 else 32768
+            samples=[v-128 for v in data] if scale==128 else [v[0] for v in struct.iter_unpack('<h',data)]
+            assert d['signal']['sampleCount']==len(samples)
+            assert d['signal']['zeroSamples']==sum(v==0 for v in samples)
+            assert d['signal']['railSamples']==sum(v in (-scale,scale-1) for v in samples)
+            assert abs(d['signal']['rms']-math.sqrt(sum((v/scale)**2 for v in samples)/len(samples)))<=0.000001
+            assert abs(d['signal']['peak']-max(abs(v/scale) for v in samples))<=0.000001
+    def browser_audio_metadata(seconds):
+        audio=page.locator('audio')
+        for _ in range(100):
+            state=audio.evaluate("(a)=>({ready:a.readyState,duration:a.duration,error:a.error?.code??null,paused:a.paused})")
+            if state['error'] or state['ready']>=1:break
+            page.wait_for_timeout(50)
+        assert state['error'] is None and state['ready']>=1 and abs(state['duration']-seconds)<0.02 and state['paused'],state
+    cat=json.loads(page.locator('#detail').inner_text()); raw=(fixture/cat['path']).read_bytes()
+    for i in [0,1,39]:
+        if i:
+            page.locator('#frame').fill(str(i));page.locator('#frame').press('Tab')
+            expect(page.locator('#detail')).to_contain_text('"selected": '+str(i)+',',timeout=15000)
+        d=json.loads(page.locator('#detail').inner_text())['detail'];assert d['selected']==i
+        off,n=struct.unpack_from('<II',raw,i*8);start=off+1+raw[off]
+        independent_pcm(raw[start:start+n],d['records'][i])
+        browser_audio_metadata(d['records'][i]['seconds'])
+        expect(page.locator('audio')).to_have_attribute('aria-label','CAT sample '+str(i)+' playback')
+    page.locator('#assetPanel').scroll_into_view_if_needed()
+    page.screenshot(path=str(evidence/'audio-cat-desktop.png'))
+    page.set_viewport_size({'width':320,'height':640})
+    page.locator('#preview').scroll_into_view_if_needed()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+    page.screenshot(path=str(evidence/'audio-cat-320.png'))
+    page.set_viewport_size({'width':1360,'height':900})
+    page.locator('#frame').fill('9999');page.locator('#frame').press('Tab')
+    expect(page.locator('#status')).to_contain_text('CAT record outside range',timeout=15000);assert page.locator('audio').count()==0
+    checks.append('R3 three actual CAT samples: independent PCM, browser decoder metadata, no autoplay, bounded selection and stale preview removal')
     page.locator('#search').fill('gmgeo1.wav');page.locator('#list button').click();expect(page.locator("#status")).to_contain_text("Inspected WAV",timeout=15000);assert page.locator('audio').count()==1;checks.append('WAV metadata and playback element')
+    w=json.loads(page.locator('#detail').inner_text());independent_pcm((fixture/w['path']).read_bytes(),w['detail'])
+    browser_audio_metadata(w['detail']['seconds'])
+    cli=json.loads(subprocess.check_output(['node',str(root/'cli.mjs'),'inspect',str(fixture),w['path']]))
+    assert cli['detail']==w['detail']
+    expect(page.locator('.audio-review')).to_contain_text('Listening, game mixing and engine output are not qualified.')
+    page.locator('#preview').scroll_into_view_if_needed()
+    page.screenshot(path=str(evidence/'audio-wav-desktop.png'))
+    (evidence/'audio-qa-receipt.json').write_text(json.dumps({'schema':1,'scope':'DIGITAL_SOURCE_AND_BROWSER_DECODER_METADATA','public_commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'wav':w,'cat':cat,'listeningCritique':'NOT_RUN','actualOutputCapture':'NOT_RUN','enginePlayback':'NOT_RUN','humanAcceptance':'NOT_RUN'},indent=2)+'\n')
+    checks.append('R3 actual WAV independent PCM, CLI parity, browser decoder metadata and truthful evidence label')
     page.locator('#search').fill('sf-globe-markers.png');page.locator('#list button').click();expect(page.locator("#status")).to_contain_text("Inspected PNG",timeout=15000);assert page.locator('img').count()==1;checks.append('indexed PNG preview')
     archive_hashes=set()
     for i in range(1,5):
