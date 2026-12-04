@@ -51,6 +51,15 @@ with sync_playwright() as pw:
         assert abs(peak-a['metrics'][0]['peak'])<1e-7 and abs(rms-a['metrics'][0]['rms'])<1e-7
         assert page.locator('#rawDetails').get_attribute('open') is None
         expect(page.locator('#semanticSummary')).to_contain_text('Duration')
+        canvas=page.locator('.audio-wave')
+        scale=float(canvas.get_attribute('data-display-scale'))
+        assert peak<=scale and scale in [.125,.25,.5,1]
+        expect(page.locator('.audio-caption')).to_contain_text(str(round(a['seconds']*1000))+' ms')
+        expect(page.locator('.audio-axis').first).to_contain_text('Playback unchanged')
+        assert page.locator('#semanticSummary').bounding_box()['y'] < canvas.bounding_box()['y']
+        assert canvas.bounding_box()['height']>=95
+        # The waveform uses a display scale only; source PCM hash and media volume must remain unchanged.
+        assert page.locator('audio').evaluate('(e)=>e.volume')==1
         media=page.locator('audio');assert media.count()==1
         # The actual HTMLMediaElement must decode the Blob and advance.
         for _ in range(40):
@@ -90,11 +99,13 @@ with sync_playwright() as pw:
     expect(page.locator('#status')).to_contain_text('Inspected WAV',timeout=15000)
     verify_audio('WAV')
     page.set_viewport_size({'width':375,'height':812})
-    page.locator('#assetTitle').scroll_into_view_if_needed()
+    page.locator('#assetTitle').evaluate("(e)=>e.scrollIntoView({block:'start',inline:'nearest'})")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+    assert page.locator('.audio-wave').bounding_box()['height']>=95
+    assert page.locator('audio').bounding_box()['y']+page.locator('audio').bounding_box()['height']<=812
     page.screenshot(path=str(evidence/'audio-wav-mobile.png'))
     page.set_viewport_size({'width':1360,'height':900})
-    checks.append('R3 actual WAV decode/playback graph and PCM metrics at mobile width')
+    checks.append('R3.1 actual WAV playback, PCM metrics, labeled display scale and focused mobile task')
 
     page.locator('#search').fill('sf-globe-markers.png');page.locator('#list button').click();expect(page.locator("#status")).to_contain_text("Inspected PNG",timeout=15000);assert page.locator('img').count()==1;checks.append('indexed PNG preview')
     archive_hashes=set()
