@@ -5,7 +5,7 @@ root=pathlib.Path(__file__).resolve().parent; fixture=pathlib.Path(sys.argv[1]).
 server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHandler,directory=str(root)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 before={str(p.relative_to(fixture)):hashlib.sha256(p.read_bytes()).hexdigest() for p in fixture.rglob('*') if p.is_file()}
-checks=[];visual_cases=[]
+checks=[];visual_cases=[];ax_summary={}
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1360,'height':900},device_scale_factor=1)
@@ -71,6 +71,22 @@ with sync_playwright() as pw:
                 expect(page.locator('#'+control)).to_be_hidden()
             assert table.locator('tbody td').first.evaluate("(e)=>getComputedStyle(e).whiteSpace")=='nowrap'
             expect(page.locator('#assetTitle')).to_have_text('SF_ROOM10.MAP')
+            expect(page.locator('#list .asset-name')).to_have_text('SF_ROOM10.MAP')
+            expect(page.locator('#list button')).to_have_attribute('aria-label',r['path']+' · MAP · '+str(r['size'])+' bytes')
+            # Inspect the actual Chromium accessibility tree, not DOM labels alone.
+            session=page.context.new_cdp_session(page)
+            tree=session.send('Accessibility.getFullAXTree')['nodes']
+            exposed=[n for n in tree if not n.get('ignored',False)]
+            def role(n): return n.get('role',{}).get('value','')
+            def name(n): return n.get('name',{}).get('value','')
+            ax_summary={'region_names':[name(n) for n in exposed if role(n)=='region'],
+                        'table_count':sum(role(n)=='table' for n in exposed),
+                        'row_headers':sum(role(n)=='rowheader' for n in exposed),
+                        'column_headers':sum(role(n)=='columnheader' for n in exposed)}
+            assert any('Floor / west wall / north wall / object' in n for n in ax_summary['region_names']),ax_summary
+            assert ax_summary['table_count']>=1 and ax_summary['row_headers']>=10 and ax_summary['column_headers']>=11,ax_summary
+            session.detach()
+            checks.append('R2.3 Chromium AX tree exposes named region, table and coordinates')
             expect(page.locator('#mapGuide')).to_contain_text('Floor / west wall / north wall / object')
             preview=page.locator('#preview')
             assert preview.get_attribute('tabindex')=='0' and preview.get_attribute('role')=='region'
@@ -90,6 +106,10 @@ with sync_playwright() as pw:
                     'scroll_region_named':True,'start_png':start_image.name,'start_sha256':hashlib.sha256(start_image.read_bytes()).hexdigest()}
                 if width<=375:
                     assert overflow
+                    search_box=page.locator('#search').bounding_box();format_box=page.locator('#type').bounding_box()
+                    assert abs(search_box['y']-format_box['y'])<=3
+                    assert search_box['x']+search_box['width']<=format_box['x']+1
+                    record['compact_filter_row']=True
                     # Tab-focusable scrolling region with a visible keyboard focus cue.
                     preview.focus()
                     assert preview.evaluate("(e)=>document.activeElement===e")
@@ -112,8 +132,15 @@ with sync_playwright() as pw:
                     assert geom['scroll']>0 and -1<=geom['left']<=3 and geom['right']<geom['viewport']
                     assert -1<=geom['cornerLeft']<=3
                     assert abs(guide.bounding_box()['x']-guide_before['x'])<=1
+                    # Capture the actual focused task area, not only the top of the app.
+                    guide.evaluate("(e)=>e.scrollIntoView({block:'start',inline:'nearest'})")
+                    guide_box=guide.bounding_box()
+                    assert guide_box['y']>=-2 and guide_box['y']+guide_box['height']<height
+                    visible=preview.evaluate("(e)=>{const r=e.getBoundingClientRect();return Math.max(0,Math.min(innerHeight,r.bottom)-Math.max(0,r.top))}")
+                    assert visible>=min(250,preview.evaluate("(e)=>e.clientHeight"))
                     end_image=evidence/f'terrain-map-{width}-scrolled.png'
                     page.screenshot(path=str(end_image),animations='disabled')
+                    record['visible_grid_height_px']=round(visible,1)
                     record.update({'keyboard_scroll':True,'sticky_row_header':True,'sticky_corner':True,
                         'legend_stationary':True,'scrolled_png':end_image.name,
                         'scrolled_sha256':hashlib.sha256(end_image.read_bytes()).hexdigest()})
@@ -131,8 +158,14 @@ with sync_playwright() as pw:
             assert d['inMapBounds'] is True and d['map']['path'].endswith('SF_ROOM10.MAP')
             assert [v['raw'] for v in d['links']]==list(raw[4:19:3])
         checks.append('R2 real '+kind+' browser, CLI and independent raw-byte agreement')
+    # Replacing/clearing a selected folder must clear previous asset identity.
+    page.locator('#folder').set_input_files([])
+    expect(page.locator('#assetTitle')).to_have_text('Asset preview')
+    expect(page.locator('#assetPath')).to_be_hidden()
+    expect(page.locator('#refresh')).to_be_disabled()
+    checks.append('R2.3 clearing folder resets source identity and disables inspection')
     assert not errors, errors; browser.close()
 after={str(p.relative_to(fixture)):hashlib.sha256(p.read_bytes()).hexdigest() for p in fixture.rglob('*') if p.is_file()};assert before==after;checks.append('all 95 files byte-identical after browsing')
 (evidence/'browser-receipt.json').write_text(json.dumps({'evidenceClass':'ACTUAL_CHROMIUM_READ_ONLY_BROWSER_AND_NODE_CLI','checks':checks,'fixture_sha256':'27bca952e7f493d8672c98dcb6a2eccbbd3ed4c3dbf80d38786e78ebbfec75d9','files_unchanged':len(before),'humanAcceptance':'NOT_RUN','engineAuthority':'NOT_RUN'},indent=2)+'\n')
-(evidence/'visual-qa-receipt.json').write_text(json.dumps({'schema':1,'scope':'ACTUAL_CHROMIUM_GEOMETRY_AND_KEYBOARD','public_commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'cases':visual_cases,'visualCritic':'separate screenshot review required','humanAcceptance':'NOT_RUN','engineAuthority':'NOT_RUN'},indent=2)+'\n')
+(evidence/'visual-qa-receipt.json').write_text(json.dumps({'schema':1,'scope':'ACTUAL_CHROMIUM_GEOMETRY_AND_KEYBOARD','public_commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'cases':visual_cases,'ax_summary':ax_summary,'visualCritic':'separate screenshot review required','humanAcceptance':'NOT_RUN','engineAuthority':'NOT_RUN'},indent=2)+'\n')
 print(json.dumps(checks,indent=2));server.shutdown()
