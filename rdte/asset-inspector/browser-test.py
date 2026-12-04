@@ -94,7 +94,13 @@ with sync_playwright() as pw:
                     preview.focus()
                     assert preview.evaluate("(e)=>document.activeElement===e")
                     preview.press('ArrowRight')
-                    page.wait_for_function("document.getElementById('preview').scrollLeft>0")
+                    # Poll through the already-supported locator CDP evaluation path;
+                    # do not weaken the application's CSP to allow string eval.
+                    for attempt in range(40):
+                        if preview.evaluate("(e)=>e.scrollLeft>0"):
+                            break
+                        page.wait_for_timeout(50)
+                    assert preview.evaluate("(e)=>e.scrollLeft>0"), 'keyboard did not scroll grid'
                     assert preview.evaluate("(e)=>getComputedStyle(e).outlineStyle")!='none'
                     preview.evaluate("(e)=>e.scrollLeft=e.scrollWidth")
                     geom=preview.evaluate("""(e)=>{
