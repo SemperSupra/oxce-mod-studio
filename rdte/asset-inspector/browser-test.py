@@ -158,12 +158,18 @@ with sync_playwright() as pw:
             assert d['inMapBounds'] is True and d['map']['path'].endswith('SF_ROOM10.MAP')
             assert [v['raw'] for v in d['links']]==list(raw[4:19:3])
         checks.append('R2 real '+kind+' browser, CLI and independent raw-byte agreement')
-    # Replacing/clearing a selected folder must clear previous asset identity.
-    page.locator('#folder').set_input_files([])
-    expect(page.locator('#assetTitle')).to_have_text('Asset preview')
-    expect(page.locator('#assetPath')).to_be_hidden()
-    expect(page.locator('#refresh')).to_be_disabled()
-    checks.append('R2.3 clearing folder resets source identity and disables inspection')
+    # A real replacement folder exercises directory-input change; Playwright
+    # requires a directory path for webkitdirectory, not an empty file list.
+    import tempfile
+    with tempfile.TemporaryDirectory() as replacement:
+        pathlib.Path(replacement,'synthetic.txt').write_text('Synthetic replacement fixture\n')
+        page.locator('#folder').set_input_files(replacement)
+        page.locator('#search').fill('')
+        expect(page.locator('#count')).to_contain_text('1 / 1')
+        expect(page.locator('#assetTitle')).to_have_text('Asset preview')
+        expect(page.locator('#assetPath')).to_be_hidden()
+        expect(page.locator('#refresh')).to_be_disabled()
+    checks.append('R2.3 replacement folder resets source identity and disables inspection')
     assert not errors, errors; browser.close()
 after={str(p.relative_to(fixture)):hashlib.sha256(p.read_bytes()).hexdigest() for p in fixture.rglob('*') if p.is_file()};assert before==after;checks.append('all 95 files byte-identical after browsing')
 (evidence/'browser-receipt.json').write_text(json.dumps({'evidenceClass':'ACTUAL_CHROMIUM_READ_ONLY_BROWSER_AND_NODE_CLI','checks':checks,'fixture_sha256':'27bca952e7f493d8672c98dcb6a2eccbbd3ed4c3dbf80d38786e78ebbfec75d9','files_unchanged':len(before),'humanAcceptance':'NOT_RUN','engineAuthority':'NOT_RUN'},indent=2)+'\n')
