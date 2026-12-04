@@ -68,8 +68,10 @@ start_capture() {
   kill -0 "$cap"
 }
 python3 "$repo/rdte/native-audio/measure.py" tone "$evidence/known-tone.wav"
+python3 "$repo/rdte/native-audio/measure.py" silence "$evidence/known-silence.wav"
 start_capture silence
-sleep 1.2
+paplay --device=oxceqa "$evidence/known-silence.wav"
+sleep 0.5
 stop_capture
 start_capture tone
 paplay --device=oxceqa "$evidence/known-tone.wav"

@@ -43,6 +43,11 @@ def tone(path):
         w.writeframes(b''.join(struct.pack('<hh',round(8192*math.sin(2*math.pi*440*i/44100)),
             round(4096*math.sin(2*math.pi*660*i/44100))) for i in range(44100)))
 
+def silence(path):
+    with wave.open(str(path),'wb') as w:
+        w.setnchannels(2);w.setsampwidth(2);w.setframerate(44100)
+        w.writeframes(bytes(44100*4))
+
 def calibrate(root):
     zero=raw_to_wav(root,'silence');known=raw_to_wav(root,'tone')
     d={'silence':zero,'known_tone':known,'scope':'DIGITAL_LOOPBACK_CALIBRATION'}
@@ -102,6 +107,7 @@ def runtime(root,condition):
 if __name__=='__main__':
     args=sys.argv
     if args[1]=='tone':tone(pathlib.Path(args[2]))
+    elif args[1]=='silence':silence(pathlib.Path(args[2]))
     elif args[1]=='calibrate':calibrate(pathlib.Path(args[2]))
     elif args[1]=='corpus':corpus(pathlib.Path(args[2]),pathlib.Path(args[3]))
     elif args[1]=='runtime':runtime(pathlib.Path(args[2]),args[3])
