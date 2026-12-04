@@ -101,12 +101,18 @@ func wave(hz float64) []byte {
 	binary.LittleEndian.PutUint16(b[34:], 16)
 	copy(b[36:], "data")
 	binary.LittleEndian.PutUint32(b[40:], count*2)
+	// Integrate frequency into phase; multiplying the current frequency by
+	// elapsed time jumps the waveform at each quarter-second note change.
+	// Keep the existing motif, PCM profile, level and duration.
+	phase := 0.0
 	for i := 0; i < count; i++ {
 		t := float64(i) / sampleRate
-		env := math.Min(1, t*9) * math.Min(1, (2-t)*9)
+		tail := float64(count-1-i) / sampleRate
+		env := math.Min(1, t*9) * math.Min(1, tail*9)
 		pulse := []float64{1, 1.25, 1.125, 1.5}[(i*4)/sampleRate%4]
-		n := int16(math.Round(6000 * env * (0.7*math.Sin(2*math.Pi*hz*pulse*t) + 0.3*math.Sin(math.Pi*hz*t))))
+		n := int16(math.Round(6000 * env * (0.7*math.Sin(phase) + 0.3*math.Sin(math.Pi*hz*t))))
 		binary.LittleEndian.PutUint16(b[44+i*2:], uint16(n))
+		phase = math.Mod(phase+2*math.Pi*hz*pulse/sampleRate, 2*math.Pi)
 	}
 	return b
 }
