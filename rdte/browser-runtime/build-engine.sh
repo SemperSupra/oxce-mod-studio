@@ -12,7 +12,7 @@ python3 "$adapter/adapt-libraries.py" "$work/source" "$work/evidence"
 deps="$work/deps";mkdir -p "$deps/include/SDL" "$deps/lib" "$work/objects"
 cp "$work/source/sdl12/include/SDL/"*.h "$deps/include/SDL/"
 cp "$work/source/mixer/SDL_mixer.h" "$work/source/image/SDL_image.h" "$work/source/gfx/"*.h "$deps/include/SDL/"
-cp "$work/generated/sdl12-prefix.h" "$deps/sdl12-prefix.h"
+cp "$work/generated/sdl12-client-prefix.h" "$deps/sdl12-prefix.h"
 cp "$work/generated/libOXCE_SDL12.a" "$deps/lib/"
 flags=(-O2 -fexceptions -I"$deps/include/SDL" -include "$deps/sdl12-prefix.h")
 # The official Android recipes also compile these C files directly. The recorded

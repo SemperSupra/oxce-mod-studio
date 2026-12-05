@@ -15,7 +15,7 @@ cp "$work/generated/sdl12-adapter.json" "$work/evidence/"
 emcc -O2 -sUSE_SDL=2 -I"$work/generated" -I"$work/source/sdl12/src" -c "$work/source/sdl12/src/SDL12_compat.c" -o "$work/generated/sdl12.o"
 emar rcs "$work/generated/libOXCE_SDL12.a" "$work/generated/sdl12.o"
 flags=(-O2 -fexceptions -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=131072 -sINITIAL_MEMORY=67108864 -sSTACK_SIZE=5242880 -sMODULARIZE=1 -sEXPORT_NAME=createOpenXcom '-sEXPORTED_RUNTIME_METHODS=["FS","callMain"]' -sEXIT_RUNTIME=1 -sASSERTIONS=1)
-em++ "${flags[@]}" -sUSE_SDL=2 -I"$work/source/sdl12/include/SDL" -include "$work/generated/sdl12-prefix.h" "$adapter/abi-probe.cpp" "$work/generated/libOXCE_SDL12.a" -o "$work/dist/sdl12.js"
+em++ "${flags[@]}" -sUSE_SDL=2 -I"$work/source/sdl12/include/SDL" -include "$work/generated/sdl12-client-prefix.h" "$adapter/abi-probe.cpp" "$work/generated/libOXCE_SDL12.a" -o "$work/dist/sdl12.js"
 em++ "${flags[@]}" -sUSE_SDL=1 -I"$work/emsdk/upstream/emscripten/system/include/SDL" "$adapter/abi-probe.cpp" -o "$work/dist/legacy.js"
 cp "$adapter/probe.html" "$work/dist/index.html"
 sha256sum "$work/dist/"* > "$work/evidence/artifacts.sha256"

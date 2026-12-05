@@ -3,10 +3,13 @@
 import hashlib,json,sys
 from pathlib import Path
 root=Path(sys.argv[1]).resolve();out=Path(sys.argv[2]).resolve()
+variant=sys.argv[3] if len(sys.argv)>3 else 'stock'
+assert variant in ('stock','modlab')
 expected={'CMakeLists.txt':'31faa5c79397e42fcc9aa5dc8ce97ee7b102e2c2',
  'src/CMakeLists.txt':'839f80345d3f082f68ca1f5fed2a19ece6871d2c',
  'src/Engine/CrossPlatform.cpp':'bea3b31f0f7e96f4ce65fa84850b21d14bd910b0'}
-receipt={'upstream':'MeridianOXC/OpenXcom@668880bb756852f0734cfe92e438e400080a2f4d','files':[],'gameplaySourceChanges':False}
+if variant=='modlab':expected['src/CMakeLists.txt']='919378320a188def103045936327cfdae6e72754'
+receipt={'upstream':'MeridianOXC/OpenXcom@668880bb756852f0734cfe92e438e400080a2f4d','variant':variant,'files':[],'platformAdapterGameplayChanges':False}
 for path,blob in expected.items():
  p=root/path;b=p.read_bytes();actual=hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()
  assert actual==blob,(path,actual,blob)
