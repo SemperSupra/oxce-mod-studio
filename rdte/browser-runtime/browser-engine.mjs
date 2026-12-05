@@ -16,13 +16,13 @@ try{
    await page.waitForTimeout(mode==='game'?5000:300);
   }catch(e){errors.push(String(e))}
   await page.screenshot({path:`${evidence}/engine-${mode}.png`});
-  const observed=await page.evaluate(()=>{let log=null;try{log=__runtime.FS.readFile('/runtime/user/openxcom.log',{encoding:'utf8'})}catch{}return {output:globalThis.__output,failure:globalThis.__failure,exit:globalThis.__exit,preRunExports:globalThis.__preRunExports,identity:globalThis.__identity,log,sound:globalThis.__sound}});
+  const observed=await page.evaluate(()=>{let log=null;try{log=__runtime.FS.readFile('/runtime/user/openxcom.log',{encoding:'utf8'})}catch{}return {output:globalThis.__output,failure:globalThis.__failure,exit:globalThis.__exit,preRunExports:globalThis.__preRunExports,verifiedBlobImport:globalThis.__verifiedBlobImport,identity:globalThis.__identity,log,sound:globalThis.__sound}});
   results.push({mode,observed,errors,completeGame:'NOT_QUALIFIED',humanListening:'NOT_RUN'});
   if(observed.log)await writeFile(`${evidence}/engine-${mode}.log`,observed.log);
   await page.close();
  }
  await writeFile(`${evidence}/browser-engine.json`,JSON.stringify({results},null,2));
  const help=results[0],game=results[1];
- if(help.errors.length||help.observed.failure||help.observed.exit!==0||!help.observed.preRunExports||!help.observed.output.some(x=>x.includes('Usage: openxcom')))throw Error('Actual engine command-line/lifecycle did not pass');
+ if(help.errors.length||help.observed.failure||help.observed.exit!==0||!help.observed.preRunExports||!help.observed.verifiedBlobImport||!help.observed.output.some(x=>x.includes('Usage: openxcom')))throw Error('Actual engine command-line/lifecycle did not pass');
  if(game.errors.length||game.observed.failure||!game.observed.log?.includes('OpenXcom started successfully!')||/\[(ERROR|FATAL)\]/.test(game.observed.log))throw Error('Actual engine diagnostic startup did not pass');
 }finally{await browser.close()}

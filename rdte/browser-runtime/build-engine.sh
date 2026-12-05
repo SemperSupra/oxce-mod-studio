@@ -8,13 +8,15 @@ fetch MeridianOXC/OpenXcom 668880bb756852f0734cfe92e438e400080a2f4d "$work/sourc
 fetch libsdl-org/SDL_mixer 1a14d94ed4271e45435ecb5512d61792e1a42932 "$work/source/mixer"
 fetch libsdl-org/SDL_image 220be3fd43a85921138072ed847b7e4bc5ad163e "$work/source/image"
 fetch ferzkopp/SDL_gfx c99827422f775141a6bbc8668bdd730de2964be2 "$work/source/gfx"
+python3 "$adapter/adapt-libraries.py" "$work/source" "$work/evidence"
 deps="$work/deps";mkdir -p "$deps/include/SDL" "$deps/lib" "$work/objects"
 cp "$work/source/sdl12/include/SDL/"*.h "$deps/include/SDL/"
 cp "$work/source/mixer/SDL_mixer.h" "$work/source/image/SDL_image.h" "$work/source/gfx/"*.h "$deps/include/SDL/"
 cp "$work/generated/sdl12-prefix.h" "$deps/sdl12-prefix.h"
 cp "$work/generated/libOXCE_SDL12.a" "$deps/lib/"
 flags=(-O2 -fexceptions -I"$deps/include/SDL" -include "$deps/sdl12-prefix.h")
-# The official Android recipes also compile these unmodified C files directly.
+# The official Android recipes also compile these C files directly. The recorded
+# const-correct Vorbis declaration does not change mixer or decoder function bodies.
 # Codec switches are explicit; this first browser target supports WAV, Ogg and
 # TiMidity MIDI (user-supplied instruments), plus the engine's own Adlib path.
 mixflags=(-DWAV_MUSIC -DOGG_MUSIC -DMID_MUSIC -DUSE_TIMIDITY_MIDI -D_GNU_SOURCE=1 -sUSE_OGG=1 -sUSE_VORBIS=1 -I"$work/source/mixer" -I"$work/source/mixer/timidity")
