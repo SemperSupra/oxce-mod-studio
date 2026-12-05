@@ -36,6 +36,18 @@ async function start() {
   create(document.body, {
     webviewEndpoint: config.webviewEndpoint,
     additionalBuiltinExtensions: [extensionUri('studio'), extensionUri('yaml')],
+    // Code OSS initializes this template only when creating the named profile.
+    // Explicit stored opt-out settings also suppress Red Hat's first-use prompt;
+    // configuration defaults alone are not treated as an explicit preference.
+    profile: {
+      name: 'OXCE Mod Studio',
+      contents: JSON.stringify({
+        name: 'OXCE Mod Studio',
+        settings: JSON.stringify({ settings: JSON.stringify({
+          'redhat.telemetry.enabled': false, 'telemetry.telemetryLevel': 'off',
+        }, null, 2) }),
+      }),
+    },
     workspaceProvider: {
       workspace: { folderUri }, trusted: true,
       async open(workspace, options) {

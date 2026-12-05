@@ -15,7 +15,7 @@ isolated.mkdir(parents=True, exist_ok=True)
 shutil.copytree(core, host / 'code', dirs_exist_ok=True)
 shutil.copyfile(repo / 'LICENSE.txt', host / 'code/LICENSE.txt')
 shutil.copyfile(repo / 'ThirdPartyNotices.txt', host / 'code/ThirdPartyNotices.txt')
-for name in ['index.html', 'main.mjs', 'README.md', 'LICENSE']:
+for name in ['index.html', 'main.mjs', 'README.md', 'INSTALLATION.md', 'LICENSE']:
     shutil.copyfile(pathlib.Path(__file__).parent / name, host / name)
 (host / 'host-config.json').write_text(json.dumps({'webviewEndpoint': None}, indent=2) + '\n')
 shutil.copytree(source / 'rdte/studio-workspace/packages/repository-workspace/src', host / 'repository', dirs_exist_ok=True)

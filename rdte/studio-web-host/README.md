@@ -5,6 +5,11 @@ same verified Studio extension used in native/web qualification. RedHat YAML is
 the pinned MIT release package. It does not redistribute the Microsoft VS Code
 web test build or GitHub Repositories extension.
 
+See [INSTALLATION.md](INSTALLATION.md) for native VSIX installation, browser use,
+qualified package hashes, and the distinction between source and engine evidence.
+On first use the host creates its named Code OSS profile with telemetry explicitly
+off. Subsequent launches preserve the existing profile and its user preferences.
+
 The main static tree is `site/`; place its `studio/` directory alongside the PWA.
 After the PWA imports a working copy, open `/studio/?project=<projectId>`, optionally
 with `&file=<repository-relative-file>`. Both use the default

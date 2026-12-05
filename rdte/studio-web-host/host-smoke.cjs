@@ -55,13 +55,32 @@ async function waitContent(client,expected) {
   for(let n=0;n<200;n++) {if(await content(client)===expected)return;await new Promise(r=>setTimeout(r,100));}
   throw new Error('Shared source readback differs after actual editor save');
 }
+async function profileSettings() {
+  return page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vscode-web-db');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+    try {return await new Promise((resolve,reject)=>{
+      const tx=db.transaction('vscode-userdata-store','readonly'),store=tx.objectStore('vscode-userdata-store');
+      const keys=store.getAllKeys(),values=store.getAll();
+      tx.oncomplete=()=>resolve(keys.result.flatMap((key,index)=>{
+        if(!String(key).endsWith('/settings.json'))return [];
+        const value=values.result[index];
+        const text=new TextDecoder().decode(value instanceof Uint8Array?value:new Uint8Array(value));
+        try{return [{path:String(key),settings:JSON.parse(text)}];}catch{return [];}
+      }));
+      tx.onerror=()=>reject(tx.error);
+    });}finally{db.close();}
+  });
+}
 async function command(name,...args) {
   return page.evaluate(async({name,args})=>{const host=await import('/studio/main.mjs');await host.ready;return host.workbenchCommands.executeCommand(name,...args);},{name,args});
 }
 async function editorReplace(text) {
   await command('workbench.action.focusActiveEditorGroup');
-  const editor=page.locator('.monaco-editor textarea.inputarea').first();
-  await editor.focus();await page.keyboard.press('Control+A');await page.keyboard.insertText(text);await page.keyboard.press('Control+S');
+  // Current Chromium uses Monaco's native EditContext, which has no textarea.
+  // Focus the rendered source editor as a user would, then use real keys.
+  const editor=page.locator('.monaco-editor .view-lines').first();
+  await editor.click({position:{x:80,y:10}});
+  await page.keyboard.press('Control+A');await page.keyboard.insertText(text);await page.keyboard.press('Control+S');
 }
 async function collectWorkbenchLogs() {
   if(!page)return;
@@ -147,14 +166,34 @@ async function main() {
   if(!problems.includes('10-core.rul') || !problems.includes('YAML') || !/Ln\s+5/.test(problems))throw new Error('Real YAML diagnostics did not appear at the source path and line');
   fs.writeFileSync(path.join(evidence,'yaml-problems.txt'),problems+'\n');
   await page.screenshot({path:path.join(evidence,'codeoss-yaml-problems.png'),animations:'disabled'});
+  const configured=(await profileSettings()).find(entry=>entry.settings['redhat.telemetry.enabled']===false && entry.settings['telemetry.telemetryLevel']==='off');
+  if(!configured)throw new Error('First-use telemetry opt-out was not stored in the actual user profile');
+  if(await page.getByText('Help Red Hat improve its extensions',{exact:false}).count())throw new Error('Telemetry consent toast appeared despite the explicit profile opt-out');
   await command('workbench.action.focusFirstEditorGroup');await editorReplace(original);await waitContent(client,original);
   const restored=await state(client);
   if(restored.treeSha256!==before.treeSha256)throw new Error('Exact source restoration failed');
+  for(let n=0;n<200;n++){if(!(await panel.innerText()).includes('10-core.rul'))break;await new Promise(r=>setTimeout(r,100));}
+  if((await panel.innerText()).includes('10-core.rul'))throw new Error('YAML diagnostics did not clear after exact source restoration');
+  // Change a user preference through the actual editor, then prove startup does
+  // not reapply the initial profile template over an existing user's settings.
+  await command('workbench.action.openSettingsJson');
+  await page.getByRole('tab',{name:/settings\.json/}).first().waitFor({state:'visible'});
+  const customized={...configured.settings,'editor.fontSize':16};
+  await editorReplace(JSON.stringify(customized,null,2)+'\n');
+  let customSaved=false;
+  for(let n=0;n<200;n++){if((await profileSettings()).some(entry=>entry.path===configured.path && entry.settings['editor.fontSize']===16)){customSaved=true;break;}await new Promise(r=>setTimeout(r,100));}
+  if(!customSaved)throw new Error('Actual user profile edit did not save');
+  await page.reload();
+  await page.waitForFunction(async()=>{try{return Boolean(await (await import('/studio/main.mjs')).ready);}catch{return false;}},null,{timeout:90000});
+  await page.locator('.monaco-editor .view-lines').first().waitFor({state:'visible',timeout:30000});
+  if(!(await profileSettings()).some(entry=>entry.path===configured.path && entry.settings['editor.fontSize']===16))throw new Error('Startup replaced an existing user profile preference');
+  await page.screenshot({path:path.join(evidence,'existing-profile-preserved.png'),animations:'disabled'});
   fs.writeFileSync(path.join(evidence,'host-receipt.json'),JSON.stringify({schema:1,status:'pass',scope:'ACTUAL_MIT_CODE_OSS_HOST_SHARED_INDEXEDDB',
     codeOssCommit:'661626d0e72f97806550790a98fb87116c9db825',browserVersion:browser.version(),
     originalSha256:sha(original),editedSha256:sha(edited),restoredSha256:sha(await content(client)),
     sharedDatabase:true,actualInspectorEdit:true,saveObservedByIndependentPage:true,persistentReload:true,
-    sourceHashChanged:true,sourceGenerationChanged:true,actualYamlProblems:true,exactRestoration:true,
+    sourceHashChanged:true,sourceGenerationChanged:true,actualYamlProblems:true,yamlDiagnosticsCleared:true,exactRestoration:true,
+    firstUseStoredTelemetryOptOut:true,telemetryConsentToastAbsent:true,existingProfilePreferencePreserved:true,
     webviewOrigin,unmodifiedWebviewOriginValidation:true,externalRequestsBlocked:external,
     liveCanonicalPrivateGit:'NOT_RUN',engineBuildAfterEdit:'NOT_RUN',engineExecution:'NOT_RUN',humanAcceptance:'NOT_RUN'},null,2)+'\n');
   console.log('CODE_OSS_SHARED_PROJECT_HOST_PASS');
