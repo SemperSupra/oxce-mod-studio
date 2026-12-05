@@ -57,10 +57,13 @@ console.log = (...args) => {
   if(message.includes('SF_BROWSER_READY')) pending.push(interact(false).catch(e=>errors.push(String(e))));
   if(message.includes('SF_STALE_READY')) pending.push(interact(true).catch(e=>errors.push(String(e))));
 };
+fs.copyFileSync(path.resolve('dist/web-test.js'),path.resolve('.out/vsix/web-test.js'));
+const timeout = setTimeout(()=>{console.error('Browser host qualification timed out');process.exit(1);},180000);
 runTests({browserType:'chromium',quality:'stable',commit:'661626d0e72f97806550790a98fb87116c9db825',
-  extensionDevelopmentPath:path.resolve('.out/vsix/extension'),extensionTestsPath:path.resolve('dist/web-test.js'),
+  extensionDevelopmentPath:path.resolve('.out/vsix'),extensionTestsPath:path.resolve('.out/vsix/web-test.js'),
   folderPath:path.resolve('.out/fixture'),headless:true,verbose:true,port:3297})
   .then(async()=>{
+    clearTimeout(timeout);
     await Promise.all(pending);
     if(errors.length || !firstDone || !staleDone) throw new Error(JSON.stringify({errors,firstDone,staleDone}));
     fs.writeFileSync(path.join(evidence,'browser-controls.json'),JSON.stringify({actualInspectorEdit:true,
