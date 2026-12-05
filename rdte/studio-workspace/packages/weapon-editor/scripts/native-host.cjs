@@ -17,7 +17,8 @@ const yaml = path.join(source,'vscode-yaml-2.0.0-400.vsix');
 if(hash(fs.readFileSync(yaml))!=='4bba62ccda962b720dcb0829e85cf4109c94e86653dcd39fd7500c3687ad8c60') throw new Error('YAML provider digest mismatch');
 fs.writeFileSync(path.join(profile,'User/settings.json'),JSON.stringify({'files.associations':{'*.rul':'yaml'},
   'yaml.validate':true,'yaml.schemaStore.enable':false,'redhat.telemetry.enabled':false,
-  'telemetry.telemetryLevel':'off','security.workspace.trust.enabled':false,'extensions.autoUpdate':false}));
+  'telemetry.telemetryLevel':'off','security.workspace.trust.enabled':false,'extensions.autoUpdate':false,
+  'chat.disableAIFeatures':true,'workbench.secondarySideBar.defaultVisibility':'hidden'}));
 fs.writeFileSync(path.join(qa,'package.json'),JSON.stringify({name:'studio-native-qa',publisher:'sempersupra',version:'0.0.0',
   engines:{vscode:'^1.96.0'},browser:'./activation.js',activationEvents:['*'],capabilities:{virtualWorkspaces:true}}));
 fs.writeFileSync(path.join(qa,'activation.js'),'exports.activate = () => {};\n');
@@ -30,7 +31,7 @@ async function ready(name) {
 }
 async function field() {
   for(let n=0;n<200;n++) {
-    for(const frame of page.frames()) {
+    for(const frame of browser.contexts().flatMap(context=>context.pages()).flatMap(candidate=>candidate.frames())) {
       const input=frame.locator('input[data-field="accuracySnap"]');
       if(await input.count() && await input.isVisible()) return {frame,input};
     }
@@ -44,6 +45,7 @@ async function controls() {
   const pages=browser.contexts().flatMap(context=>context.pages());
   page=pages.find(candidate=>candidate.url().includes('workbench')) ?? pages[0];
   if(!page) throw new Error('Native workbench page missing');
+  await page.setViewportSize({width:1440,height:960});
   for(const stale of [false,true]) {
     if(stale) await ready('SF_STALE_READY');
     const {frame,input}=await field(); await input.fill(stale?'57':'55'); await input.press('Tab');
@@ -100,6 +102,7 @@ async function main() {
 const timeout=setTimeout(()=>{console.error('Native host qualification timed out');process.exit(1);},360000);
 main().then(()=>{clearTimeout(timeout);process.exit(0);}).catch(async error=>{
   console.error(error); fs.writeFileSync(path.join(evidence,'native-failure.txt'),String(error)+'\n');
+  if(browser) fs.writeFileSync(path.join(evidence,'native-pages-and-frames.json'),JSON.stringify(browser.contexts().flatMap(context=>context.pages()).map(candidate=>({url:candidate.url(),frames:candidate.frames().map(frame=>({url:frame.url(),name:frame.name()}))})),null,2)+'\n');
   if(page) await page.screenshot({path:path.join(evidence,'native-failure.png')}).catch(()=>{});
   clearTimeout(timeout);process.exit(1);
 });
