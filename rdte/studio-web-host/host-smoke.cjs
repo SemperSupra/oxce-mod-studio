@@ -80,7 +80,12 @@ async function editorReplace(text) {
   // Focus the rendered source editor as a user would, then use real keys.
   const editor=page.locator('.monaco-editor .view-lines').first();
   await editor.click({position:{x:80,y:10}});
-  await page.keyboard.press('Control+A');await page.keyboard.insertText(text);await page.keyboard.press('Control+S');
+  // Multiline source replacement is a paste operation. Synthetic insertText
+  // takes Monaco's typing path and adds indentation to each line of YAML.
+  // Use the browser clipboard and actual paste/save shortcuts; persisted bytes
+  // are still independently checked by waitContent().
+  await page.evaluate(value=>navigator.clipboard.writeText(value),text);
+  await page.keyboard.press('Control+A');await page.keyboard.press('Control+V');await page.keyboard.press('Control+S');
 }
 async function collectWorkbenchLogs() {
   if(!page)return;
@@ -108,6 +113,7 @@ async function main() {
   browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM,headless:true,
     args:['--host-resolver-rules=MAP *.localhost 127.0.0.1']});
   const context=await browser.newContext({viewport:{width:1440,height:960}});
+  await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:'http://localhost:3298'});
   await context.route('**/*',route=>{
     const u=new URL(route.request().url());
     if(['http:','https:'].includes(u.protocol) && u.hostname!=='localhost' && !u.hostname.endsWith('.localhost')) {
@@ -205,3 +211,4 @@ main().then(async()=>{clearTimeout(timeout);await collectWorkbenchLogs();fs.writ
   if(page)await page.screenshot({path:path.join(evidence,'failure.png')}).catch(()=>{});
   if(browser)await browser.close();for(const s of servers)s.close();process.exitCode=1;
 });
+
