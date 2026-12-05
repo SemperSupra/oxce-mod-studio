@@ -1,13 +1,21 @@
 # Cedar: two-consumer delivery contract
 
-Cedar / CDRE resolves a requested job and observed host capabilities to an exact,
-explicitly admitted component/artifact configuration. This bounded experiment
+Within Cedar, CDRE is the lightweight runtime shim that resolves a requested
+job and observed host capabilities to an exact, explicitly admitted
+component/artifact configuration. This bounded experiment
 connects that common contract to existing OXCE and EvoForge implementations.
 It adds no general dependency solver, engine, package registry or save store.
 
-## Vocabulary: Cedar, Cabin and Blueprint
+## Vocabulary: Cedar, CDRE, Cabin and Blueprint
 
-- **Cedar (CDRE)** is the capability-aware deployment/runtime composition system.
+- **Cedar** is the overarching architecture and ecosystem for build integration,
+  composition, distribution, deployment and lifecycle management. Existing
+  producers and tools are composed rather than replaced.
+- **CDRE** is Cedar's lightweight runtime shim. It consumes an admitted Blueprint
+  and profile, resolves composition against observed host capabilities, and
+  coordinates verified acquisition, materialization and runtime lifecycle with
+  the existing host. Build-time producer adapters belong to the Cedar ecosystem;
+  they are not CDRE by definition.
 - A **Cabin** is a named deployable application or capability composition managed
   by Cedar for an admitted runtime target. A Cabin may combine existing software
   components, features and artifacts. A Cabin release/profile is not the same
