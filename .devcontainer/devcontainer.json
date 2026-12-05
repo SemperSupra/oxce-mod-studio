@@ -1,0 +1,39 @@
+{
+  "name": "OXCE Workshop",
+  "build": {
+    "dockerfile": "../delivery/browser-workspace/Dockerfile",
+    "context": "..",
+    "args": {
+      "SELKIES_BASE": "ghcr.io/linuxserver/webtop:ubuntu-xfce"
+    }
+  },
+  "overrideCommand": false,
+  "remoteUser": "abc",
+  "initializeCommand": "mkdir -p .oxce-desktop-config .oxce-workspace",
+  "mounts": [
+    "source=${localWorkspaceFolder}/.oxce-desktop-config,target=/config,type=bind"
+  ],
+  "containerEnv": {
+    "OXCE_WORKSPACE_ROOT": "${containerWorkspaceFolder}/.oxce-workspace"
+  },
+  "remoteEnv": {
+    "DISPLAY": ":1",
+    "XDG_RUNTIME_DIR": "/config/.XDG",
+    "XAUTHORITY": "/config/.XDG/Xauthority"
+  },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": {
+      "label": "OXCE game desktop with audio",
+      "protocol": "http",
+      "onAutoForward": "notify"
+    }
+  },
+  "otherPortsAttributes": {"onAutoForward": "ignore"},
+  "postCreateCommand": "oxce-workspace init",
+  "customizations": {
+    "vscode": {
+      "settings": {"terminal.integrated.defaultProfile.linux": "bash"}
+    }
+  }
+}

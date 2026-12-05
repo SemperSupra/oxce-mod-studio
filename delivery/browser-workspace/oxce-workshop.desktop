@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Play OXCE
+Comment=Play the imported game and keep a diagnostic log
+Exec=xfce4-terminal --hold --command="oxce-workspace play"
+Icon=applications-games
+Terminal=false
+Categories=Game;

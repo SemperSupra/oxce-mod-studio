@@ -1,0 +1,80 @@
+name: OXCE browser workspace qualification
+on:
+  pull_request:
+    paths:
+      - 'delivery/browser-workspace/**'
+      - '.devcontainer/**'
+      - '.github/workflows/browser-workspace-rdte.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: browser-workspace-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  native-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23'
+          cache: false
+      - name: Test workspace preservation and archive boundaries
+        run: |
+          cd delivery/browser-workspace
+          go test -race -v ./...
+          go vet ./...
+      - name: Resolve official desktop image to exact digest
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          docker pull ghcr.io/linuxserver/webtop:ubuntu-xfce
+          docker image inspect ghcr.io/linuxserver/webtop:ubuntu-xfce --format '{{index .RepoDigests 0}}' > "$RUNNER_TEMP/evidence/base-image.txt"
+          docker image inspect ghcr.io/linuxserver/webtop:ubuntu-xfce > "$RUNNER_TEMP/evidence/base-image.json"
+          grep -E '^ghcr.io/linuxserver/webtop@sha256:[0-9a-f]{64}$' "$RUNNER_TEMP/evidence/base-image.txt"
+      - name: Build exact stock engine inside browser workspace
+        run: |
+          set -o pipefail
+          docker build --build-arg "SELKIES_BASE=$(cat "$RUNNER_TEMP/evidence/base-image.txt")" -f delivery/browser-workspace/Dockerfile -t oxce-workshop:rdte . 2>&1 | tee "$RUNNER_TEMP/evidence/build.log"
+          docker image inspect oxce-workshop:rdte > "$RUNNER_TEMP/evidence/workspace-image.json"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 46785086421
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/game-download
+      - name: Start isolated desktop and verify staged input
+        run: |
+          (cd "$RUNNER_TEMP/game-download" && sha256sum -c candidate.sha256)
+          mkdir -p "$RUNNER_TEMP/workspace" "$RUNNER_TEMP/desktop-config"
+          sudo chown 1000:1000 "$RUNNER_TEMP/workspace" "$RUNNER_TEMP/desktop-config"
+          docker run -d --name oxce-workshop --shm-size=1g -p 127.0.0.1:3000:3000 -e PUID=1000 -e PGID=1000 -e OXCE_WORKSPACE_ROOT=/workspaces/workshop/.oxce-workspace -v "$RUNNER_TEMP/workspace:/workspaces/workshop" -v "$RUNNER_TEMP/desktop-config:/config" oxce-workshop:rdte
+          for n in $(seq 1 60);do if curl -fsS http://127.0.0.1:3000/ > "$RUNNER_TEMP/evidence/desktop.html";then break;fi;sleep 1;done
+          test -s "$RUNNER_TEMP/evidence/desktop.html"
+          docker exec oxce-workshop cat /opt/oxce/upstream-commit.txt /opt/oxce/binary-source.sha256 > "$RUNNER_TEMP/evidence/engine-provenance.txt"
+      - name: Prepare pinned browser driver
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Observe stock engine and browser decoded audio
+        env:
+          EVIDENCE_DIR: ${{ runner.temp }}/evidence
+        run: bash delivery/browser-workspace/container-smoke.sh "$RUNNER_TEMP/evidence" "$RUNNER_TEMP/game-download/signal-frontier-source.zip"
+      - name: Preserve first failure and exact evidence
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          docker logs oxce-workshop > "$RUNNER_TEMP/evidence/container.log" 2>&1 || true
+          docker inspect oxce-workshop > "$RUNNER_TEMP/evidence/container.json" 2>&1 || true
+          docker rm -f oxce-workshop || true
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: browser-workspace-evidence
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 30
+          if-no-files-found: error
