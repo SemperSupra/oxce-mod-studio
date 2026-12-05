@@ -18,9 +18,9 @@ The partial-override recognition rule is intentionally bounded. It does not atte
 
 The extension deliberately does not claim that a source-valid weapon is engine-valid. OXCE authoritative evidence is a separate layer.
 
-## MVP partial-override fixture
+## Partial weapon overrides
 
-`examples/mvp-weapon-mod/Ruleset/weapon.rul` contains the acceptance seam that matters here:
+The inspector also recognizes bounded local overrides such as:
 
 ```yaml
 items:
@@ -28,19 +28,33 @@ items:
     accuracySnap: 61
 ```
 
-The local source does not repeat `battleType`; OXCE 8.6.5 effective-environment evidence has independently established that the rule updates the master-owned `STR_PISTOL`. The inspector must therefore show and edit the local scalar without pretending the local file contains the whole effective entity.
+The local source does not repeat `battleType`. The inspector edits the local scalar; the selected OXCE master and dependencies determine the effective entity.
 
-## Development checks
+## Build the extension
+
+Run these commands from `rdte/studio-package` with Node.js 22 or later and Python 3:
 
 ```text
-npm install
-npm test
-npm run build:web
-npm run test:web
+npm ci --ignore-scripts --no-audit --no-fund
 npm run package:vsix
+npm run verify:vsix
 ```
 
-`test:web` requires a Chromium browser installed for Playwright/`@vscode/test-web`; CI installs it explicitly.
+The output is `dist/oxce-mod-studio-0.0.1.vsix`. Packaging checks the actual archive entries, legal notices, manifest and browser bundle before replacing an earlier verified output. An unexpected archive file causes the build to fail and preserves the previous package.
+
+## Edit and troubleshoot
+
+Once the extension is installed in a compatible VS Code browser host, open a `.rul` file and run **OXCE Mod Studio: Open Weapon Inspector** from the Command Palette. Change an existing scalar field, then save the source document. Ordinary source editing remains available for all rules. Reopen the inspector after editing the same document elsewhere; a stale inspector refuses to overwrite a newer source version.
+
+Associate `*.rul` with the YAML language and install a YAML language provider for syntax diagnostics in the Problems panel. The public browser qualification uses the official `redhat.vscode-yaml` 2.0.0 release with its VSIX digest verified. It disables automatic schema-store lookup because generic YAML syntax checks do not establish OXCE rule semantics.
+
+Use **OXCE Mod Studio: Attach OXCE Engine Evidence** to attach compatible compile-observer JSONL, then reopen the inspector. The inspector labels source, editor diagnostics and attached engine evidence separately. A clean YAML Problems panel is not a gameplay test.
+
+## Browser qualification
+
+The repository workflow `studio-package-rdte.yml` builds the VSIX, tests an intentionally contaminated package, and loads the extracted package into an actual VS Code Web host. It edits the public Signal Frontier ruleset through the inspector, checks virtual-workspace save/readback, rejects a stale edit, and restores the exact source. It also introduces a YAML syntax error, checks the installed provider's diagnostics and visible Problems panel, and restores valid source.
+
+The workflow retains logs, package/source archives and screenshots. Those checks cover the tested browser host and virtual workspace. Installation in another host, persistent workspace storage and running the native game require their own checks.
 
 ## Product principles exercised
 

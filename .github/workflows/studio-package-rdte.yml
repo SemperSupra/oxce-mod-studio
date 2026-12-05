@@ -63,9 +63,10 @@ jobs:
               assert z.testzip() is None
               z.extractall('.out/vsix')
           PY
+          python3 scripts/prepare-yaml-provider.py
           npm run build:web-test > .out/evidence/test-bundle.log 2>&1
           git -C ../.. archive --format=zip --prefix=studio-source/ -o "$PWD/.out/evidence/studio-source.zip" HEAD rdte/studio-package .github/workflows/studio-package-rdte.yml
-      - name: Actual packaged extension, browser inspector edit and stale refusal
+      - name: Actual browser inspector, source safety and YAML diagnostics
         working-directory: rdte/studio-package
         shell: bash
         run: |
