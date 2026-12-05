@@ -37,6 +37,85 @@ extraSprites:
     height: 32
     files: {0: multiplayer/sf-relay-indicator.png}
 interfaces:
+  - type: intercept
+    backgroundImage: BACK01.SCR
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+    - id: text1
+      color: 138
+    - id: text2
+      color: 138
+    - id: list
+      color: 133
+      color2: 138
+      border: 48
+    - id: disabled
+      color: 48
+  - type: confirmDestination
+    backgroundImage: BACK01.SCR
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+    - id: text
+      color: 138
+  - type: multipleTargets
+    backgroundImage: BACK01.SCR
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+  - type: lowFuel
+    backgroundImage: BACK01.SCR
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+    - id: text
+      color: 138
+  - type: craftPatrol
+    backgroundImage: BACK01.SCR
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+    - id: text1
+      color: 138
+  - type: craftError
+    backgroundImage: BACK01.SCR
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+    - id: text1
+      color: 138
+  - type: errorMessages
+    backgroundImage: BACK01.SCR
+    elements:
+    - id: geoscapeColor
+      color: 133
+    - id: geoscapePalette
+      color: 0
   - type: mainMenu
     backgroundImage: BACK01.SCR
     elements:
