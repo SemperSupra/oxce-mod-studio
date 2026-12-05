@@ -40,9 +40,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m pip install --disable-pip-version-check playwright==1.56.1 pillow==11.1.0
-          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
           mkdir -p "$RUNNER_TEMP/workshop-evidence"
+          python3 -m pip install --disable-pip-version-check playwright==1.56.0 pillow==11.1.0 2>&1 | tee "$RUNNER_TEMP/workshop-evidence/python-dependencies.log"
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0 2>&1 | tee "$RUNNER_TEMP/workshop-evidence/node-dependencies.log"
           chrome="$(command -v google-chrome || command -v chromium)"
           "$chrome" --version | tee "$RUNNER_TEMP/workshop-evidence/chromium-version.txt"
           printf 'CHROME=%s\n' "$chrome" >> "$GITHUB_ENV"
