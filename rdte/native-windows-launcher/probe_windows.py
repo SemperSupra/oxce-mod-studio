@@ -31,6 +31,29 @@ user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
 user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 user32.SetForegroundWindow.argtypes = [wintypes.HWND]
 user32.MapVirtualKeyW.argtypes = [wintypes.UINT, wintypes.UINT]
+user32.GetForegroundWindow.restype = wintypes.HWND
+
+
+class MouseInput(ctypes.Structure):
+    _fields_ = [("dx", wintypes.LONG), ("dy", wintypes.LONG), ("mouseData", wintypes.DWORD),
+                ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class KeyboardInput(ctypes.Structure):
+    _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
+                ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class InputUnion(ctypes.Union):
+    _fields_ = [("mi", MouseInput), ("ki", KeyboardInput)]
+
+
+class Input(ctypes.Structure):
+    _fields_ = [("type", wintypes.DWORD), ("data", InputUnion)]
+
+
+user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(Input), ctypes.c_int]
+user32.SendInput.restype = wintypes.UINT
 
 
 def sha(path):
@@ -71,11 +94,24 @@ def window_for(pid):
 
 def key(hwnd, virtual_key):
     user32.SetForegroundWindow(hwnd)
+    if user32.GetForegroundWindow() != hwnd:
+        raise RuntimeError("native target did not become the foreground window")
     scan = user32.MapVirtualKeyW(virtual_key, 0)
-    if not user32.PostMessageW(hwnd, 0x100, virtual_key, 1 | (scan << 16)):
+    down = Input(type=1, data=InputUnion(ki=KeyboardInput(wVk=0, wScan=scan, dwFlags=0x8)))
+    up = Input(type=1, data=InputUnion(ki=KeyboardInput(wVk=0, wScan=scan, dwFlags=0x8 | 0x2)))
+    # SDL1 can read the DirectInput keyboard state rather than a posted WM_KEYDOWN.
+    # SendInput follows the documented Windows scan-code input path.
+    if user32.SendInput(1, ctypes.byref(down), ctypes.sizeof(Input)) != 1:
         raise ctypes.WinError(ctypes.get_last_error())
     time.sleep(0.1)
-    user32.PostMessageW(hwnd, 0x101, virtual_key, 1 | (scan << 16) | 0xC0000000)
+    if user32.SendInput(1, ctypes.byref(up), ctypes.sizeof(Input)) != 1:
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def capture_window(hwnd, path):
+    user32.SetForegroundWindow(hwnd); time.sleep(0.25)
+    rect = wintypes.RECT(); user32.GetWindowRect(hwnd, ctypes.byref(rect))
+    ImageGrab.grab(bbox=(rect.left, rect.top, rect.right, rect.bottom)).save(path)
 
 
 def native_state(path):
@@ -143,7 +179,7 @@ def run_engine(variant, launcher, home, evidence, filename, expected_state, lock
         wait_for(lambda: log.exists() and "Loading ended." in log.read_text(encoding="utf-8", errors="replace"), 60, "native resources loaded")
         # Source contracts: Options.cpp F12 screenshot / F5 quicksave;
         # Screen.cpp writes getMasterUserFolder()/screenNNN.png.
-        time.sleep(2); key(hwnd, 0x7B)
+        time.sleep(2); capture_window(hwnd, evidence / (variant + "-desktop-before.png")); key(hwnd, 0x7B)
         shot = wait_for(lambda: next(iter(sorted(saves.glob("screen*.png"))), None), 15, "engine-generated screenshot")
         image = Image.open(shot); image.load()
         if len(image.convert("RGB").getcolors(image.width * image.height) or []) < 20:
@@ -180,6 +216,16 @@ def run_engine(variant, launcher, home, evidence, filename, expected_state, lock
                 raise RuntimeError("normal ModLab loader trace is not complete")
         return receipt
     finally:
+        if receipt:
+            live = Path(receipt["profile"])
+            if (live / "user/openxcom.log").exists():
+                shutil.copyfile(live / "user/openxcom.log", evidence / (variant + "-live-engine.log"))
+            save_dir = live / "user/signal-frontier"
+            if save_dir.exists():
+                shutil.copytree(save_dir, evidence / (variant + "-live-native-files"), dirs_exist_ok=True)
+            hwnd = window_for(receipt["pid"])
+            if hwnd:
+                capture_window(hwnd, evidence / (variant + "-desktop-final.png"))
         if process.poll() is None: process.kill(); process.wait()
         if receipt and Path(receipt["diagnostics"]).exists():
             shutil.copytree(receipt["diagnostics"], evidence / (variant + "-diagnostics"), dirs_exist_ok=True)
