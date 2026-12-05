@@ -55,7 +55,7 @@ def run(browser,site,name):
         start=time.monotonic()
         page.goto(url,wait_until='load')
         expect(page.locator('#project-name')).to_have_text('Signal Frontier',timeout=90000)
-        page.wait_for_function('!!navigator.serviceWorker.controller',timeout=180000)
+        expect(page.locator('#offline-state')).to_have_text('Offline ready' if name=='eager' else 'Launcher cached · prepare a game for offline use',timeout=180000)
         report['bootSeconds']=time.monotonic()-start
         cold=snap();report['boot']=summary(cold)
         assert page.locator('#prepare-stock').is_disabled()
