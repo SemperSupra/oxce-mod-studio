@@ -90,6 +90,44 @@ export async function openStoredRepository({ store, projectId }) {
   if (!await store.readSource(id)) throw new Error('Stored project not found');
   return new RepositoryWorkspace(store, id);
 }
+
+// Published updates may advance a clean working copy, but cannot merge or erase
+// edits. Generation is local to one exact Git commit; a new baseline starts at 0.
+export async function adoptCleanRepositorySnapshot({ store, projectId, repository, commit, files,
+  origin = 'published-project-snapshot', expectedCommit, expectedGeneration }) {
+  const id = projectKey(projectId), identity = repositoryIdentity(repository, commit);
+  if (!COMMIT.test(expectedCommit) || !Number.isSafeInteger(expectedGeneration) || expectedGeneration < 0) {
+    throw new Error('Expected prior repository commit and generation are required');
+  }
+  const prepared = await prepareFiles(files);
+  await store.updateSource(id, source => {
+    if (!source || source.repository !== identity.repository || source.commit !== expectedCommit || source.generation !== expectedGeneration) {
+      throw new WorkspaceConflict('Working-copy identity or generation changed before repository adoption');
+    }
+    if (source.commit === identity.commit) {
+      // An already-current publication is a no-op, even when the user has edits.
+      // Its bytes must match the imported baseline, not the current edited tree.
+      const baseline = new Map([...source.files.filter(file => file.baseSha256).map(file => [file.path, file.baseSha256]),
+        ...source.deleted.map(file => [file.path, file.baseSha256])]);
+      if (baseline.size !== prepared.length || prepared.some(file => baseline.get(file.path) !== file.sha256)) {
+        throw new WorkspaceConflict('Published bytes differ from the stored baseline at the same Git commit');
+      }
+      return source;
+    }
+    if (source.deleted.length || source.files.some(file => file.sha256 !== file.baseSha256)) {
+      throw new WorkspaceConflict('Working copy has local edits; keep them before adopting another repository revision');
+    }
+    const previous = new Map(source.files.map(file => [file.path, file]));
+    const nextFiles = prepared.map(file => {
+      const old = previous.get(file.path);
+      return { ...file, version: (old?.version ?? -1) + 1,
+        modifiedAt: Math.max(file.modifiedAt, (old?.modifiedAt ?? 0) + 1) };
+    });
+    return { ...source, ...identity, origin, generation: 0, files: nextFiles, deleted: [] };
+  });
+  return new RepositoryWorkspace(store, id);
+}
+
 export class RepositoryWorkspace {
   constructor(store, projectId) { this.store = store; this.projectId = projectId; }
   async listFiles() {

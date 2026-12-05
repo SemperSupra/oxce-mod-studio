@@ -32,6 +32,24 @@ at commit `af3f9ec846c5745f756ae6041ba5977e4116411d` using the Git object API.
 Chromium. Neither public read proves authenticated canonical private Git or a
 real commit mutation. The Studio VSIX is unchanged by this independent module.
 
+## Clean published snapshot updates
+
+`src/index.mjs` also exports `adoptCleanRepositorySnapshot({store, projectId,
+repository, commit, files, origin, expectedCommit, expectedGeneration})`, returning
+the same working-copy API as `openRepository`. Incoming bytes, optional Git blob
+hashes and paths are validated before the atomic source transaction. The exact
+prior repository, commit and generation must still match in that transaction.
+Advancing to another commit is refused if any local edit or deletion exists.
+Saves are untouched. A new exact commit starts generation zero: generation is
+local to a commit, and callers must compare commit, generation and tree hash.
+
+Same-commit adoption is a no-op which verifies the supplied publication against
+the stored baseline and preserves generation, edits and deletions. Different
+bytes claimed at the same commit are refused. `test/adoption-cases.mjs` exercises
+these boundaries with real IndexedDB and separate connections, including an edit
+while adoption preparation is paused and two competing adopters. Its tiny source
+and revision strings are explicitly storage controls, not Git or engine proof.
+
 Primary protocol references:
 
 - [GitHub Git trees](https://docs.github.com/en/rest/git/trees)

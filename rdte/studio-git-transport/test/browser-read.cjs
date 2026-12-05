@@ -9,7 +9,8 @@ const output = path.resolve(process.env.STUDIO_GIT_EVIDENCE); fs.mkdirSync(outpu
 const requests = [], responses = [], errors = [];
 const server = http.createServer((request, response) => {
   if(request.url === '/') {response.setHeader('Content-Type','text/html');response.end('<!doctype html><title>Studio Git transport qualification</title><p>Public repository byte transport check</p>');return;}
-  const allowed = {'/src/index.mjs':'src/index.mjs','/src/github.mjs':'src/github.mjs'};
+  const allowed = {'/src/index.mjs':'src/index.mjs','/src/github.mjs':'src/github.mjs',
+    '/src/indexeddb.mjs':'src/indexeddb.mjs','/test/adoption-cases.mjs':'test/adoption-cases.mjs'};
   if(!allowed[request.url]) {response.writeHead(404);response.end();return;}
   response.setHeader('Content-Type','text/javascript');fs.createReadStream(path.join(root, allowed[request.url])).pipe(response);
 });
@@ -48,7 +49,11 @@ async function main() {
   if(requests.some(r=>r.method!=='GET'||r.authorizationPresent)||requests.length!==4)throw new Error('Public read sent an unexpected request');
   if(responses.length!==4||responses.some(r=>r.status!==200))throw new Error('Git object response status differs');
   fs.writeFileSync(path.join(output,'browser-git-receipt.json'),JSON.stringify({...receipt,browserVersion:browser.version(),requests,responses},null,2)+'\n');
-  console.log('REAL_BROWSER_GITHUB_OBJECT_READ_PASS');
+  const adoption=await page.evaluate(async()=>{
+    const {exerciseCleanAdoption}=await import('/test/adoption-cases.mjs');return exerciseCleanAdoption();
+  });
+  fs.writeFileSync(path.join(output,'browser-adoption-receipt.json'),JSON.stringify({...adoption,browserVersion:browser.version()},null,2)+'\n');
+  console.log('REAL_BROWSER_GITHUB_OBJECT_READ_AND_CLEAN_ADOPTION_PASS');
 }
 const timeout=setTimeout(()=>{console.error('Browser Git read timed out');process.exit(1);},150000);
 main().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{
