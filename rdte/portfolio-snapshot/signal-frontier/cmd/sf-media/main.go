@@ -119,6 +119,7 @@ func wave(hz float64) []byte {
 func outputs() map[string][]byte {
 	out := map[string][]byte{
 		"multiplayer/sf-globe-markers.png":    globeMarkersPNG(),
+		"multiplayer/sf-expedition-ended.png": quietPanelPNG(),
 		"multiplayer/sf-kneel-button.png":     stancePNG(),
 		"multiplayer/sf-tiny-ranks.png":       draw(42, 7, "ranks"),
 		"multiplayer/sf-touch-controls.png":   draw(320, 24, "touch"),

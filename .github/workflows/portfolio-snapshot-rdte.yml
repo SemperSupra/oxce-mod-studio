@@ -804,6 +804,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev xvfb xauth imagemagick unzip xdotool python3-yaml
       - name: Browse primary stock interfaces and preserve campaign state
         shell: bash
+        env:
+          MONTHLY_EXPECT_LOSS: "1"
         run: |
           set -euo pipefail
           engine="$RUNNER_TEMP/menus-engine"

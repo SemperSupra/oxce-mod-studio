@@ -402,3 +402,6 @@ en-US:
   STR_SOLDIERS_LOST: "Surveyors lost"
   STR_TOTAL_ALIEN_BASES: "Opposing outposts found"
   STR_TOTAL_UFOS: "Unidentified craft detected"
+
+# Append under en-US. Original text; no promise that an unsaved run is retained.
+  STR_SF_EXPEDITION_ENDED: "Council support has ended. This expedition is closed.{NEWLINE}{NEWLINE}Review its record, then return to the main menu."

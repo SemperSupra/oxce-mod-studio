@@ -1023,3 +1023,19 @@ musics:
   - type: GMINTER
   - type: GMTACTIC1
   - type: GMENBASE
+
+# Add as a top-level ruleset section; this closes stock loss presentation only.
+cutscenes:
+  - type: loseGame
+    loseGame: true
+    slideshow:
+      musicId: GMENBASE
+      transitionSeconds: 30
+      slides:
+        - imagePath: multiplayer/sf-expedition-ended.png
+          caption: STR_SF_EXPEDITION_ENDED
+          captionPos: [24, 64]
+          captionSize: [272, 96]
+          captionColor: 16
+          captionAlign: 1
+          captionVerticalAlign: 1

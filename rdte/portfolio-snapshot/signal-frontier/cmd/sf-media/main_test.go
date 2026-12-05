@@ -12,7 +12,7 @@ import (
 
 func TestOriginalMediaDeterministicAndReadable(t *testing.T) {
 	a, b := outputs(), outputs()
-	if len(a) != 75 || len(a) != len(b) {
+	if len(a) != 76 || len(a) != len(b) {
 		t.Fatal("asset count")
 	}
 	for p, content := range a {
@@ -57,7 +57,7 @@ func TestNoClobberOutputAndHashReceipt(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if r.NativeMedia != "NOT_RUN" || len(r.Files) != 75 {
+	if r.NativeMedia != "NOT_RUN" || len(r.Files) != 76 {
 		t.Fatal("false qualification or count")
 	}
 	if _, e := writeAll(p, outputs()); e == nil {
