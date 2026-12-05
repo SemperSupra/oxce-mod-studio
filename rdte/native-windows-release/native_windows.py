@@ -139,11 +139,19 @@ def prepare(args, lock, work, evidence):
     upstream = lock["upstream"]
     archive_path = work / "upstream.tar.gz"
     download(upstream["archive"], archive_path)
+    if digest(archive_path) != upstream["archive_sha256"]:
+        raise RuntimeError("immutable upstream archive hash changed")
     source = work / "engine-source"
     extract_upstream(archive_path, source)
     for name, expected in upstream["verify_blobs"].items():
-        if git_blob((source / name).read_bytes()) != expected:
-            raise RuntimeError(f"upstream source identity mismatch: {name}")
+        data = (source / name).read_bytes()
+        # Git archive applies upstream .gitattributes eol=crlf to the VC project.
+        # Check its canonical Git blob without changing the extracted build bytes.
+        if upstream.get("archive_eol", {}).get(name) == "crlf":
+            data = data.replace(b"\r\n", b"\n")
+        observed = git_blob(data)
+        if observed != expected:
+            raise RuntimeError(f"upstream source identity mismatch: {name}: {observed}")
     overlay_manifest = []
     if args.variant == "modlab":
         overlay = lock["modlab"]

@@ -17,6 +17,9 @@ python native_windows.py --variant modlab --work C:\oxce-build\modlab
 
 The work directory must not already exist. The recipe downloads immutable public
 source tarballs and checks the pivotal upstream and all overlay Git blob hashes.
+The upstream tarball SHA256 is also pinned. Its `.gitattributes` exports the
+Visual Studio project with CRLF endings; its Git identity is checked after
+canonical LF normalization while the actual extracted build bytes stay untouched.
 It invokes `src/OpenXcom.2010.sln` with `Configuration=Release`, `Platform=x64`,
 and the installed default MSVC toolset. It does not modify engine or gameplay code.
 

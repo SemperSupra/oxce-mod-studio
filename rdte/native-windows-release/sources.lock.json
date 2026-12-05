@@ -4,6 +4,10 @@
     "repository": "MeridianOXC/OpenXcom",
     "commit": "668880bb756852f0734cfe92e438e400080a2f4d",
     "archive": "https://codeload.github.com/MeridianOXC/OpenXcom/tar.gz/668880bb756852f0734cfe92e438e400080a2f4d",
+    "archive_sha256": "97d2b24189f0aa2aebf5455eee002e184c8c8f5b08a7c5df67c47c98ae70e204",
+    "archive_eol": {
+      "src/OpenXcom.2010.vcxproj": "crlf"
+    },
     "verify_blobs": {
       "src/OpenXcom.2010.vcxproj": "99f24ce438fdce696b37f77cb9ede550380620cc",
       "src/Engine/Game.cpp": "f3533971d4892216f69f3576722a6c10efc14c88",
