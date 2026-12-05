@@ -9,7 +9,9 @@
 # src/Basescape/SoldiersState.cpp: list native (8,40), first row center y44.
 # src/Basescape/BaseInfoState.cpp: bottom buttons y180,h14; transfers x46,w80,
 # stores x132,w80; costs x218,w92. src/Geoscape/GraphsState.cpp: finance
-# native (256,0,32,24). All clicks below are exactly 2x at 640x400.
+# native (256,0,32,24); first region/Income toggle native (0,0,88,11).
+# All clicks below are exactly 2x at 640x400. Graph visibility preferences
+# may change; full persisted base/crew/craft/supplies and funds must not.
 
 menus_key() {
   local key="$1" label="$2"
@@ -50,7 +52,8 @@ assert small['height']==9 and small['spacing']==-1
 (e/'menus-input-contract.json').write_text(json.dumps({
  'stock':'668880bb756852f0734cfe92e438e400080a2f4d','native_size':[320,200],'display_size':[640,400],
  'native_click_centers':{'craft_first_row':[60,62],'craft_equipment':[48,150],'soldier_first_row':[60,44],
- 'stores':[172,187],'costs':[264,187],'incoming_transfers':[86,187],'finance_graph':[272,12]},
+ 'stores':[172,187],'costs':[264,187],'incoming_transfers':[86,187],'finance_graph':[272,12],
+ 'first_graph_series':[44,5]},
  'visual_review':'REQUIRED_FROM_RAW_SCREENSHOTS','inventory_entry':'NOT_RUN','campaign_mutation':'NOT_REQUESTED'},indent=2))
 print('Primary menu source geometry preconditions PASS')
 PYMENUSPRE
@@ -120,9 +123,15 @@ p=pathlib.Path(sys.argv[1])/'data/SF_ORIGINAL/GEOGRAPH'
 assert (p/'GRAPH.BDY').is_file() or (p/'GRAPHS.SPK').is_file(), 'stock GraphsState background absent'
 PYGRAPH
 menus_key g menus-13-graphs-activity
+step menus-show-first-region-series
+click 88 10
+snap menus-13b-graphs-activity-series
 step menus-open-finance-graph
 click 544 24
 snap menus-14-graphs-finance
+step menus-show-income-series
+click 88 10
+snap menus-14b-graphs-income-series
 menus_key Escape menus-15-geoscape-final
 menus_save menus-after
 
@@ -135,6 +144,10 @@ a,b=read('menus-before.asav'),read('menus-after.asav')
 assert a['funds']==b['funds'],'browsing changed funds'
 assert a['bases']==b['bases'],'browsing changed persisted base/crew/craft/supplies'
 assert not b.get('battleGame'),'browse entered a battle'
+assert a.get('graphRegionToggles','')==a.get('graphFinanceToggles','')=='', 'graph preferences were not fresh'
+# Stock writes bit strings without quotes; YAML may decode them as integers.
+assert str(b['graphRegionToggles'])=='10', 'first region series did not toggle on'
+assert str(b['graphFinanceToggles'])=='10000', 'Income series did not toggle on'
 def sidebar(n):
     return subprocess.check_output(['convert',str(p/n),'-crop','108x130+532+0','+repage','-depth','8','rgb:-'])
 x,y=sidebar('menus-00-geoscape.png'),sidebar('menus-15-geoscape-final.png')
@@ -142,9 +155,11 @@ assert len(x)==len(y)==108*130*3
 assert sum(abs(v-w)<=4 for v,w in zip(x,y))/len(x)>.97,'tour did not return to Geoscape'
 screens=['menus-03-craft-info.png','menus-04-craft-equipment.png','menus-06-soldier-info.png','menus-08-stores.png',
  'menus-09-monthly-costs.png','menus-10-incoming-transfers.png','menus-11-transfer-base-picker.png',
- 'menus-12-funding.png','menus-13-graphs-activity.png','menus-14-graphs-finance.png']
+ 'menus-12-funding.png','menus-13-graphs-activity.png','menus-13b-graphs-activity-series.png',
+ 'menus-14-graphs-finance.png','menus-14b-graphs-income-series.png']
 assert all((p/n).is_file() for n in screens)
 (p/'menus-result.json').write_text(json.dumps({'native_navigation_return':'PASS','base_and_funds_unchanged':'PASS',
+ 'native_graph_visibility_toggles':'first_region_and_Income_selected',
  'visual_acceptance':'PENDING_REVIEW_OF_RAW_SCREENSHOTS','screens':screens,
  'craft_inventory':'NOT_RUN','equipment_changes':'NOT_RUN','between_base_transfer':'NOT_RUN','tactical_gameplay':'NOT_RUN'},indent=2))
 print('Native primary menu tour returned to Geoscape with unchanged full base and funds; visual acceptance remains pending')

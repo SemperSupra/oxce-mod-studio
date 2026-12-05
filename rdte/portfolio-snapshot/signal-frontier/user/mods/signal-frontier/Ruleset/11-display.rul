@@ -157,6 +157,7 @@ interfaces:
       color: 133
     - id: text1
       color: 138
+      color2: 133
     - id: text2
       color: 138
     - id: list

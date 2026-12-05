@@ -1,4 +1,26 @@
 en-US:
+  STR_MONDAY: "MONDAY"
+  STR_TUESDAY: "TUESDAY"
+  STR_WEDNESDAY: "WEDNESDAY"
+  STR_THURSDAY: "THURSDAY"
+  STR_FEB: FEB
+  STR_MAR: MAR
+  STR_APR: APR
+  STR_MAY: MAY
+  STR_JUN: JUN
+  STR_JUL: JUL
+  STR_AUG: AUG
+  STR_SEP: SEP
+  STR_OCT: OCT
+  STR_NOV: NOV
+  STR_DEC: DEC
+  STR_ID: ID
+  STR_SOLDIER_TYPE: Role
+  STR_IDLE_DAYS: Days idle
+  STR_ALL: All
+  STR_EQUIPPED: On craft
+  STR_NOT_EQUIPPED: Not on craft
+  STR_NOT_PURCHASABLE: Not for sale
   STR_EQUIPMENT_UC: EQUIPMENT
   STR_ARMOR: Suit
   STR_PILOTS: Pilots
@@ -67,11 +89,11 @@ en-US:
   STR_XCOM_ACTIVITY_IN_COUNTRIES: Team activity by council
   STR_FINANCE: Finances
   STR_SF_ASTER_COUNCIL: "Aster Vale Council"
-  STR_SF_ASTER_SECTOR: "Aster Vale frontier sector"
+  STR_SF_ASTER_SECTOR: "Aster Vale"
   STR_SF_ACCESS_LIFT: "Frontier access lift"
   STR_SF_RESPONDER: "Responder"
   STR_SF_SURVEYOR: "Signal Service surveyor"
-  STR_SF_SURVEY_ARMOR: "Signal Service field suit"
+  STR_SF_SURVEY_ARMOR: "Field suit"
   STR_SF_SURVEY_SHELL: "Recovered survey shell"
   STR_SF_PROBE: "Quiet Array probe"
   STR_SF_PROBE_ARMOR: "Quiet Array probe shell"
@@ -136,7 +158,7 @@ en-US:
   STR_HWPS: "HWPs"
   STR_INSTALLATION: "Installation"
   STR_INTERCEPTION_CRAFT: "INTERCEPTION CRAFT"
-  STR_JAN: "Jan"
+  STR_JAN: "JAN"
   STR_KILLS2: "KILLS"
   STR_LABORATORIES: "Laboratories"
   STR_LABORATORY_SPACE_AVAILABLE: "Laboratory Space Available>{ALT}{0}"
