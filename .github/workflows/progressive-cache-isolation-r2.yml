@@ -1,0 +1,35 @@
+name: Progressive cache scope isolation R2
+on:
+  pull_request:
+    paths:
+      - 'rdte/progressive-cache-isolation/**'
+      - '.github/workflows/progressive-cache-isolation-r2.yml'
+permissions:
+  contents: read
+jobs:
+  scope-isolation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: 324e6139b538b80fb866743e06e91b45725480ad
+          path: .out/worker
+          sparse-checkout: rdte/progressive-delivery
+      - run: python3 -m pip install --disable-pip-version-check playwright==1.51.0
+      - name: Reproduce and correct same-origin cross-scope release-cache loss
+        run: |
+          set -euo pipefail
+          chrome="$(command -v google-chrome || command -v chromium)"
+          python3 rdte/progressive-cache-isolation/scope-test.py .out/worker/rdte/progressive-delivery/shell-worker.js "$RUNNER_TEMP/scope-evidence" "$chrome"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cache-isolation-evidence
+          path: ${{ runner.temp }}/scope-evidence
+          retention-days: 30

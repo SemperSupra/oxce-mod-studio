@@ -1,0 +1,3 @@
+# R2 release-cache scope isolation
+
+Independent RED/BLUE browser qualification of the exact R1 public worker. A same-origin sibling application scope serves the same release manifest but fails boot object verification. The original worker keys CacheStorage by release hash alone; its failed install deletes the other application's verified cache. The candidate correction namespaces the cache by registration scope and release identity. A genuine offline Chromium request and minimal valid WASM instantiation prove the consequence and correction. The harness uses a synthetic release, not actual OXCE gameplay. No changes to the active R1 branch or production publication are implied.
