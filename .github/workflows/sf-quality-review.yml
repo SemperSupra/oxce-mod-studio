@@ -1,0 +1,92 @@
+name: Signal Frontier independent retained-evidence quality review
+on:
+  push:
+    branches: [rdte/sf-quality-review-20261205]
+    paths: ['.github/workflows/sf-quality-review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        artifact: [native-avqa-original, native-avqa-corrected, native-avqa-volume-zero, stock-options-menus, strategic-primary-menus-stock, strategic-delivery-lifecycle-800, strategic-resupply-stock, sf-source-stage]
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: 47532183239
+          github-token: ${{ github.token }}
+          path: evidence
+      - name: Analyze immutable public evidence without modifying the game
+        env:
+          ARTIFACT: ${{ matrix.artifact }}
+        run: |
+          set -euo pipefail
+          mkdir -p review
+          /usr/bin/python3 - <<'PY'
+          import array, collections, hashlib, io, json, math, os, pathlib, sys, wave, zipfile
+          from PIL import Image, ImageChops, ImageDraw
+          root=pathlib.Path("evidence")
+          report={"scope":"RETAINED_NATIVE_EVIDENCE_AND_GENERATED_ASSET_METRICS_ONLY","source_run":47532183239,"artifact":os.environ["ARTIFACT"],"files":[],"screens":[],"audio":[],"source":{},"perceptual_acceptance":"NOT_RUN","tactical_gameplay":"NOT_RUN"}
+          def digest(b): return hashlib.sha256(b).hexdigest()
+          def stats(data, name):
+              with wave.open(io.BytesIO(data),"rb") as w:
+                  rate, ch, sw, frames = w.getframerate(), w.getnchannels(), w.getsampwidth(), w.getnframes()
+                  raw=w.readframes(frames)
+              out={"path":name,"sample_rate":rate,"channels":ch,"sample_width":sw,"duration_seconds":frames/rate,"pcm_sha256":digest(raw)}
+              if sw!=2: return out
+              s=array.array("h");s.frombytes(raw)
+              if sys.byteorder!="little": s.byteswap()
+              if not s: return out
+              peak=max(map(abs,s)); rms=math.sqrt(sum(v*v for v in s)/len(s))
+              db=lambda x: round(20*math.log10(x/32768),2) if x else None
+              out.update(peak_dbfs=db(peak),rms_dbfs=db(rms),clipped=sum(v in (-32768,32767) for v in s),fraction_above_32=round(sum(abs(v)>32 for v in s)/len(s),5),max_adjacent_delta=max((abs(a-b) for a,b in zip(s,s[1:])),default=0),first_last_delta=abs(s[0]-s[-1]))
+              return out
+          screens=[]
+          for p in sorted(root.rglob("*")):
+              if not p.is_file(): continue
+              b=p.read_bytes(); name=str(p.relative_to(root))
+              report["files"].append({"path":name,"sha256":digest(b),"bytes":len(b)})
+              if p.suffix.lower()==".png":
+                  im=Image.open(io.BytesIO(b)).convert("RGB")
+                  hist=collections.Counter(im.getdata()); total=im.width*im.height
+                  entropy=-sum((n/total)*math.log2(n/total) for n in hist.values())
+                  report["screens"].append({"path":name,"width":im.width,"height":im.height,"unique_colors":len(hist),"rgb_entropy":round(entropy,3),"black_fraction":round(hist.get((0,0,0),0)/total,4),"decoded_sha256":digest(im.tobytes())})
+                  screens.append((name,im))
+              elif p.suffix.lower()==".wav":
+                  report["audio"].append(stats(b,name))
+              elif p.name=="signal-frontier-source.zip":
+                  assert digest(b)=="ee79622513430605c5d4ee7575d60caf6300877eee43f7d2e93ff4ad67a4dd32", "unexpected stage identity"
+                  with zipfile.ZipFile(io.BytesIO(b)) as z:
+                      assert z.testzip() is None
+                      names=z.namelist()
+                      report["source"]={"sha256":digest(b),"entries":len(names),"localization_paths":[n for n in names if "/Language/" in n],"wav_paths":[n for n in names if n.lower().endswith(".wav")],"placeholder_references":[]}
+                      for n in names:
+                          if n.lower().endswith(".wav"): report["audio"].append(stats(z.read(n),n))
+                          if n.endswith(".rul"):
+                              for i,l in enumerate(z.read(n).decode("utf-8").splitlines(),1):
+                                  if any(t in l.lower() for t in ("waves: []","missionweights: {}","placeholder","unqualified","incomplete")):
+                                      report["source"]["placeholder_references"].append({"path":n,"line":i,"text":l.strip()})
+          assert report["files"], "no evidence"
+          report["identical_decoded_screen_groups"]=[v for h,v in ((h,[x["path"] for x in report["screens"] if x["decoded_sha256"]==h]) for h in sorted({x["decoded_sha256"] for x in report["screens"]})) if len(v)>1]
+          for offset in range(0,len(screens),12):
+              batch=screens[offset:offset+12]
+              sheet=Image.new("RGB",(960,math.ceil(len(batch)/3)*224),(28,28,28)); d=ImageDraw.Draw(sheet)
+              for i,(name,im) in enumerate(batch):
+                  im.thumbnail((310,194)); x=(i%3)*320; y=(i//3)*224
+                  sheet.paste(im,(x+(320-im.width)//2,y))
+                  d.text((x+4,y+198),pathlib.Path(name).name[:47],fill=(255,255,255))
+              sheet.save("review/contact-%03d.png"%offset)
+          pathlib.Path("review/quality.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps({k:v for k,v in report.items() if k!="files"},indent=2))
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: quality-${{ matrix.artifact }}
+          path: review/
+          retention-days: 30
