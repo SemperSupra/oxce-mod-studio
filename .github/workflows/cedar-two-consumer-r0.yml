@@ -96,6 +96,11 @@ jobs:
           python3 rdte/cedar/test-describe-emscripten.py "$RUNNER_TEMP/progressive-workshop/engines"
           node rdte/cedar/install-oxce.mjs "$RUNNER_TEMP/progressive-workshop" "$RUNNER_TEMP/workshop-evidence/cedar"
           cp "$RUNNER_TEMP/progressive-workshop/precache.json" "$RUNNER_TEMP/progressive-workshop/cedar-policy.json" "$RUNNER_TEMP/progressive-workshop/cedar-stock.json" "$RUNNER_TEMP/progressive-workshop/cedar-modlab.json" "$RUNNER_TEMP/workshop-evidence/cedar/"
+      - name: Verify the actual Cabin contains only the CDRE runtime module closure
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --experimental-vm-modules rdte/cedar/check-cdre-boundary.mjs "$RUNNER_TEMP/progressive-workshop" | tee "$RUNNER_TEMP/workshop-evidence/cedar/cdre-boundary.json"
       - name: Interrupt the actual required stock WASM then retry and reopen offline
         run: python3 rdte/progressive-delivery/real-recovery.py "$RUNNER_TEMP/progressive-workshop" "$RUNNER_TEMP/workshop-evidence/interruption" "$CHROME" .out/host/rdte/runtime-host/test/workshop-browser.py
       - name: Select stock and ModLab, preserve campaign and validate offline

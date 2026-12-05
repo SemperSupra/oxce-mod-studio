@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
-import { projectOXCE, planOXCE, assertOXCEBindings } from './oxce.mjs';
+import { projectOXCE } from './oxce-producer.mjs';
+import { planOXCE, assertOXCEBindings } from './oxce.mjs';
+import * as runtimeAdapter from './oxce.mjs';
 import { FACTORY_CAPABILITY } from '../emscripten-contract.mjs';
 import { withEmscriptenDescriptor } from '../fixtures/emscripten.mjs';
 
@@ -75,4 +77,9 @@ test('missing or malformed descriptors never fall back to a legacy assumed engin
     const input = fixture(); change(input.engines.stock);
     assert.throws(() => projectOXCE(input), { code: 'EMSCRIPTEN_CONTRACT' });
   }
+});
+
+test('CDRE runtime adapter cannot expose the build-side Blueprint projector', () => {
+  assert.equal(Object.hasOwn(runtimeAdapter, 'projectOXCE'), false);
+  assert.equal(typeof projectOXCE, 'function');
 });
