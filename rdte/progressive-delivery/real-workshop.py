@@ -16,7 +16,7 @@ reference=a.reference.read_bytes()
 assert oracle.sha(reference)=='22039f50324a7fc276f14c8dc8c0322434f413b0fd6e522c170bcbca931c4dff'
 results={}
 def run(browser,site,name):
-    lock=threading.Lock(); requests=[]
+    lock=threading.Lock(); requests=[]; outage=threading.Event()
     manifest=json.loads((site/'precache.json').read_text())
     sizes={f['url']:f['size'] for f in manifest['files']}
     build=json.loads((site/'content/game-build.json').read_text())
@@ -26,6 +26,10 @@ def run(browser,site,name):
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self,*args,**kwargs): super().__init__(*args,directory=str(site),**kwargs)
         def log_message(self,*args): pass
+        def do_GET(self):
+            if outage.is_set():
+                self.send_response(503);self.send_header('Content-Length','0');self.end_headers();return
+            super().do_GET()
         def end_headers(self):
             self.send_header('Cache-Control','no-store');super().end_headers()
         def copyfile(self,source,out):
@@ -63,13 +67,16 @@ def run(browser,site,name):
             assert report['boot']['engineRequests']==0,report
             assert report['boot']['deferredStageRequests']==0,report
             # Actual network-offline refusal of an uninstalled runtime, then recovery.
-            context.set_offline(True)
+            # CDP offline emulation is not sufficient evidence for service-worker traffic.
+            # Independently deny every network response at the origin.
+            outage.set()
             page.locator('#allow-diagnostic').check()
             page.locator('#prepare-stock').click()
             expect(page.locator('#error')).to_be_visible(timeout=60000)
             assert not page.locator('#start-runtime').is_visible()
-            context.set_offline(False)
-            report['coldOfflineRefused']=True
+            outage.clear()
+            report['coldOriginOutageRefused']=True
+            assert snap()==cold,'Cold failed prepare received HTTP body bytes'
         page.locator('#allow-diagnostic').check()
         start=time.monotonic()
         page.locator('#prepare-stock').click(timeout=60000)
@@ -88,6 +95,7 @@ def run(browser,site,name):
         report['optionsDifference']=oracle.frame_difference(reference,after)
         assert not errors,errors
         before_offline=snap()
+        outage.set()
         context.set_offline(True)
         offline=context.new_page()
         offline.goto(url,wait_until='load')
@@ -98,7 +106,7 @@ def run(browser,site,name):
         offline.locator('#start-runtime').click()
         off=oracle.until_frame(offline.locator('#canvas'),oracle.menu_signature)
         (a.evidence/(name+'-offline.png')).write_bytes(off)
-        report.update({'onlineMenuSha256':oracle.sha(menu),'offlineMenuSha256':oracle.sha(off),
+        report.update({'originOutageEnforced':True,'onlineMenuSha256':oracle.sha(menu),'offlineMenuSha256':oracle.sha(off),
           'offline':summary(snap()[len(before_offline):]),'status':'PASS'})
         assert oracle.sha(menu)==oracle.sha(off)
         assert report['offline']['bodyBytes']==0
@@ -111,6 +119,7 @@ def run(browser,site,name):
         report['pageErrors']=errors;report['console']=console;report['requests']=snap()
         results[name]=report
         (a.evidence/'comparison.json').write_text(json.dumps(results,indent=2))
+        print(json.dumps({name:{k:v for k,v in report.items() if k not in ('requests','console')}},indent=2),flush=True)
         context.close();srv.shutdown();srv.server_close()
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=a.chrome,headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
