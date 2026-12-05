@@ -4,7 +4,7 @@
     "dockerfile": "../delivery/browser-workspace/Dockerfile",
     "context": "..",
     "args": {
-      "SELKIES_BASE": "ghcr.io/linuxserver/webtop:ubuntu-xfce"
+      "SELKIES_BASE": "ghcr.io/linuxserver/webtop@sha256:fdb7f992a7b755fd9d41181f3a4c7d2da277b124c36f94f3553b753c0c8572ce"
     }
   },
   "overrideCommand": false,
@@ -21,7 +21,9 @@
     "XDG_RUNTIME_DIR": "/config/.XDG",
     "XAUTHORITY": "/config/.XDG/Xauthority"
   },
-  "forwardPorts": [3000],
+  "forwardPorts": [
+    3000
+  ],
   "portsAttributes": {
     "3000": {
       "label": "OXCE game desktop with audio",
@@ -29,11 +31,15 @@
       "onAutoForward": "notify"
     }
   },
-  "otherPortsAttributes": {"onAutoForward": "ignore"},
+  "otherPortsAttributes": {
+    "onAutoForward": "ignore"
+  },
   "postCreateCommand": "oxce-workspace init",
   "customizations": {
     "vscode": {
-      "settings": {"terminal.integrated.defaultProfile.linux": "bash"}
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
     }
   }
 }

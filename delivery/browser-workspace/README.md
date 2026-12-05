@@ -6,7 +6,7 @@ This candidate runs the exact stock OXCE source in a Linux desktop streamed to a
 
 The recipe and workspace tool are a delivery candidate. A Codespace has not been provisioned and the forwarded browser/audio path has not yet been accepted. The qualification workflow records the exact base image digest, compiles stock OXCE, tests preservation and archive boundaries, and exercises the container. A native startup or HTTP response does not qualify gameplay, browser sound, accessibility or fun.
 
-The initial `.devcontainer` image tag is a bootstrap resolver only. Replace it with the successful workflow's `base-image.txt` digest before delivery. The build always records the precise upstream engine commit and includes its GPL corresponding source at `/opt/oxce/corresponding-source.tar.gz`. The game package must have its own corresponding source and provenance.
+The `.devcontainer` base image is pinned to the exact digest resolved in the first public experiment. That experiment exposed a NodeSource/Debian npm package conflict, corrected by reusing the base image's Node/npm installation. The complete container still requires a successful native/browser run before delivery. The build always records the precise upstream engine commit and includes its GPL corresponding source at `/opt/oxce/corresponding-source.tar.gz`. The game package must have its own corresponding source and provenance.
 
 ## Open, edit, play and diagnose
 
@@ -16,7 +16,7 @@ The initial `.devcontainer` image tag is a bootstrap resolver only. Replace it w
 4. Open `.oxce-workspace/project/user/mods/signal-frontier/` in VS Code. Edit ordinary rules, localization and other game files. With the qualified Mod Studio VSIX installed, use **OXCE Mod Studio: Open Weapon Inspector** on a ruleset. The same editable tree is used by the game.
 5. Run `oxce-workspace play` or **Play OXCE** in the streamed desktop. Exit normally before restarting to load modified rules. Logs are retained under `.oxce-workspace/logs/`; engine logs and saved games remain in the project's `user/` directory.
 6. Run `oxce-workspace check` to distinguish missing game, display and audio connections. These checks report environment readiness, not game correctness. Use the actual engine log for content errors.
-7. Exit the game and run `oxce-workspace export`. Download the resulting ZIP under `.oxce-workspace/exports/` through VS Code's file explorer. It contains edited game files and saved games and can be imported into a fresh workspace. Export refuses a game launched through this tool while it is still running. Keep the source tree quiescent during export.
+7. Exit the game and run `oxce-workspace export`. Download the resulting ZIP under `.oxce-workspace/exports/` through VS Code's file explorer. It contains edited game files and saved games and can be imported into a fresh workspace. Export refuses a game launched through this tool while it is still running. Keep the source tree quiescent during export. This game ZIP does **not** contain desktop settings or `.oxce-workspace/config/options.cfg`; download that preferences file separately to preserve customized controls and sound settings. Integrated preferences restore remains a delivery gap.
 
 `OXCE_WORKSPACE_ROOT` selects the persistent working directory. Rebuilding the devcontainer preserves the workspace bind mount, but **deleting the Codespace deletes unexported work**. A Git commit of source and an exported save backup are separate recovery mechanisms. Avoid committing game saves or desktop-session data to public Git.
 

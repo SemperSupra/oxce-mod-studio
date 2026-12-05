@@ -32,9 +32,9 @@ jobs:
       - name: Resolve official desktop image to exact digest
         run: |
           mkdir -p "$RUNNER_TEMP/evidence"
-          docker pull ghcr.io/linuxserver/webtop:ubuntu-xfce
-          docker image inspect ghcr.io/linuxserver/webtop:ubuntu-xfce --format '{{index .RepoDigests 0}}' > "$RUNNER_TEMP/evidence/base-image.txt"
-          docker image inspect ghcr.io/linuxserver/webtop:ubuntu-xfce > "$RUNNER_TEMP/evidence/base-image.json"
+          docker pull ghcr.io/linuxserver/webtop@sha256:fdb7f992a7b755fd9d41181f3a4c7d2da277b124c36f94f3553b753c0c8572ce
+          docker image inspect ghcr.io/linuxserver/webtop@sha256:fdb7f992a7b755fd9d41181f3a4c7d2da277b124c36f94f3553b753c0c8572ce --format '{{index .RepoDigests 0}}' > "$RUNNER_TEMP/evidence/base-image.txt"
+          docker image inspect ghcr.io/linuxserver/webtop@sha256:fdb7f992a7b755fd9d41181f3a4c7d2da277b124c36f94f3553b753c0c8572ce > "$RUNNER_TEMP/evidence/base-image.json"
           grep -E '^ghcr.io/linuxserver/webtop@sha256:[0-9a-f]{64}$' "$RUNNER_TEMP/evidence/base-image.txt"
       - name: Build exact stock engine inside browser workspace
         run: |
