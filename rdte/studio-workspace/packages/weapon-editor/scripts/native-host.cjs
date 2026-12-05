@@ -65,7 +65,15 @@ async function controls() {
 }
 async function main() {
   const executable=await downloadAndUnzipVSCode('1.148.0');
-  const product=JSON.parse(fs.readFileSync(path.join(path.dirname(executable),'resources/app/product.json')));
+  const installRoot=path.dirname(executable);
+  const candidates=[path.join(installRoot,'resources/app/product.json'),
+    ...fs.readdirSync(installRoot).filter(name=>/^[0-9a-f]{10}$/.test(name))
+      .map(name=>path.join(installRoot,name,'resources/app/product.json'))].filter(file=>fs.existsSync(file));
+  if(candidates.length!==1) throw new Error('Native VS Code product metadata location is ambiguous or missing');
+  const product=JSON.parse(fs.readFileSync(candidates[0]));
+  fs.writeFileSync(path.join(evidence,'native-vscode-identity.json'),JSON.stringify({commit:product.commit,
+    version:JSON.parse(fs.readFileSync(path.join(path.dirname(candidates[0]),'package.json'))).version,
+    productRelativePath:path.relative(installRoot,candidates[0])},null,2)+'\n');
   if(product.commit!=='661626d0e72f97806550790a98fb87116c9db825') throw new Error('Native VS Code revision differs from pinned browser host');
   const args=['--extensions-dir',extensions,'--user-data-dir',profile];
   let install='';
