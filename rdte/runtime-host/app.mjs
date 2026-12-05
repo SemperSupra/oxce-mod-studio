@@ -123,7 +123,7 @@ async function prepare(engineId, requestedMode) {
     const [factoryBytes, wasmBinary] = await Promise.all([
       fetchChecked(engine.factory, engineBase), fetchChecked(engine.wasm, engineBase)]);
     const factory = await loadEngineFactory({ bytes: factoryBytes, expectedSha256: engine.identity.factorySha256 });
-    session = await createRuntimeSession({ factory, prepared: activePrepared, canvas: $('game'), wasmBinary,
+    session = await createRuntimeSession({ factory, prepared: activePrepared, canvas: $('canvas'), wasmBinary,
       locateFile: name => localURL(name, engineBase).href, onOutput: appendOutput,
       onState: state => {
         if (state === 'exited' || state === 'failed') finalizing = true;
@@ -156,11 +156,11 @@ $('start-runtime').addEventListener('click', () => {
   try {
     $('start-runtime').hidden = true; $('empty-stage').hidden = true; $('game-stage').hidden = mode === 'validate';
     $('fullscreen').hidden = mode === 'validate';
-    session.start(); $('game').focus();
+    session.start(); $('canvas').focus();
     saveTimer = setInterval(syncSaves, 2000);
   } catch (error) { showError(error); }
 });
-$('fullscreen').addEventListener('click', () => $('game').requestFullscreen().catch(showError));
+$('fullscreen').addEventListener('click', () => $('canvas').requestFullscreen().catch(showError));
 $('export-saves').addEventListener('click', async () => {
   try {
     const files = session && ['running', 'ready'].includes(session.state) ? (await session.capture()).saves :

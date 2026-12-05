@@ -1,0 +1,78 @@
+name: Real packaged OXCE workshop browser qualification
+on:
+  pull_request:
+    paths:
+      - 'rdte/runtime-host/**'
+      - '.github/workflows/workshop-browser-rdte.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: workshop-browser-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  stock-workshop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: a5c41bff9cf2db8bc349ce7913d6d93d0b81528d
+          path: .out/studio-adapter
+          sparse-checkout: rdte/studio-workspace/packages/repository-workspace/src
+      - name: Obtain exact previously measured stock WASM package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47528612534
+          name: browser-stock-compiled-package
+          path: ${{ runner.temp }}/stock-wasm
+      - name: Obtain exact source-bound game content
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47529392369
+          name: runtime-host-content-evidence
+          path: ${{ runner.temp }}/content-evidence
+      - name: Verify measured input manifests and assemble actual workshop
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/workshop-evidence"
+          engine="$RUNNER_TEMP/stock-wasm"
+          content="$RUNNER_TEMP/content-evidence/web-content/content"
+          printf '%s  %s\n' ca3355276f82c20ad90503b1a2b36800d69e624fa9bd4c135e5cfdb5639d3dea "$engine/runtime-engine.json" \
+            6cac7a8be61d294a786d74accadc3d7400727352fd4299aa03ef066178cf67a7 "$content/source-snapshot.json" \
+            d8fa2f3f0da77dedf2b60a275f07060aa73ba1bc537d2ee555b14768a8c431cd "$content/game-build.json" | sha256sum -c
+          python3 - <<'PY'
+          import json, os, pathlib
+          tmp=pathlib.Path(os.environ["RUNNER_TEMP"])
+          config={"contentDirectory":str(tmp/"content-evidence/web-content/content"),
+                  "workspaceAdapterDirectory":str(pathlib.Path.cwd()/".out/studio-adapter/rdte/studio-workspace/packages/repository-workspace/src"),
+                  "engineDirectories":[str(tmp/"stock-wasm")],
+                  "outputDirectory":str(tmp/"workshop"),
+                  "allowDiagnostic":True}
+          (tmp/"workshop-config.json").write_text(json.dumps(config))
+          PY
+          node rdte/runtime-host/package-app.mjs "$RUNNER_TEMP/workshop-config.json" | tee "$RUNNER_TEMP/workshop-evidence/package.json"
+          cp "$RUNNER_TEMP/workshop/release.json" "$RUNNER_TEMP/workshop-evidence/"
+      - name: Real browser main menu, pointer input and offline reopen
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check playwright==1.51.0 pillow==11.1.0
+          chrome="$(command -v google-chrome || command -v chromium)"
+          "$chrome" --version | tee "$RUNNER_TEMP/workshop-evidence/chromium-version.txt"
+          python3 rdte/runtime-host/test/workshop-browser.py "$RUNNER_TEMP/workshop" "$RUNNER_TEMP/workshop-evidence" "$chrome"
+      - name: Preserve browser observations and first failures
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: workshop-browser-evidence
+          path: ${{ runner.temp }}/workshop-evidence/
+          retention-days: 30

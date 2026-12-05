@@ -101,3 +101,7 @@ Emscripten interface references:
 - https://emscripten.org/docs/api_reference/module.html
 - https://emscripten.org/docs/porting/connecting_cpp_and_javascript/Interacting-with-code.html
 - https://emscripten.org/docs/tools_reference/settings_reference.html
+
+## Actual packaged workshop regression
+
+The compiled stock WASM contains SDL's `#canvas` target selector. The workshop uses that exact ID for the physical game canvas and all its JS references. The public browser integration job consumes previously measured public engine/content artifacts and the exact independently qualified Studio adapter, checks their manifest digests, assembles the actual launcher, then exercises the real engine menu, pointer navigation and offline reopening. The input package is still diagnostic and its earlier natural-exit failure remains open. This test is intentionally not a tactical, campaign, ModLab, Git-authentication, perceptual-audio, or release acceptance claim.
