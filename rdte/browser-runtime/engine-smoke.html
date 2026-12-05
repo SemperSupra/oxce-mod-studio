@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>Stock OXCE browser qualification</title>
 <style>body{margin:8px;font:14px system-ui}canvas{display:block;width:640px;height:400px;image-rendering:pixelated;background:black}pre{max-height:180px;overflow:auto}</style>
-<button id="start" disabled>Start real engine</button><canvas id="screen" width="640" height="400" tabindex="0"></canvas><pre id="log"></pre>
+<button id="start" disabled>Start real engine</button><canvas id="canvas" width="640" height="400" tabindex="0"></canvas><pre id="log"></pre>
 <script type="module">
 globalThis.__output=[];globalThis.__failure=null;globalThis.__exit=null;
 const log=(s)=>{__output.push(String(s));document.querySelector('#log').textContent=__output.join('\n')};
@@ -25,7 +25,7 @@ try{
    const chunk=await Promise.all(__input.files.slice(i,i+16).map(async f=>{const bytes=new Uint8Array(await (await fetch('./'+f.url)).arrayBuffer());if(bytes.length!==f.size||await hash(bytes)!==f.sha256)throw Error('Input digest differs: '+f.path);return {...f,bytes}}));files.push(...chunk);
   }
  }
- globalThis.__runtime=await createOpenXcom({canvas:document.querySelector('#screen'),noInitialRun:true,wasmBinary:wasm,
+ globalThis.__runtime=await createOpenXcom({canvas:document.querySelector('#canvas'),noInitialRun:true,wasmBinary:wasm,
   locateFile:p=>new URL('./'+variant+'/'+p,location.href).href,print:log,printErr:s=>log('stderr: '+s),
   preRun:[m=>{if(!m.FS||!m.ENV)throw Error('FS/ENV unavailable before native main');globalThis.__preRunExports=true;
    for(const p of ['/runtime/data','/runtime/user/mods','/runtime/user/signal-frontier','/runtime/config','/runtime/diagnostics'])m.FS.mkdirTree(p);
@@ -37,6 +37,6 @@ try{
   }],
   onExit:code=>{globalThis.__exit=code},onAbort:e=>{globalThis.__failure=String(e)} });
  globalThis.__identity=identity;document.querySelector('#start').disabled=false;
- document.querySelector('#start').onclick=()=>{document.querySelector('#start').disabled=true;document.querySelector('#screen').focus();try{__runtime.callMain(mode==='help'?['-help']:['-data','/runtime/data/','-user','/runtime/user/','-config','/runtime/config/']);}catch(e){if(__exit===null)__failure=String(e)}};
+ document.querySelector('#start').onclick=()=>{document.querySelector('#start').disabled=true;document.querySelector('#canvas').focus();try{__runtime.callMain(mode==='help'?['-help']:['-data','/runtime/data/','-user','/runtime/user/','-config','/runtime/config/']);}catch(e){if(__exit===null)__failure=String(e)}};
 }catch(e){__failure=String(e);log(__failure)}
 </script>

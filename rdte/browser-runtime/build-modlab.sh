@@ -17,9 +17,8 @@ cp -a "$work/dist/stock/data" "$work/dist/stock/licenses" "$out/"
 cp "$evidence/modlab-overlay.json" "$out/"
 mkdir -p "$work/modlab-corresponding-source/adapter"
 cp "$adapter/"*.py "$adapter/"*.sh "$work/modlab-corresponding-source/adapter/"
-cp -a "$work/corresponding-source/source" "$work/modlab-corresponding-source/"
-cp -a "$src" "$work/modlab-corresponding-source/source/engine-modlab"
+cp -a "$work/source" "$work/modlab-corresponding-source/"
 cp "$evidence/modlab-overlay.json" "$work/modlab-corresponding-source/"
-if [ -d "$work/corresponding-source/emscripten-ports" ];then cp -a "$work/corresponding-source/emscripten-ports" "$work/modlab-corresponding-source/";fi
+cp -a "$work/emsdk/upstream/emscripten/cache/ports" "$work/modlab-corresponding-source/emscripten-ports"
 tar -czf "$out/corresponding-source.tar.gz" -C "$work/modlab-corresponding-source" .
 python3 "$adapter/package-engine.py" "$out" "$evidence" modlab

@@ -6,6 +6,7 @@ on:
       - '.github/workflows/browser-runtime-rdte.yml'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: browser-native-runtime-${{ github.event.pull_request.number }}
   cancel-in-progress: false
@@ -31,10 +32,28 @@ jobs:
           npx playwright install --with-deps chromium
           python3 -m http.server 8080 --bind 127.0.0.1 --directory "$RUNNER_TEMP/wasm/dist" > "$RUNNER_TEMP/wasm/evidence/server.log" 2>&1 &
           node rdte/browser-runtime/browser-abi.mjs
-      - name: Compile exact stock OXCE with native browser libraries
+      - name: Recover immutable compiled stock package
+        id: previous-stock
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: browser-stock-compiled-package
+          run-id: 47528612534
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/previous-stock
+      - name: Verify the prior package and unchanged compiler inputs
+        id: reuse-stock
+        run: |
+          if python3 rdte/browser-runtime/verify-stock-reuse.py "$RUNNER_TEMP/previous-stock" "$RUNNER_TEMP/wasm"; then
+            echo 'reused=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'reused=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Prepare native libraries and compile stock only when required
         id: stock-build
         env:
           OXCE_PLATFORM_COMMIT: ${{ github.event.pull_request.head.sha }}
+          OXCE_DEPENDENCIES_ONLY: ${{ steps.reuse-stock.outputs.reused == 'true' && '1' || '0' }}
         run: |
           set -o pipefail
           bash rdte/browser-runtime/build-engine.sh "$RUNNER_TEMP/wasm" 2>&1 | tee "$RUNNER_TEMP/wasm/evidence/engine-build.log"

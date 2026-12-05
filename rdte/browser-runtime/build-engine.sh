@@ -39,6 +39,7 @@ for name in SDL_framerate SDL_gfxBlitFunc SDL_gfxPrimitives SDL_imageFilter SDL_
  obj="$work/objects/$name.o";emcc "${flags[@]}" -c "$work/source/gfx/$name.c" -o "$obj";gfxobjects+=("$obj")
 done
 emar rcs "$deps/lib/libSDL_gfx.a" "${gfxobjects[@]}"
+if [ "${OXCE_DEPENDENCIES_ONLY:-0}" = 1 ]; then exit 0; fi
 python3 "$adapter/adapt-engine.py" "$work/source/engine" "$work/evidence"
 emcmake cmake -S "$work/source/engine" -B "$work/build-engine" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE='-O2 -DNDEBUG' -DCMAKE_CXX_FLAGS_RELEASE='-O2 -DNDEBUG' -DBUILD_PACKAGE=OFF -DDEV_BUILD=OFF -DOXCE_DEPS="$deps" -DOPENXCOM_VERSION_GIT='-wasm-stock-668880bb'
 cmake --build "$work/build-engine" --parallel 3

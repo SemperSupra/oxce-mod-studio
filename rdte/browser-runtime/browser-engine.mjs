@@ -20,7 +20,7 @@ try{
    if(mode==='game'&&await page.evaluate(()=>!__failure&&__exit===null)){
     await page.screenshot({path:`${evidence}/engine-main-menu.png`});
     await page.evaluate(()=>{__pcm.enabled=true});
-    const canvas=page.locator('#screen');
+    const canvas=page.locator('#canvas');
     const click=async(x,y)=>{await canvas.click({position:{x,y}});await page.waitForTimeout(1200)};
     // These are the observed stock 640x400 controls from the native baseline.
     await click(220,200);await page.screenshot({path:`${evidence}/engine-difficulty.png`});
@@ -41,7 +41,11 @@ try{
    }
   }catch(e){errors.push(String(e))}
   await page.screenshot({path:`${evidence}/engine-${mode}.png`});
-  const observed=await page.evaluate(()=>{let log=null,trace=null;try{log=__runtime.FS.readFile('/runtime/user/openxcom.log',{encoding:'utf8'})}catch{}try{trace=__runtime.FS.readFile('/runtime/diagnostics/compile.jsonl',{encoding:'utf8'})}catch{}return {output:globalThis.__output,failure:globalThis.__failure,exit:globalThis.__exit,preRunExports:globalThis.__preRunExports,verifiedBlobImport:globalThis.__verifiedBlobImport,identity:globalThis.__identity,inputIdentity:globalThis.__input?{source:__input.gameSource,archiveSha256:__input.pipeline.sourceArchiveSHA256,files:__input.files.length}:null,negativeFixture:globalThis.__negativeFixture,log,trace,sound:globalThis.__sound}});
+  const observed=await page.evaluate(()=>{let log=null,trace=null;
+   // Existing parent directories were created in preRun. Avoid constructing a
+   // native-backed ErrnoError for an absent optional file after EXIT_RUNTIME.
+   if(globalThis.__runtime){const FS=__runtime.FS;if(FS.readdir('/runtime/user').includes('openxcom.log'))log=FS.readFile('/runtime/user/openxcom.log',{encoding:'utf8'});if(FS.readdir('/runtime/diagnostics').includes('compile.jsonl'))trace=FS.readFile('/runtime/diagnostics/compile.jsonl',{encoding:'utf8'})}
+   return {output:globalThis.__output,failure:globalThis.__failure,exit:globalThis.__exit,preRunExports:globalThis.__preRunExports,verifiedBlobImport:globalThis.__verifiedBlobImport,identity:globalThis.__identity,inputIdentity:globalThis.__input?{source:__input.gameSource,archiveSha256:__input.pipeline.sourceArchiveSHA256,files:__input.files.length}:null,negativeFixture:globalThis.__negativeFixture,log,trace,sound:globalThis.__sound}});
   results.push({mode,observed,campaign,audio,errors,completeGame:'NOT_QUALIFIED',humanListening:'NOT_RUN'});
   if(observed.log)await writeFile(`${evidence}/engine-${mode}.log`,observed.log);
   if(observed.trace)await writeFile(`${evidence}/engine-${mode}-compile.jsonl`,observed.trace);
