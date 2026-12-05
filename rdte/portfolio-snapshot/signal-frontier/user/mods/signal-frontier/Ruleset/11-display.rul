@@ -37,6 +37,27 @@ extraSprites:
     height: 32
     files: {0: multiplayer/sf-relay-indicator.png}
 interfaces:
+  - type: saveMenus
+    backgroundImage: BACK01.SCR
+    palette: PAL_GEOSCAPE
+    elements:
+      - id: palette
+        color: 0
+      - id: window
+        color: 133
+      - id: button
+        color: 133
+      - id: text
+        color: 138
+        color2: 133
+      - id: list
+        color: 133
+        color2: 138
+        border: 48
+      - id: confirmLoad
+        color: 138
+      - id: confirmDelete
+        color: 138
   - type: craftInfo
     backgroundImage: BACK01.SCR
     palette: PAL_BASESCAPE
@@ -403,6 +424,8 @@ interfaces:
   - type: geoscape
     backgroundImage: BACK01.SCR
     elements:
+      - id: textLoad
+        color: 138
       - id: palette
         color: 0
         color2: 0
