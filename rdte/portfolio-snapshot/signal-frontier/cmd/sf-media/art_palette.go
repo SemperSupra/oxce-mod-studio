@@ -52,6 +52,10 @@ func resourcePalette() []byte {
 	// Classic UFO strategic UI bevel and text shades in Geoscape and Basescape.
 	copy(result[134*3:144*3], []byte{25, 51, 47, 15, 41, 36, 7, 32, 25, 2, 22, 16, 0, 13, 8, 42, 47, 20, 32, 38, 14, 24, 30, 10, 16, 21, 6, 9, 13, 3})
 	copy(result[774+134*3:774+144*3], result[134*3:144*3])
+	// GraphsState uses the separate PAL_GRAPHS bank. Preserve the same UI
+	// shades there and make its first hardcoded series (index 13) visible.
+	copy(result[2*774+134*3:2*774+144*3], result[134*3:144*3])
+	copy(result[2*774+13*3:2*774+14*3], []byte{62, 60, 53})
 	return result
 }
 

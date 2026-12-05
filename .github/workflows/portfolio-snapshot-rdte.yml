@@ -471,3 +471,369 @@ jobs:
           path: ${{ runner.temp }}/avqa-evidence/
           retention-days: 30
           if-no-files-found: warn
+
+  sortie:
+    needs: [game-source, engine]
+    if: needs.game-source.result == 'success' && needs.engine.result == 'success'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        fuel: [800]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-stock
+
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/engine-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/game-download
+      - name: Install runtime dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev xvfb xauth imagemagick unzip xdotool python3-yaml
+      - name: Exercise shipped strategic UI without overlays
+        env:
+          FUEL: ${{ matrix.fuel }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/engine"
+          profile="$RUNNER_TEMP/profile"
+          evidence="$RUNNER_TEMP/evidence"
+          mkdir -p "$engine" "$profile" "$evidence"
+          (cd "$RUNNER_TEMP/engine-download"; sha256sum -c engine-bundle.sha256)
+          tar -xzf "$RUNNER_TEMP/engine-download/engine-bundle.tar.gz" -C "$engine"
+          (cd "$engine"; sha256sum -c binary-source.sha256)
+          (cd "$RUNNER_TEMP/game-download"; sha256sum -c candidate.sha256)
+          unzip -q "$RUNNER_TEMP/game-download/signal-frontier-source.zip" -d "$profile"
+          test ! -e "$profile/data/UFO"
+          test ! -e "$profile/data/TFTD"
+          cp -a "$engine/data/common" "$engine/data/standard" "$profile/data/"
+          mkdir -p "$profile/config" "$profile/home" "$profile/tmp"
+          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' '  mute: false' '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' > "$profile/config/options.cfg"
+          cp "$engine/binary-source.sha256" "$engine/build-provenance.txt" "$evidence/"
+          cp "$RUNNER_TEMP/game-download/candidate.sha256" "$evidence/"
+          # Exercise the staged product unchanged: no diagnostic rules/UI overlay.
+          cp "$RUNNER_TEMP/game-download/pipeline-receipt.json" "$evidence/"
+          git rev-parse HEAD > "$evidence/public-head.txt"
+          export HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp" SDL_AUDIODRIVER=dummy
+          unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
+          cp rdte/portfolio-snapshot/strategic-smoke.sh "$RUNNER_TEMP/flight.sh"
+          cat >> "$RUNNER_TEMP/flight.sh" <<'DRIVER'
+          save_stage() {
+            local label="$1" n
+            test ! -e "$evidence/$label.asav"
+            rm -f "${saves[0]}"
+            xdotool key F5
+            for n in $(seq 1 20); do
+              alive
+              if test -s "${saves[0]}"; then break; fi
+              sleep 0.5
+            done
+            sleep 1
+            cp "${saves[0]}" "$evidence/$label.asav"
+          }
+          step return-from-frontier-archive
+          for layer in article entries sections; do
+            xdotool key Escape
+            sleep 0.5
+            snap "exit-$layer"
+          done
+          snap flight-00-geoscape
+          python3 - "$evidence" <<'PYGEO'
+          import pathlib,subprocess,sys
+          p=pathlib.Path(sys.argv[1])
+          def sidebar(name):
+              return subprocess.check_output(['convert',str(p/name),'-crop','108x130+532+0','+repage','-depth','8','rgb:-'])
+          before=sidebar('strategic-05-established-base.png')
+          after=sidebar('flight-00-geoscape.png')
+          assert len(before)==len(after)==108*130*3
+          match=sum(abs(a-b)<=4 for a,b in zip(before,after))/len(before)
+          print('Geoscape sidebar precondition pixel match',match)
+          assert match>0.97,'driver failed to return from archive to Geoscape'
+          PYGEO
+          step launch-intercept-menu
+          click 575 10
+          snap flight-01-intercept
+          step select-first-responder
+          click 100 160
+          snap flight-02-destination
+          step select-distant-waypoint
+          click 125 200
+          snap flight-03-confirm
+          xdotool key Return
+          sleep 1
+          snap flight-04-launch
+          save_stage flight-launched
+          step advance-five-minute-speed
+          xdotool mousemove 540 264 click 1
+          sleep 2
+          xdotool mousemove 540 235 click 1
+          sleep 0.3
+          snap flight-05-outbound
+          save_stage flight-outbound
+          /usr/bin/python3 - "$evidence" "$FUEL" <<'PY'
+          import pathlib,sys,yaml,json,math
+          p=pathlib.Path(sys.argv[1]); f=int(sys.argv[2])
+          def state(n):
+              docs=list(yaml.safe_load_all((p/n).read_text()))
+              g=next(d for d in docs if isinstance(d,dict) and 'bases' in d)
+              c=g['bases'][0]['crafts'][0]
+              return {'craft':c,'time':next(d.get('time') for d in docs if isinstance(d,dict) and 'time' in d),'base':{k:g['bases'][0][k] for k in ('lon','lat')}}
+          a,b,c=[state(n) for n in ('strategic-new-game.asav','flight-launched.asav','flight-outbound.asav')]
+          x,y=a['craft'],c['craft']
+          d=math.acos(max(-1,min(1,math.sin(x['lat'])*math.sin(y['lat'])+math.cos(x['lat'])*math.cos(y['lat'])*math.cos(x['lon']-y['lon']))))
+          loss=x['fuel']-y['fuel']
+          report={'initial':a,'launch':b,'outbound':c,'fuel_loss':loss,'angular_movement_deg':math.degrees(d)}
+          (p/'flight-state.json').write_text(json.dumps(report,indent=2))
+          assert x['type']=='STR_SF_RESPONDER' and x['fuel']==f
+          assert b['craft']['status']=='STR_OUT' and y['status']=='STR_OUT'
+          assert d>0.00001 and loss>0 and loss%9==0
+          print('native outbound movement and fuel quantum PASS',loss,math.degrees(d))
+          PY
+          step advance-to-native-flight-event
+          fast_until_popup() {
+            local label="$1"
+            xdotool mousemove 606 264 click 1
+            sleep 7
+            snap "$label-popup"
+            # Both stock CraftPatrolState and LowFuelState bind Escape to OK.
+            xdotool key Escape
+            xdotool mousemove 540 235 click 1
+            sleep 0.3
+            snap "$label-dismissed"
+            save_stage "$label"
+          }
+          state_field() {
+            /usr/bin/python3 - "$evidence/$1.asav" "$2" <<'PY'
+          import sys,yaml
+          g=next(d for d in yaml.safe_load_all(open(sys.argv[1])) if isinstance(d,dict) and 'bases' in d)
+          c=g['bases'][0]['crafts'][0]
+          print(c.get(sys.argv[2],False))
+          PY
+          }
+          fast_until_popup event-first
+          test "$(state_field event-first status)" = STR_OUT
+          if test "$(state_field event-first lowFuel)" = True; then
+            cp "$evidence/event-first.asav" "$evidence/return-trigger.asav"
+          else
+            test "$(state_field event-first speed)" = 475
+            cp "$evidence/event-first.asav" "$evidence/patrol.asav"
+            step advance-patrol-to-low-fuel
+            fast_until_popup event-second
+            test "$(state_field event-second lowFuel)" = True
+            cp "$evidence/event-second.asav" "$evidence/return-trigger.asav"
+          fi
+          step observe-automatic-return
+          landed=false
+          for n in $(seq 1 16); do
+            xdotool mousemove 540 264 click 1
+            sleep 0.5
+            xdotool mousemove 540 235 click 1
+            save_stage "return-$n"
+            status="$(state_field return-$n status)"
+            echo "return sample $n $status"
+            if test "$status" = STR_REFUELLING; then
+              cp "$evidence/return-$n.asav" "$evidence/landed.asav"
+              landed=true; break
+            fi
+            test "$status" = STR_OUT
+          done
+          test "$landed" = true
+          step observe-refuelling
+          ready=false
+          for n in $(seq 1 24); do
+            xdotool mousemove 540 264 click 1
+            sleep 0.5
+            xdotool mousemove 540 235 click 1
+            save_stage "refuel-$n"
+            status="$(state_field refuel-$n status)"
+            echo "refuel sample $n $status"
+            if test "$status" = STR_READY; then
+              cp "$evidence/refuel-$n.asav" "$evidence/ready.asav"
+              ready=true; break
+            fi
+            test "$status" = STR_REFUELLING
+          done
+          test "$ready" = true
+          snap lifecycle-ready
+          /usr/bin/python3 - "$evidence" "$FUEL" <<'PY'
+          import pathlib,sys,yaml,json,math,datetime
+          p=pathlib.Path(sys.argv[1]); cap=int(sys.argv[2])
+          def state(n):
+              docs=list(yaml.safe_load_all((p/n).read_text()))
+              g=next(d for d in docs if isinstance(d,dict) and 'bases' in d)
+              c=g['bases'][0]['crafts'][0]; b=g['bases'][0]
+              t=next(d['time'] for d in docs if isinstance(d,dict) and 'time' in d)
+              dt=datetime.datetime(**{k:t[k] for k in ('year','month','day','hour','minute','second')})
+              d=math.acos(max(-1,min(1,math.sin(c['lat'])*math.sin(b['lat'])+math.cos(c['lat'])*math.cos(b['lat'])*math.cos(c['lon']-b['lon']))))
+              return {'file':n,'time':dt.isoformat(),'fuel':c['fuel'],'status':c['status'],'speed':c.get('speed',0),'lowFuel':c.get('lowFuel',False),'destination':c.get('dest'),'distance_from_base_deg':math.degrees(d)}
+          trigger=state('return-trigger.asav'); landed=state('landed.asav'); ready=state('ready.asav')
+          rs=[state(x.name) for x in sorted(p.glob('return-[0-9]*.asav'),key=lambda x:int(x.stem.split('-')[-1]))]
+          fs=[landed]+[state(x.name) for x in sorted(p.glob('refuel-[0-9]*.asav'),key=lambda x:int(x.stem.split('-')[-1]))]
+          report={'cap':cap,'trigger':trigger,'landed':landed,'ready':ready,'return_samples':rs,'refuel_samples':fs,'patrol':state('patrol.asav') if (p/'patrol.asav').exists() else None}
+          (p/'lifecycle.json').write_text(json.dumps(report,indent=2))
+          assert trigger['lowFuel'] and trigger['status']=='STR_OUT' and trigger['destination']['type']=='STR_BASE'
+          assert all(a['distance_from_base_deg']>=b['distance_from_base_deg']-1e-6 for a,b in zip([trigger]+rs,rs))
+          assert all(a['time']<b['time'] for a,b in zip([trigger]+rs,rs))
+          assert landed['status']=='STR_REFUELLING' and landed['distance_from_base_deg']<0.0001 and not landed['lowFuel']
+          assert ready['status']=='STR_READY' and ready['fuel']==cap and ready['distance_from_base_deg']<0.0001
+          assert all(a['fuel']<=b['fuel'] and (b['fuel']==cap or (b['fuel']-a['fuel'])%40==0) for a,b in zip(fs,fs[1:]))
+          assert any(b['fuel']>a['fuel'] for a,b in zip(fs,fs[1:]))
+          for a,b in zip(fs,fs[1:]):
+              ta=datetime.datetime.fromisoformat(a['time']); tb=datetime.datetime.fromisoformat(b['time'])
+              ticks=int(tb.timestamp()//1800)-int(ta.timestamp()//1800)
+              assert tb>ta and b['fuel']==min(cap,a['fuel']+40*ticks), (a,b,ticks)
+          print(json.dumps({k:report[k] for k in ('cap','trigger','landed','ready','patrol')},indent=2))
+          print('native automatic return, landing and refuelling PASS')
+          PY
+          DRIVER
+          timeout --kill-after=5s 240s xvfb-run -a -s '-screen 0 640x400x24' bash "$RUNNER_TEMP/flight.sh" "$engine/openxcom" "$profile" "$evidence"
+          test -s "$evidence/strategic-engine.log"
+          if grep -E '\[WARN\].*STR_(LAUNCH_INTERCEPTION|BASE|WEAPONS_CREW_HWPS|SELECT_DESTINATION|TARGET|WAY_POINT|PATROLLING|RETURNING|EN_ROUTE|OK_5_SECONDS|IS_LOW_ON_FUEL|REDIRECT_CRAFT|CRAFT_HAS_REACHED_DESTINATION|NOW_PATROLLING|DAY_SHORT|HOUR_SHORT|ETA|FOLLOW_WING_LEADER_QUESTION|OUT|REFUELLING|REARMING|REPAIRS)' "$evidence/strategic-engine.log"; then
+            echo "Missing strategic localization" >&2
+            exit 1
+          fi
+      - name: Preserve raw saves and first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: strategic-delivery-lifecycle-${{ matrix.fuel }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 30
+          if-no-files-found: warn
+
+  resupply:
+    needs: [game-source, engine]
+    if: needs.game-source.result == 'success' && needs.engine.result == 'success'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-stock
+          path: ${{ runner.temp }}/resupply-engine-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          path: ${{ runner.temp }}/resupply-game-download
+      - name: Install stock runtime and input dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev xvfb xauth imagemagick unzip xdotool python3-yaml
+      - name: Purchase supplies, receive delivery and quickload actual game state
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/resupply-engine"
+          profile="$RUNNER_TEMP/resupply-profile"
+          evidence="$RUNNER_TEMP/resupply-evidence"
+          mkdir -p "$engine" "$profile" "$evidence"
+          (cd "$RUNNER_TEMP/resupply-engine-download"; sha256sum -c engine-bundle.sha256)
+          tar -xzf "$RUNNER_TEMP/resupply-engine-download/engine-bundle.tar.gz" -C "$engine"
+          (cd "$engine"; sha256sum -c binary-source.sha256)
+          (cd "$RUNNER_TEMP/resupply-game-download"; sha256sum -c candidate.sha256)
+          unzip -q "$RUNNER_TEMP/resupply-game-download/signal-frontier-source.zip" -d "$profile"
+          test ! -e "$profile/data/UFO"
+          test ! -e "$profile/data/TFTD"
+          cp -a "$engine/data/common" "$engine/data/standard" "$profile/data/"
+          mkdir -p "$profile/config" "$profile/tmp"
+          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' '  mute: false' '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' > "$profile/config/options.cfg"
+          cp "$profile/config/options.cfg" "$evidence/strategic-options.cfg"
+          cp "$engine/binary-source.sha256" "$engine/build-provenance.txt" "$evidence/"
+          cp "$RUNNER_TEMP/resupply-game-download/candidate.sha256" "$RUNNER_TEMP/resupply-game-download/pipeline-receipt.json" "$evidence/"
+          git rev-parse HEAD > "$evidence/public-head.txt"
+          export XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp" SDL_AUDIODRIVER=dummy
+          unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
+          cat rdte/portfolio-snapshot/strategic-smoke.sh rdte/portfolio-snapshot/resupply-smoke-tail.sh > "$RUNNER_TEMP/resupply.sh"
+          timeout --kill-after=5s 240s xvfb-run -a -s '-screen 0 640x400x24' bash "$RUNNER_TEMP/resupply.sh" "$engine/openxcom" "$profile" "$evidence"
+          test -s "$evidence/strategic-engine.log"
+          if grep -E '\[(ERROR|FATAL)\]|\[WARN\].*STR_' "$evidence/strategic-engine.log"; then
+            echo 'Native resupply logged an error or missing localization' >&2
+            exit 1
+          fi
+      - name: Preserve resupply screenshots, native saves and first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: strategic-resupply-stock
+          path: ${{ runner.temp }}/resupply-evidence/
+          retention-days: 30
+          if-no-files-found: warn
+
+  primary-menus:
+    needs: [game-source, engine]
+    if: needs.game-source.result == 'success' && needs.engine.result == 'success'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-stock
+          path: ${{ runner.temp }}/menus-engine-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          path: ${{ runner.temp }}/menus-game-download
+      - name: Install stock runtime and input dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev xvfb xauth imagemagick unzip xdotool python3-yaml
+      - name: Browse primary stock interfaces and preserve campaign state
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/menus-engine"
+          profile="$RUNNER_TEMP/menus-profile"
+          evidence="$RUNNER_TEMP/menus-evidence"
+          mkdir -p "$engine" "$profile" "$evidence"
+          (cd "$RUNNER_TEMP/menus-engine-download"; sha256sum -c engine-bundle.sha256)
+          tar -xzf "$RUNNER_TEMP/menus-engine-download/engine-bundle.tar.gz" -C "$engine"
+          (cd "$engine"; sha256sum -c binary-source.sha256)
+          (cd "$RUNNER_TEMP/menus-game-download"; sha256sum -c candidate.sha256)
+          unzip -q "$RUNNER_TEMP/menus-game-download/signal-frontier-source.zip" -d "$profile"
+          test ! -e "$profile/data/UFO"
+          test ! -e "$profile/data/TFTD"
+          cp -a "$engine/data/common" "$engine/data/standard" "$profile/data/"
+          mkdir -p "$profile/config" "$profile/tmp"
+          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' '  mute: false' '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' > "$profile/config/options.cfg"
+          cp "$profile/config/options.cfg" "$evidence/strategic-options.cfg"
+          cp "$engine/binary-source.sha256" "$engine/build-provenance.txt" "$evidence/"
+          cp "$RUNNER_TEMP/menus-game-download/candidate.sha256" "$RUNNER_TEMP/menus-game-download/pipeline-receipt.json" "$evidence/"
+          git rev-parse HEAD > "$evidence/public-head.txt"
+          export XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp" SDL_AUDIODRIVER=dummy
+          unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
+          cat rdte/portfolio-snapshot/strategic-smoke.sh rdte/portfolio-snapshot/primary-menus-smoke-tail.sh > "$RUNNER_TEMP/menus.sh"
+          timeout --kill-after=5s 240s xvfb-run -a -s '-screen 0 640x400x24' bash "$RUNNER_TEMP/menus.sh" "$engine/openxcom" "$profile" "$evidence"
+          test -s "$evidence/strategic-engine.log"
+          if grep -E '\[(ERROR|FATAL)\]|\[WARN\].*STR_' "$evidence/strategic-engine.log"; then
+            echo 'Native menu tour logged an error or missing localization' >&2
+            exit 1
+          fi
+      - name: Preserve primary menu screenshots, native saves and first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: strategic-primary-menus-stock
+          path: ${{ runner.temp }}/menus-evidence/
+          retention-days: 30
+          if-no-files-found: warn

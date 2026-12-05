@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oxce-mod-studio:project:v0.1",
+  "title": "OXCE Mod Studio project",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "id",
+    "name",
+    "repository",
+    "source",
+    "build",
+    "runtime",
+    "state",
+    "resources"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "const": "oxce-mod-studio/project/v0.1"
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "projectRoot"
+      ],
+      "properties": {
+        "origin": {
+          "const": "workspace"
+        },
+        "projectRoot": {
+          "oneOf": [
+            {
+              "const": "."
+            },
+            {
+              "$ref": "#/$defs/relativePath"
+            }
+          ]
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metadata",
+        "modRoots",
+        "generatorRoots"
+      ],
+      "properties": {
+        "metadata": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "modRoots": {
+          "$ref": "#/$defs/pathList"
+        },
+        "generatorRoots": {
+          "$ref": "#/$defs/pathList"
+        }
+      }
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pipeline",
+        "outputLocation",
+        "artifacts"
+      ],
+      "properties": {
+        "pipeline": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "outputLocation": {
+          "const": "workspace-cache-outside-project"
+        },
+        "artifacts": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "archive",
+              "receipt",
+              "checksum"
+            ],
+            "properties": {
+              "archive": {
+                "$ref": "#/$defs/relativePath"
+              },
+              "receipt": {
+                "$ref": "#/$defs/relativePath"
+              },
+              "checksum": {
+                "$ref": "#/$defs/relativePath"
+              }
+            }
+          }
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engineFamily",
+        "minimumExtendedVersion",
+        "content",
+        "engineResourceRoots",
+        "activeMaster"
+      ],
+      "properties": {
+        "engineFamily": {
+          "const": "oxce"
+        },
+        "minimumExtendedVersion": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+(?:\\.[0-9]+)?$"
+        },
+        "activeMaster": {
+          "$ref": "#/$defs/id"
+        },
+        "content": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "artifact",
+            "mappings"
+          ],
+          "properties": {
+            "kind": {
+              "const": "staged-artifact"
+            },
+            "artifact": {
+              "$ref": "#/$defs/id"
+            },
+            "mappings": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "properties": {
+                  "from": {
+                    "$ref": "#/$defs/relativePath"
+                  },
+                  "to": {
+                    "$ref": "#/$defs/relativePath"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "engineResourceRoots": {
+          "$ref": "#/$defs/pathList"
+        }
+      }
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "saveNamespace",
+        "storage",
+        "saveSelection",
+        "configNamespace",
+        "diagnosticNamespace"
+      ],
+      "properties": {
+        "saveNamespace": {
+          "$ref": "#/$defs/id"
+        },
+        "storage": {
+          "const": "outside-source"
+        },
+        "saveSelection": {
+          "const": "explicit-save-id"
+        },
+        "configNamespace": {
+          "const": "per-runtime-profile"
+        },
+        "diagnosticNamespace": {
+          "const": "per-run"
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "retailGameDataRequired",
+        "allowedOrigins"
+      ],
+      "properties": {
+        "retailGameDataRequired": {
+          "const": false
+        },
+        "allowedOrigins": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "engine-distribution",
+              "project-authored"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*[\\\\:\\u0000])(?!.*//)(?!.*\\/$).+$"
+    },
+    "pathList": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/relativePath"
+      }
+    }
+  }
+}
