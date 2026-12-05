@@ -1,4 +1,4 @@
-import { create, commands, URI } from './code/out/vs/workbench/workbench.web.main.internal.js';
+import { create, commands, env, URI } from './code/out/vs/workbench/workbench.web.main.internal.js';
 import { openIndexedStore } from './repository/indexeddb.mjs';
 import { openStoredRepository, sourcePath } from './repository/index.mjs';
 
@@ -56,6 +56,9 @@ async function start() {
     defaultLayout: { editors: [{ uri: resource, openOnlyIfExists: true }], force: true },
     windowIndicator: { label: '$(edit) Mod Studio', tooltip: 'Browser working copy. Git synchronization is not provided by this host.' },
   });
-  await commands.executeCommand('vscode.open', resource);
+  // The default layout waits for fileService.canHandleResource() before choosing
+  // the editor input. Opening the URI directly here races extension activation
+  // and can cache a TextResourceEditorInput for this writable filesystem.
+  await env.getUriScheme();
   return { projectId, sourceScheme: 'oxce-source', gitOperations: 'NOT_PROVIDED' };
 }
