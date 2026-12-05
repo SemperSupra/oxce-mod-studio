@@ -86,7 +86,7 @@ async function main() {
         {path:'modstudio.project.json',bytes:new TextEncoder().encode(input.descriptor)}]});}finally{store.close();}
   },{projectId,sourceFile,original,descriptor});
   const before=await state(client);
-  page=await context.newPage();page.on('console',message=>logs.push(message.type()+': '+message.text()));page.on('pageerror',error=>logs.push('pageerror: '+String(error)));
+  page=await context.newPage();page.on('console',message=>logs.push(message.type()+': '+message.text()));page.on('pageerror',error=>logs.push('pageerror: '+(error.stack??String(error))));
   await page.goto('http://localhost:3298/studio/?project='+projectId+'&file='+encodeURIComponent(sourceFile));
   await page.waitForFunction(async()=>{try{return Boolean(await (await import('/studio/main.mjs')).ready);}catch{return false;}},null,{timeout:90000});
   await command('oxceModStudio.openWeaponEditor');

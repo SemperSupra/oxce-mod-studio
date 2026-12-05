@@ -39,6 +39,34 @@ class DisabledOnboardingService implements IOnboardingService {
 registerSingleton(IOnboardingService, DisabledOnboardingService, InstantiationType.Delayed);
 ''')
 
+# The upstream account service also assumes the optional chat product exists.
+# An absent provider must settle as unavailable, not prevent editor startup or
+# leave callers waiting forever on its initialization barrier.
+account = root / 'src/vs/workbench/services/accounts/browser/defaultAccount.ts'
+source = account.read_text()
+replacements = {
+    'function toDefaultAccountConfig(defaultChatAgent: IDefaultChatAgent): IDefaultAccountConfig {':
+        'function toDefaultAccountConfig(defaultChatAgent: IDefaultChatAgent | undefined): IDefaultAccountConfig | null {\n\tif (!defaultChatAgent) { return null; }',
+    '\tprivate readonly defaultAccountConfig: IDefaultAccountConfig;':
+        '\tprivate readonly defaultAccountConfig: IDefaultAccountConfig | null;',
+    '\t\tthis.defaultAccountConfig = toDefaultAccountConfig(productService.defaultChatAgent);':
+        '\t\tthis.defaultAccountConfig = toDefaultAccountConfig(productService.defaultChatAgent);\n\t\tif (!this.defaultAccountConfig) { this.initBarrier.open(); }',
+    '\t\tconst defaultAccountProvider = this._register(instantiationService.createInstance(DefaultAccountProvider, toDefaultAccountConfig(productService.defaultChatAgent)));':
+        '\t\tconst configuration = toDefaultAccountConfig(productService.defaultChatAgent);\n\t\tif (!configuration) { return; }\n\t\tconst defaultAccountProvider = this._register(instantiationService.createInstance(DefaultAccountProvider, configuration));',
+}
+for before, after in replacements.items():
+    assert source.count(before) == 1, before
+    source = source.replace(before, after)
+before = '''\t\tif (this.defaultAccountProvider) {
+\t\t\treturn this.defaultAccountProvider.getDefaultAccountAuthenticationProvider();
+\t\t}
+\t\treturn {
+\t\t\t...this.defaultAccountConfig.authenticationProvider.default,'''
+assert source.count(before) == 1
+source = source.replace(before, before.replace('...this.defaultAccountConfig.authenticationProvider.default,',
+    "...(this.defaultAccountConfig?.authenticationProvider.default ?? { id: '', name: '' }),"))
+account.write_text(source)
+
 # Only declarative MIT language/theme extensions are needed in this distribution.
 # Studio and YAML are added later from independently verified packages.
 extensions = root / 'build/lib/extensions.ts'
