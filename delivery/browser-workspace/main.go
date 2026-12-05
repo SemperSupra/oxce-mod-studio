@@ -94,7 +94,7 @@ func lock(r string)(*os.File,error){
 
 func play(r string)error{
 	if err:=initRoot(r);err!=nil{return err};f,err:=lock(r);if err!=nil{return err};defer f.Close()
-	if _,err:=os.Stat(filepath.Join(r,"project","user","mods","signal-frontier","metadata.yml"));err!=nil{return fmt.Errorf("import the complete standalone game package first: %w",err)}
+	if _,err:=os.Stat(filepath.Join(r,"project","user","mods","signal-frontier","metadata.yml"));err!=nil{return fmt.Errorf("import a Signal Frontier game package first; see the bundled source receipt for its qualification status: %w",err)}
 	if os.Getenv("DISPLAY")==""{return fmt.Errorf("no display session; open the browser desktop and use its terminal or configured workspace task")}
 	log,err:=os.OpenFile(filepath.Join(r,"logs",time.Now().UTC().Format("20060102T150405.000000000Z")+".log"),os.O_CREATE|os.O_EXCL|os.O_WRONLY,0600);if err!=nil{return err};defer log.Close()
 	abs,err:=filepath.Abs(r);if err!=nil{return err}
@@ -118,11 +118,23 @@ func exportGame(r string)(string,error){
 
 func check(r string)error{
 	status:=map[string]any{"gameplay_qualified":false,"browser_audio_qualified":false,"workspace":r}
-	_,err:=os.Stat(engineBinary());status["engine_available"]=err==nil
+	engine,err:=os.Stat(engineBinary());status["engine_available"]=err==nil && engine.Mode().IsRegular() && engine.Mode()&0111!=0
 	_,err=os.Stat(filepath.Join(r,"project","user","mods","signal-frontier","metadata.yml"));status["game_imported"]=err==nil
 	status["display_connection"]=exec.Command("xdpyinfo").Run()==nil
 	status["audio_connection"]=exec.Command("pactl","info").Run()==nil
-	return json.NewEncoder(os.Stdout).Encode(status)
+	status["engine_log"]=filepath.Join(r,"project","user","openxcom.log")
+	status["launch_logs"]=filepath.Join(r,"logs")
+	issues:=[]map[string]string{}
+	for _,c:=range []struct{key,action string}{
+		{"engine_available","Rebuild the workspace container; the pinned stock executable is unavailable."},
+		{"game_imported","Run workspace setup or import the game package into a new workspace."},
+		{"display_connection","Open the private browser desktop; restart the workspace if its display did not start."},
+		{"audio_connection","Open the private browser desktop; inspect the desktop service logs if PulseAudio is unavailable."},
+	}{if status[c.key]!=true{issues=append(issues,map[string]string{"component":c.key,"action":c.action})}}
+	status["issues"]=issues;status["ready"]=len(issues)==0
+	if err:=json.NewEncoder(os.Stdout).Encode(status);err!=nil{return err}
+	if len(issues)>0{return fmt.Errorf("workspace is not ready; follow the actions above, then rerun the environment check")}
+	return nil
 }
 
 func main(){

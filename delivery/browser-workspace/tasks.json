@@ -1,8 +1,10 @@
 {
   "version": "2.0.0",
   "tasks": [
+    {"label":"Open editable game workspace","type":"process","command":"code","args":["--reuse-window","${env:OXCE_WORKSPACE_ROOT}/project"],"problemMatcher":[]},
     {"label":"Play OXCE","type":"process","command":"oxce-workspace","args":["play"],"problemMatcher":[],"presentation":{"reveal":"always","panel":"dedicated"}},
     {"label":"Check game environment","type":"process","command":"oxce-workspace","args":["check"],"problemMatcher":[]},
+    {"label":"Open engine diagnostics","type":"process","command":"code","args":["--reuse-window","${env:OXCE_WORKSPACE_ROOT}/project/user/openxcom.log"],"problemMatcher":[]},
     {"label":"Export game and saves","type":"process","command":"oxce-workspace","args":["export"],"problemMatcher":[]}
   ]
 }
