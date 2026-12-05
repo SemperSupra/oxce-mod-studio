@@ -1,0 +1,82 @@
+name: Actual Code OSS embedded stock and ModLab qualification
+
+on:
+  pull_request:
+    paths:
+      - rdte/studio-web-host/embedded-*
+      - .github/workflows/studio-embedded-host-rdte.yml
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: studio-embedded-host-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  embedded-runtime:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 2d70a8eda715b43bfbe6f57568cdd2eef75c2d89
+          path: .out/studio-source
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 06e032a6f43784380f30bbaf277a9245ddfed69a
+          path: .out/runtime-source
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Verify pinned public sources and test dependencies
+        shell: bash
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p .out/embedded-evidence
+          test "$(git -C .out/studio-source rev-parse HEAD)" = '2d70a8eda715b43bfbe6f57568cdd2eef75c2d89'
+          test "$(git -C .out/runtime-source rev-parse HEAD)" = '06e032a6f43784380f30bbaf277a9245ddfed69a'
+          git rev-parse HEAD > .out/embedded-evidence/harness-source-commit.txt
+          node --version > .out/embedded-evidence/node-version.txt
+          google-chrome --version > .out/embedded-evidence/browser-version.txt
+          npm ci --prefix .out/studio-source/rdte/studio-workspace/packages/weapon-editor --ignore-scripts --no-audit --no-fund > .out/embedded-evidence/npm-ci.log 2>&1
+      - name: Compose exact qualified public artifacts
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 rdte/studio-web-host/embedded-assemble.py rdte/studio-web-host/embedded-inputs.json .out/runtime-source .out/studio-source .out/embedded-host > .out/embedded-evidence/assembly.log 2>&1
+      - name: Actual installed extension Play Debug Validate and stock restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          tls_dir="$(mktemp -d "$RUNNER_TEMP/oxce-embedded-tls.XXXXXX")"
+          trap 'rm -rf "$tls_dir"' EXIT
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,DNS:*.localhost,IP:127.0.0.1' -keyout "$tls_dir/key.pem" -out "$tls_dir/cert.pem" > /dev/null 2>&1
+          export STUDIO_HOST_OUTPUT="$GITHUB_WORKSPACE/.out/embedded-host"
+          export STUDIO_SOURCE="$GITHUB_WORKSPACE/.out/studio-source"
+          export RUNTIME_SOURCE="$GITHUB_WORKSPACE/.out/runtime-source"
+          export STUDIO_TLS_CERT="$tls_dir/cert.pem"
+          export STUDIO_TLS_KEY="$tls_dir/key.pem"
+          export STUDIO_CHROMIUM="$(command -v google-chrome)"
+          node rdte/studio-web-host/embedded-smoke.cjs > .out/embedded-evidence/host-test.log 2>&1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: studio-codeoss-embedded-qualification
+          path: |
+            .out/embedded-evidence/
+            .out/embedded-host/embedded-assembly-receipt.json
+            .out/embedded-host/embedded-evidence/
+          retention-days: 30
+          if-no-files-found: warn
