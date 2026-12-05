@@ -1,0 +1,85 @@
+name: Native Windows x64 package experiment
+on:
+  pull_request:
+    paths:
+      - 'rdte/native-windows-release/**'
+      - '.github/workflows/native-windows-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: native-windows-release-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [stock, modlab]
+    env:
+      RECIPE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      OXCE_CORRELATION_ID: windows-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.variant }}
+    steps:
+      - name: Fetch exact public recipe without a Git transport
+        shell: pwsh
+        run: |
+          @'
+          import os, pathlib, tarfile, urllib.request
+          root = pathlib.Path(os.environ['RUNNER_TEMP']) / 'windows-recipe'
+          root.mkdir()
+          archive = root / 'recipe.tar.gz'
+          url = 'https://codeload.github.com/SemperSupra/oxce-mod-studio/tar.gz/' + os.environ['RECIPE_COMMIT']
+          urllib.request.urlretrieve(url, archive)
+          names = ['native_windows.py', 'sources.lock.json', 'README.md']
+          with tarfile.open(archive, 'r:gz') as source:
+              prefix = source.getmembers()[0].name.split('/')[0] + '/rdte/native-windows-release/'
+              for name in names:
+                  member = source.getmember(prefix + name)
+                  if not member.isfile(): raise RuntimeError('recipe is not a regular file')
+                  (root / name).write_bytes(source.extractfile(member).read())
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Select installed x64 MSBuild
+        uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce
+        with:
+          msbuild-architecture: x64
+      - name: Fetch fixed original-game loader probe
+        if: matrix.variant == 'modlab'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 47525621415
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-game-stage
+      - name: Build, package and start the actual native executable
+        shell: pwsh
+        run: |
+          $recipe = Join-Path $env:RUNNER_TEMP 'windows-recipe/native_windows.py'
+          $work = Join-Path $env:RUNNER_TEMP 'windows-${{ matrix.variant }}'
+          $argsForRecipe = @($recipe, '--variant', '${{ matrix.variant }}', '--work', $work)
+          if ('${{ matrix.variant }}' -eq 'modlab') {
+            $argsForRecipe += @('--game-stage', (Join-Path $env:RUNNER_TEMP 'fixed-game-stage'))
+          }
+          python @argsForRecipe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve built candidate and exact GPL corresponding source
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: engine-windows-x64-${{ matrix.variant }}
+          path: |
+            ${{ runner.temp }}/windows-${{ matrix.variant }}/oxce-${{ matrix.variant }}-windows-x64.zip
+            ${{ runner.temp }}/windows-${{ matrix.variant }}/oxce-${{ matrix.variant }}-windows-x64.sha256
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Preserve first failure and raw build/load evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: windows-build-evidence-${{ matrix.variant }}
+          path: ${{ runner.temp }}/windows-${{ matrix.variant }}/evidence/
+          retention-days: 30
+          if-no-files-found: warn
