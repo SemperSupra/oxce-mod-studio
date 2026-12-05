@@ -1,0 +1,177 @@
+name: Cedar two-consumer R0
+on:
+  pull_request:
+    paths:
+      - 'rdte/cedar/**'
+      - '.github/workflows/cedar-two-consumer-r0.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cedar-contract-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  actual-workshop:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: f5960c2eb21d0655ff6c919a16f7a435ab3ce5a5
+          path: .out/host
+          sparse-checkout: rdte/runtime-host
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Install pinned browser qualification dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/workshop-evidence"
+          python3 -m pip install --disable-pip-version-check playwright==1.56.0 pillow==11.1.0 2>&1 | tee "$RUNNER_TEMP/workshop-evidence/python-dependencies.log"
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0 2>&1 | tee "$RUNNER_TEMP/workshop-evidence/node-dependencies.log"
+          chrome="$(command -v google-chrome || command -v chromium)"
+          "$chrome" --version | tee "$RUNNER_TEMP/workshop-evidence/chromium-version.txt"
+          printf 'CHROME=%s\n' "$chrome" >> "$GITHUB_ENV"
+      - name: Build exact public Signal Frontier revision
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .out/host/rdte/runtime-host/prepare-example.py "$RUNNER_TEMP/workshop-source" --commit d9f00356aa0e1e18935ca246ac3aa05babf3206b
+          set +e
+          node .out/host/rdte/runtime-host/build-content.mjs \
+            --project-root "$RUNNER_TEMP/workshop-source/project" \
+            --source-list "$RUNNER_TEMP/workshop-source/source-list.json" \
+            --repository https://github.com/SemperSupra/oxce-mod-studio \
+            --commit d9f00356aa0e1e18935ca246ac3aa05babf3206b --out "$RUNNER_TEMP/workshop-content" --trust-project yes
+          rc=$?
+          set -e
+          test "$rc" = 3
+          test ! -e "$RUNNER_TEMP/workshop-content/pipeline/signal-frontier-mission-source.zip"
+          cp "$RUNNER_TEMP/workshop-source/example-source-receipt.json" "$RUNNER_TEMP/workshop-evidence/"
+          cp "$RUNNER_TEMP/workshop-content/content/game-build.json" "$RUNNER_TEMP/workshop-evidence/"
+          cp "$RUNNER_TEMP/workshop-content/content/source-snapshot.json" "$RUNNER_TEMP/workshop-evidence/"
+          python3 - <<'CHECK'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'workshop-content/content'
+          source=json.loads((p/'source-snapshot.json').read_text())
+          build=json.loads((p/'game-build.json').read_text())
+          assert source['commit']=='d9f00356aa0e1e18935ca246ac3aa05babf3206b'
+          assert build['source']['commit']==source['commit']
+          assert build['archive']['sha256']=='ee79622513430605c5d4ee7575d60caf6300877eee43f7d2e93ff4ad67a4dd32'
+          assert build['pipeline']['exitCode']==3 and build['pipeline']['missionSourceGate']=='BLOCKED'
+          assert len(build['files'])==96
+          CHECK
+      - name: Reuse measured stock and ModLab packages and assemble progressive workshop
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 rdte/progressive-delivery/assemble-current.py .out/host/rdte/runtime-host "$RUNNER_TEMP/workshop-content/content" "$RUNNER_TEMP/dual-app"
+          cp -a .out/host/rdte/runtime-host "$RUNNER_TEMP/progressive-host"
+          node rdte/progressive-delivery/overlay.mjs source "$RUNNER_TEMP/progressive-host"
+          python3 - <<'CONFIG'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          config=json.loads((p/'dual-app/package-config.json').read_text())
+          config['outputDirectory']=str(p/'progressive-workshop')
+          (p/'progressive-config.json').write_text(json.dumps(config))
+          CONFIG
+          node "$RUNNER_TEMP/progressive-host/package-app.mjs" "$RUNNER_TEMP/progressive-config.json" | tee "$RUNNER_TEMP/workshop-evidence/package.json"
+          node rdte/progressive-delivery/overlay.mjs package "$RUNNER_TEMP/progressive-workshop" | tee "$RUNNER_TEMP/workshop-evidence/progressive-layout.json"
+          cp "$RUNNER_TEMP/dual-app/assembly-inputs.json" "$RUNNER_TEMP/dual-app/progressive-inputs.json" "$RUNNER_TEMP/workshop-evidence/"
+          cp "$RUNNER_TEMP/progressive-workshop/release.json" "$RUNNER_TEMP/progressive-workshop/precache.json" "$RUNNER_TEMP/workshop-evidence/"
+      - name: Resolve actual OXCE metadata and install Cedar preparation guards
+        run: |
+          node rdte/cedar/install-oxce.mjs "$RUNNER_TEMP/progressive-workshop" "$RUNNER_TEMP/workshop-evidence/cedar"
+          cp "$RUNNER_TEMP/progressive-workshop/precache.json" "$RUNNER_TEMP/progressive-workshop/cedar-policy.json" "$RUNNER_TEMP/progressive-workshop/cedar-stock.json" "$RUNNER_TEMP/progressive-workshop/cedar-modlab.json" "$RUNNER_TEMP/workshop-evidence/cedar/"
+      - name: Interrupt the actual required stock WASM then retry and reopen offline
+        run: python3 rdte/progressive-delivery/real-recovery.py "$RUNNER_TEMP/progressive-workshop" "$RUNNER_TEMP/workshop-evidence/interruption" "$CHROME" .out/host/rdte/runtime-host/test/workshop-browser.py
+      - name: Select stock and ModLab, preserve campaign and validate offline
+        env:
+          PWA_DIRECTORY: ${{ runner.temp }}/progressive-workshop
+          EVIDENCE_DIR: ${{ runner.temp }}/workshop-evidence/dual-runtime
+          RUNTIME_HOST_DIRECTORY: .out/host/rdte/runtime-host
+        run: node rdte/cedar/run-oxce-journey.mjs
+      - name: Preserve observations and first failures
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: cedar-oxce-evidence
+          path: ${{ runner.temp }}/workshop-evidence/
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Preserve exact tested assembly with corresponding source
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: cedar-oxce-candidate
+          path: ${{ runner.temp }}/progressive-workshop/
+          retention-days: 30
+          if-no-files-found: error
+
+  contract-and-evoforge:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    container:
+      image: node:22-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6
+    steps:
+      - name: Prepare prescribed tooling container
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: SemperSupra/EvoForge
+          persist-credentials: false
+          ref: d7921292749802f470f2c4452b3c24690e3ed08b
+          path: .out/evoforge
+      - name: Common resolver and OXCE adapter contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-evo-proof
+          node --test rdte/cedar/core.test.mjs rdte/cedar/adapters/oxce.test.mjs | tee .out/cedar-evo-proof/contracts.log
+      - name: Build actual public EvoForge and split its existing WebGPU backend
+        working-directory: .out/evoforge
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          VITE_ARENA_DUAL_BACKEND=0 npm run build -- --manifest
+          node scripts/split-arena-backend.mjs dist
+      - name: Project actual Vite/catalog inputs and preserve original admission semantics
+        shell: bash
+        run: |
+          set -euo pipefail
+          export EVOFORGE_SOURCE="$GITHUB_WORKSPACE/.out/evoforge"
+          export EVOFORGE_DIST="$EVOFORGE_SOURCE/dist"
+          export EVOFORGE_PROJECTION_RELEASE="$(node rdte/cedar/inventory-evoforge.mjs "$EVOFORGE_DIST" --inventory "$GITHUB_WORKSPACE/.out/cedar-evo-proof/inventory.json")"
+          export EVOFORGE_ADMITTED_RELEASE="$EVOFORGE_PROJECTION_RELEASE"
+          export EVOFORGE_REPORT_DIR="$GITHUB_WORKSPACE/.out/cedar-evo-proof"
+          node --test rdte/cedar/adapters/evoforge.test.mjs | tee "$EVOFORGE_REPORT_DIR/evoforge-tests.log"
+      - name: Preserve exact consumer metadata and evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: cedar-evoforge-evidence
+          path: |
+            .out/cedar-evo-proof/
+            .out/evoforge/dist/.vite/manifest.json
+            .out/evoforge/dist/experiences.json
+            .out/evoforge/dist/release.json
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn
