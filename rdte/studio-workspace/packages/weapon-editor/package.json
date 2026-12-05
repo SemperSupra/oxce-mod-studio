@@ -14,9 +14,6 @@
     "vscode": "^1.96.0",
     "node": ">=22"
   },
-  "extensionKind": [
-    "workspace"
-  ],
   "categories": [
     "Other"
   ],
