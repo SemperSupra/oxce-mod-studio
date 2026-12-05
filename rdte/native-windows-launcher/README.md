@@ -85,10 +85,23 @@ python probe_windows.py --work C:\oxce-package --baseline C:\native-proof\strate
 
 The probe installs the actual NSIS package, captures the actual launcher, runs
 the installed ModLab loader, imports a hash-verified native baseline save, and
-drives native F12/F5/window-close events through stock then ModLab. It checks
-native save bytes, full base/funds state, per-save exclusion, version history and
-uninstall preservation. The CI probe explicitly uses SDL's dummy audio driver
-for graphical runs; those checks are not a recording or listening test.
+drives actual Windows scan-code/pointer input through stock, ModLab, and a
+reopened stock session. It creates named saves with the normal pause/save menu,
+reloads them through the native load list, and checks native clock rollback plus
+the complete base/funds state. It captures the pause, save/load, seven settings
+panes, both OXC/OXCE lists, and the cancelled defaults confirmation. Audio volume
+changes must reach the native `options.cfg`; the reopened stock session must
+retain its own volume after ModLab saved a different value. Four immutable save
+versions, per-save exclusion and uninstall preservation are checked. The CI
+probe explicitly uses SDL's dummy audio driver for graphical runs; these checks
+are not a recording or listening test.
+
+Pointer coordinates come from the pinned stock `PauseState`, `ListGamesState`,
+`ListSaveState`, `OptionsBaseState`, `Options*State`, and `Slider` sources. The
+probe requires the actual 960×600 SDL client before applying the 3× mapping
+from stock 320×200 coordinates. A native screenshot or source contract alone
+does not establish that a menu action succeeded; save bytes, native time,
+configuration values and strict engine-log checks provide the action oracles.
 
 Primary platform references:
 

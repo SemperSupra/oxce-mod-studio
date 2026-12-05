@@ -33,7 +33,7 @@ namespace OxceNativeSuite
     {
         public static readonly string Install = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
         public static string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SemperSupra", "OXCE");
-        public const string GameHash = "26455006b7d283b9abace42f6522fc4df049d94f68a4eaa7f201dd9f528d4789";
+        public const string GameHash = "ee79622513430605c5d4ee7575d60caf6300877eee43f7d2e93ff4ad67a4dd32";
         public const string Status = "Strategic preview — the first mission is unavailable in this build.";
         public static string LastRun;
 

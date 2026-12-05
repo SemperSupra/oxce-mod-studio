@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 from ctypes import wintypes
+import datetime
 import hashlib
 import json
 import os
@@ -28,6 +29,10 @@ user32.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
 user32.IsWindowVisible.argtypes = [wintypes.HWND]
 user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+user32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+user32.SetCursorPos.argtypes = [ctypes.c_int, ctypes.c_int]
+user32.GetKeyState.argtypes = [ctypes.c_int]
 user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 user32.SetForegroundWindow.argtypes = [wintypes.HWND]
 user32.MapVirtualKeyW.argtypes = [wintypes.UINT, wintypes.UINT]
@@ -114,6 +119,140 @@ def capture_window(hwnd, path):
     ImageGrab.grab(bbox=(rect.left, rect.top, rect.right, rect.bottom)).save(path)
 
 
+def click(hwnd, x, y):
+    """Use pinned stock 320x200 logical coordinates on the actual SDL client."""
+    user32.SetForegroundWindow(hwnd)
+    if user32.GetForegroundWindow() != hwnd:
+        raise RuntimeError("native target did not become the foreground window")
+    rect = wintypes.RECT(); user32.GetClientRect(hwnd, ctypes.byref(rect))
+    if (rect.right, rect.bottom) != (960, 600):
+        raise RuntimeError("unexpected SDL viewport for source-coordinate probe")
+    point = wintypes.POINT(round(x * 3), round(y * 3))
+    if not user32.ClientToScreen(hwnd, ctypes.byref(point)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    user32.SetCursorPos(point.x, point.y)
+    time.sleep(0.1)
+    for flags in (0x0002, 0x0004):
+        event = Input(type=0, data=InputUnion(mi=MouseInput(dwFlags=flags)))
+        if user32.SendInput(1, ctypes.byref(event), ctypes.sizeof(Input)) != 1:
+            raise ctypes.WinError(ctypes.get_last_error())
+        time.sleep(0.1)
+
+
+def native_time(path):
+    header = next(yaml.safe_load_all(path.read_text(encoding="utf-8-sig")))
+    stamp = header["time"]
+    return datetime.datetime(*(stamp[k] for k in ("year", "month", "day", "hour", "minute", "second")))
+
+
+def native_snapshot(hwnd, saves, evidence, label, healthy):
+    healthy(); existing = set(saves.glob("screen*.png"))
+    key(hwnd, 0x7B)
+    shot = wait_for(lambda: healthy() and next(iter(sorted(set(saves.glob("screen*.png")) - existing)), None), 15, "native screenshot " + label)
+    image = Image.open(shot); image.load()
+    if image.size != (960, 600) or len(image.convert("RGB").getcolors(image.width * image.height) or []) < 20:
+        raise RuntimeError("blank or unexpected native screenshot " + label)
+    shutil.copyfile(shot, evidence / (label + ".png"))
+    return shot
+
+
+def native_quick_save(hwnd, saves, healthy):
+    quick = saves / "_quick_.asav"
+    before = quick.stat().st_mtime_ns if quick.exists() else None
+    key(hwnd, 0x74)
+    wait_for(lambda: healthy() and quick.exists() and quick.stat().st_mtime_ns != before, 20, "native F5 quicksave")
+    return quick
+
+
+def player_menu_journey(hwnd, profile, evidence, label, expected_state, healthy, target_music):
+    """Normal stock UI only: named save/load, settings pages and volume write."""
+    saves = profile / "user/signal-frontier"
+    config = profile / "config/options.cfg"
+    def snap(name):
+        time.sleep(0.4)
+        return native_snapshot(hwnd, saves, evidence, label + "-" + name, healthy)
+    def press(x, y):
+        click(hwnd, x, y); time.sleep(0.35); healthy()
+
+    # PauseState: x20, load(38,52), save(38,74), options(38,122).
+    # ListSaveState adds the new-save row at TextList(288,112,8,42).
+    key(hwnd, 0x1B); snap("pause")
+    press(128, 83); snap("save-list")
+    press(80, 46)
+    if user32.GetKeyState(0x14) & 1:
+        key(hwnd, 0x14)
+    name = label.replace("-", "") + "menu"
+    for letter in name:
+        key(hwnd, ord(letter.upper()))
+    snap("save-name")
+    key(hwnd, 0x0D)
+    manual = saves / (name + ".sav")
+    wait_for(lambda: healthy() and manual.exists(), 20, "native named save")
+    if native_state(manual) != expected_state:
+        raise RuntimeError("native named save changed base or funds")
+    manual_time = native_time(manual)
+    shutil.copyfile(manual, evidence / (label + "-menu-save.sav"))
+
+    # Establish a later native time so loading the menu save proves rollback.
+    # No save bytes, clocks or campaign state are injected by this probe.
+    time.sleep(3)
+    before_load = native_quick_save(hwnd, saves, healthy)
+    later_time = native_time(before_load)
+    shutil.copyfile(before_load, evidence / (label + "-before-menu-load.asav"))
+    if later_time <= manual_time:
+        raise RuntimeError("native clock did not advance before menu load")
+    key(hwnd, 0x1B); time.sleep(0.4); press(128, 61); snap("load-list")
+    # Fresh selected set has exactly one reserved quicksave. Stock sorts these
+    # first, then non-reserved saves by descending mtime (Options default).
+    cfg = yaml.safe_load(config.read_text(encoding="utf-8-sig"))["options"]
+    if cfg.get("saveOrder", 3) != 3:
+        raise RuntimeError("unexpected native save-list sort order")
+    non_reserved = [p for p in saves.iterdir() if p.suffix in (".sav", ".asav") and p.name != "_quick_.asav"]
+    if max(non_reserved, key=lambda p: p.stat().st_mtime_ns) != manual:
+        raise RuntimeError("named save is not the first non-reserved native row")
+    press(80, 54)
+    time.sleep(0.4)
+    after_load = native_quick_save(hwnd, saves, healthy)
+    loaded_time = native_time(after_load)
+    if not manual_time <= loaded_time < later_time or native_state(after_load) != expected_state:
+        raise RuntimeError("normal menu load did not restore the named native save")
+    shutil.copyfile(after_load, evidence / (label + "-after-menu-load.asav"))
+    snap("after-menu-load")
+
+    # OptionsBaseState and each Options*State define these tab/button positions.
+    key(hwnd, 0x1B); time.sleep(0.4); press(128, 131); snap("options-geoscape")
+    press(48, 16); snap("options-video")
+    press(48, 36); snap("options-audio-before")
+    # Slider minX102/maxX180, button width10, range0..128. Outside the knob,
+    # cursor146 gives64; cursor97 clamps to0. Both start at stock default84.
+    press(146 if target_music == 64 else 97, 26)
+    press(146, 58)
+    snap("options-audio-changed")
+    press(48, 56); snap("options-controls-oxc")
+    press(203, 16); snap("options-controls-oxce")
+    press(48, 96); snap("options-battlescape-settings")
+    press(48, 116); snap("options-advanced-oxc")
+    press(203, 16); snap("options-advanced-oxce")
+    press(48, 136); snap("options-folders")
+    press(262, 184); snap("options-defaults-confirmation")
+    press(230, 131)  # No: preserve all chosen settings.
+    press(58, 184)   # OK: actual Options::save and return to Geoscape.
+    options = yaml.safe_load(config.read_text(encoding="utf-8-sig"))["options"]
+    if options.get("musicVolume") != target_music or options.get("soundVolume") != 64:
+        raise RuntimeError("actual audio controls did not persist native volume values")
+    shutil.copyfile(config, evidence / (label + "-native-options.cfg"))
+    snap("after-options")
+    write(evidence / (label + "-menu-acceptance.json"), {
+        "format": "oxce/native-menu-acceptance/v1", "native_manual_save": manual.name,
+        "manual_save_sha256": sha(manual), "manual_time": manual_time.isoformat(),
+        "later_time": later_time.isoformat(), "loaded_time": loaded_time.isoformat(),
+        "native_menu_time_rollback": "PASS", "base_funds_parity": "PASS",
+        "settings_tabs": ["geoscape", "video", "audio", "controls-oxc", "controls-oxce", "battlescape-settings", "advanced-oxc", "advanced-oxce", "folders"],
+        "restore_defaults": "OPENED_AND_CANCELLED", "musicVolume": options["musicVolume"],
+        "soundVolume": options["soundVolume"], "audible_audio": "NOT_TESTED",
+        "first_mission": "BLOCKED"})
+
+
 def native_state(path):
     docs = list(yaml.safe_load_all(path.read_text(encoding="utf-8-sig")))
     if len(docs) != 2 or not isinstance(docs[1].get("bases"), list):
@@ -149,8 +288,9 @@ def capture_launcher(launcher, home, evidence):
         if process.poll() is None: process.kill(); process.wait()
 
 
-def run_engine(variant, launcher, home, evidence, filename, expected_state, lock_probe):
-    result_path = evidence / (variant + "-session.json")
+def run_engine(variant, launcher, home, evidence, filename, expected_state, lock_probe, *, label=None, menus=False, expected_music=None):
+    label = label or variant
+    result_path = evidence / (label + "-session.json")
     command = launcher_command(launcher, home, result_path, "--mode", "play", "--variant", variant, "--slot", "parity", "--load", filename)
     # This runner has no physical audio device. SDL's native dummy driver allows
     # the real mixer/resources to initialize; it is not audible-output evidence.
@@ -185,20 +325,26 @@ def run_engine(variant, launcher, home, evidence, filename, expected_state, lock
         wait_for(healthy_loaded, 60, "native resources loaded")
         # Source contracts: Options.cpp F12 screenshot / F5 quicksave;
         # Screen.cpp writes getMasterUserFolder()/screenNNN.png.
-        time.sleep(2); capture_window(hwnd, evidence / (variant + "-desktop-before.png")); healthy_loaded(); key(hwnd, 0x7B)
-        shot = wait_for(lambda: healthy_loaded() and next(iter(sorted(saves.glob("screen*.png"))), None), 15, "engine-generated screenshot")
-        image = Image.open(shot); image.load()
-        if len(image.convert("RGB").getcolors(image.width * image.height) or []) < 20:
-            raise RuntimeError("native screenshot is blank")
-        shutil.copyfile(shot, evidence / (variant + "-geoscape.png"))
-        quick = saves / "_quick_.asav"
-        before = quick.stat().st_mtime_ns if quick.exists() else None
-        key(hwnd, 0x74)
-        wait_for(lambda: healthy_loaded() and quick.exists() and quick.stat().st_mtime_ns != before, 20, "native F5 quicksave")
+        time.sleep(2); capture_window(hwnd, evidence / (label + "-desktop-before.png"))
+        native_snapshot(hwnd, saves, evidence, label + "-geoscape", healthy_loaded)
+        config = profile / "config/options.cfg"
+        initial_options = yaml.safe_load(config.read_text(encoding="utf-8-sig"))["options"]
+        if expected_music is not None and initial_options.get("musicVolume", 84) != expected_music:
+            raise RuntimeError("separate or restored native music setting differs")
+        if menus:
+            player_menu_journey(hwnd, profile, evidence, label, expected_state, healthy_loaded, 64 if variant == "stock" else 0)
+        elif expected_music == 64:
+            # A second stock process observes its own retained volume after a
+            # ModLab process wrote a different value in its separate settings.
+            key(hwnd, 0x1B); time.sleep(0.5); click(hwnd, 128, 131)
+            time.sleep(0.5); click(hwnd, 48, 36); time.sleep(0.5)
+            native_snapshot(hwnd, saves, evidence, label + "-restored-audio", healthy_loaded)
+            click(hwnd, 160, 184); time.sleep(0.4); key(hwnd, 0x1B); time.sleep(0.4)
+        quick = native_quick_save(hwnd, saves, healthy_loaded)
         state = native_state(quick)
         if state != expected_state:
             raise RuntimeError("base or funds changed across native save/load parity probe")
-        shutil.copyfile(quick, evidence / (variant + "-native-quick.asav"))
+        shutil.copyfile(quick, evidence / (label + "-native-quick.asav"))
         user32.PostMessageW(hwnd, 0x10, 0, 0)
         process.wait(timeout=45)
         if process.returncode != 0:
@@ -225,16 +371,18 @@ def run_engine(variant, launcher, home, evidence, filename, expected_state, lock
         if receipt:
             live = Path(receipt["profile"])
             if (live / "user/openxcom.log").exists():
-                shutil.copyfile(live / "user/openxcom.log", evidence / (variant + "-live-engine.log"))
+                shutil.copyfile(live / "user/openxcom.log", evidence / (label + "-live-engine.log"))
+            if (live / "config/options.cfg").exists():
+                shutil.copyfile(live / "config/options.cfg", evidence / (label + "-final-options.cfg"))
             save_dir = live / "user/signal-frontier"
             if save_dir.exists():
-                shutil.copytree(save_dir, evidence / (variant + "-live-native-files"), dirs_exist_ok=True)
+                shutil.copytree(save_dir, evidence / (label + "-live-native-files"), dirs_exist_ok=True)
             hwnd = window_for(receipt["pid"])
             if hwnd:
-                capture_window(hwnd, evidence / (variant + "-desktop-final.png"))
+                capture_window(hwnd, evidence / (label + "-desktop-final.png"))
         if process.poll() is None: process.kill(); process.wait()
         if receipt and Path(receipt["diagnostics"]).exists():
-            shutil.copytree(receipt["diagnostics"], evidence / (variant + "-diagnostics"), dirs_exist_ok=True)
+            shutil.copytree(receipt["diagnostics"], evidence / (label + "-diagnostics"), dirs_exist_ok=True)
 
 
 def main():
@@ -268,11 +416,20 @@ def main():
     initial_version = read(imported)["save_version"]
     initial_file = home / "saves/signal-frontier/parity/versions" / initial_version / args.baseline.name
     if sha(initial_file) != sha(args.baseline): raise RuntimeError("import changed native bytes")
-    stock = run_engine("stock", launcher, home, evidence, args.baseline.name, expected_state, True)
-    modlab = run_engine("modlab", launcher, home, evidence, "_quick_.asav", expected_state, False)
+    stock = run_engine("stock", launcher, home, evidence, args.baseline.name, expected_state, True, menus=True, expected_music=84)
+    stock_settings = home / "settings/stock/parity/options.cfg"
+    stock_settings_sha = sha(stock_settings)
+    modlab = run_engine("modlab", launcher, home, evidence, "_quick_.asav", expected_state, False, menus=True, expected_music=84)
+    if sha(stock_settings) != stock_settings_sha:
+        raise RuntimeError("ModLab changed the separate stock settings")
+    stock_reopen = run_engine("stock", launcher, home, evidence, "_quick_.asav", expected_state, False, label="stock-reopen", expected_music=64)
+    modlab_settings = home / "settings/modlab/parity/options.cfg"
+    if yaml.safe_load(modlab_settings.read_text(encoding="utf-8-sig"))["options"]["musicVolume"] != 0:
+        raise RuntimeError("stock reopen changed the separate ModLab volume")
+    shutil.copytree(home / "settings", evidence / "retained-settings")
     versions = sorted((home / "saves/signal-frontier/parity/versions").iterdir())
-    if len(versions) != 3 or sha(initial_file) != sha(args.baseline):
-        raise RuntimeError("save history failed to preserve the original and both native revisions")
+    if len(versions) != 4 or sha(initial_file) != sha(args.baseline):
+        raise RuntimeError("save history failed to preserve the original and three native revisions")
     shutil.copytree(home / "saves", evidence / "save-history")
     before_uninstall = {p.relative_to(home).as_posix(): sha(p) for p in home.rglob("*") if p.is_file()}
     call([str(installed / "Uninstall.exe"), "/S", "_?=" + str(installed)])
@@ -283,10 +440,12 @@ def main():
         format="oxce/native-suite-acceptance/v1", installer="PASS_PER_USER", launcher_window="PASS_CAPTURED",
         installed_modlab_loader="PASS", loader_error_lines=loader_receipt["engine_warning_error_lines"],
         stock_native_load_save="PASS", modlab_native_load_save="PASS", base_funds_parity="PASS",
+        normal_pause_save_load="PASS", settings_navigation="PASS", volume_persistence="PASS",
+        stock_modlab_settings_isolation="PASS", native_reopen="PASS",
         concurrent_selected_save="REJECTED", native_save_versions=len(versions),
         uninstall="PASS_USER_STATE_RETAINED", windows_target="Windows Server 2022 CI", windows_11="NOT_RUN",
         audio_driver="SDL native dummy", audible_audio="NOT_TESTED", first_mission="BLOCKED",
-        game_sha256=lock["game"]["archive_sha256"], stock=stock, modlab=modlab))
+        game_sha256=lock["game"]["archive_sha256"], stock=stock, modlab=modlab, stock_reopen=stock_reopen))
     print("Actual installed Windows launcher, native save/load and uninstall probe PASS", flush=True)
 
 

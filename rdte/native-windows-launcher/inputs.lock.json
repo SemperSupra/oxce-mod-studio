@@ -19,17 +19,17 @@
     }
   },
   "game": {
-    "run_id": 47531202314,
-    "artifact_id": 15936804882,
+    "run_id": 47532183239,
+    "artifact_id": 15937263627,
     "artifact_name": "sf-source-stage",
-    "archive_sha256": "26455006b7d283b9abace42f6522fc4df049d94f68a4eaa7f201dd9f528d4789",
+    "archive_sha256": "ee79622513430605c5d4ee7575d60caf6300877eee43f7d2e93ff4ad67a4dd32",
     "files": 96,
     "source_gate": "BLOCKED",
     "source": {
       "repository": "SemperSupra/oxce-mod-studio",
-      "commit": "ee8d1970a765e7fef6656dca490685a58c7d8fa2",
+      "commit": "d9f00356aa0e1e18935ca246ac3aa05babf3206b",
       "sourcePrefix": "rdte/portfolio-snapshot/signal-frontier/",
-      "archiveSha256": "a022229d658f0b8cb8a2b6d1bfa1bd7a8cec87d78c50fe42855c97b9a70e4bc4",
+      "archiveSha256": "f3387a4b93beaef72905553522e96a458a139ed5b43f1aea6add14b9e796c494",
       "files": {
         "cmd/native-stage/main.go": "f254a6f7402cc672cfb57c7ebf36a9d9a4394ac5",
         "cmd/native-stage/mission_coherence.go": "95ba8f9a15a030869da8ef9fb39fb9acfb355cb7",
@@ -74,7 +74,7 @@
         "tools/planet-layout/generate.mjs": "49e045662404245f4378459ca6d859067428cdcb",
         "user/mods/signal-frontier/Language/en-US.yml": "784ee2790d85c0e99d445ead31f37dc8046af35a",
         "user/mods/signal-frontier/Ruleset/10-core.rul": "0dde0a922aee8dcc4e79791a06cec9ceaab4d0f6",
-        "user/mods/signal-frontier/Ruleset/11-display.rul": "7c2f6d81b7367202bfb9a2e72f79ca1dfb56922c",
+        "user/mods/signal-frontier/Ruleset/11-display.rul": "981492877421c227d2be503971134caa1a813d6e",
         "user/mods/signal-frontier/Ruleset/20-personnel.rul": "7cbf8b4a2e140d950bed5beba457402acbe80b2e",
         "user/mods/signal-frontier/Ruleset/30-strategy.rul": "0e38637f299c0b57605a2b2d314c7cebcb63a0c5",
         "user/mods/signal-frontier/Ruleset/40-archive.rul": "9766aac6842347d0510a6c452f4b68d8a1c2b43d",
@@ -82,7 +82,7 @@
         "user/mods/signal-frontier/metadata.yml": "b31e86e01dfcbf8b0ea94a6bfacbee5b8d00bbb8"
       }
     },
-    "pipeline_receipt_sha256": "83fb4487d4a81814b1b938d360dbb6eb29759bc411cd6acec8df954f45998f21"
+    "pipeline_receipt_sha256": "b707fefc4991eecf1e6b435b219bdc16ffccd8fbf19421f5b6a34dfb2906f609"
   },
   "native_save_probe": {
     "run_id": 47525621415,
