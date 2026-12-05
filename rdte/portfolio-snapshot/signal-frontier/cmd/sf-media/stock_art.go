@@ -162,6 +162,8 @@ func baseFrame(n int) [spritePixels]byte {
 		}
 	case 33:
 		responderIcon(&a)
+	case 42, 43, 44, 45, 46, 47:
+		rankBadge(&a, n-42)
 	}
 	return a.pix
 }
