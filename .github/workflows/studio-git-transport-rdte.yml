@@ -1,0 +1,56 @@
+name: Studio GitHub transport qualification
+
+on:
+  pull_request:
+    paths:
+      - rdte/studio-git-transport/**
+      - .github/workflows/studio-git-transport-rdte.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-git-transport-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  contract-and-browser-read:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: a5c41bff9cf2db8bc349ce7913d6d93d0b81528d
+          path: .out/qa-source
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Verify repository transport and real public Git object read
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .out/git-transport-evidence
+          git rev-parse HEAD > .out/git-transport-evidence/public-source-commit.txt
+          node rdte/studio-git-transport/test/github-transport.mjs > .out/git-transport-evidence/contract-receipt.json
+          node rdte/studio-git-transport/test/github-public-read.mjs > .out/git-transport-evidence/public-read-receipt.json
+          npm ci --prefix .out/qa-source/rdte/studio-workspace/packages/weapon-editor --ignore-scripts --no-audit --no-fund > .out/git-transport-evidence/npm-ci.log 2>&1
+      - name: Verify actual browser CORS and pinned Git bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          export STUDIO_QA_SOURCE="$GITHUB_WORKSPACE/.out/qa-source"
+          export STUDIO_GIT_EVIDENCE="$GITHUB_WORKSPACE/.out/git-transport-evidence"
+          export STUDIO_CHROMIUM="$(command -v google-chrome)"
+          node rdte/studio-git-transport/test/browser-read.cjs > .out/git-transport-evidence/browser-read.log 2>&1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: studio-git-transport
+          path: .out/git-transport-evidence/
+          retention-days: 30
+          if-no-files-found: warn
