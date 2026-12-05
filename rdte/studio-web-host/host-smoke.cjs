@@ -76,10 +76,9 @@ async function command(name,...args) {
 }
 async function editorReplace(text) {
   await command('workbench.action.focusActiveEditorGroup');
-  // Current Chromium uses Monaco's native EditContext, which has no textarea.
-  // Focus the rendered source editor as a user would, then use real keys.
-  const editor=page.locator('.monaco-editor .view-lines').first();
-  await editor.click({position:{x:80,y:10}});
+  // Monaco's native EditContext has no textarea. The workbench focus command
+  // targets the active editor even when its text layer is scrolled offscreen.
+  await page.waitForFunction(()=>Boolean(document.activeElement?.closest('.monaco-editor')));
   // Multiline source replacement is a paste operation. Synthetic insertText
   // takes Monaco's typing path and adds indentation to each line of YAML.
   // Use the browser clipboard and actual paste/save shortcuts; persisted bytes
