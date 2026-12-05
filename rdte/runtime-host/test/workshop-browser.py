@@ -26,7 +26,8 @@ def menu_signature(data):
     image = canonical_image(data)
     colors = image.getcolors(640 * 400)
     counts = {rgb: n for n, rgb in colors or []}
-    return counts.get((32,52,80),0) > 35000 and counts.get((28,128,100),0) > 12000
+    return (counts.get((0,0,0),0) > 70000 and counts.get((32,52,80),0) > 35000
+            and counts.get((28,128,100),0) > 12000)
 
 def until_frame(canvas, predicate, timeout=60):
     deadline = time.monotonic() + timeout
@@ -37,7 +38,10 @@ def until_frame(canvas, predicate, timeout=60):
         time.sleep(0.25)
     raise AssertionError("Expected rendered native engine screen was not observed")
 
-def run(site, evidence, chromium):
+def run(site, evidence, chromium, native_reference):
+    reference = native_reference.read_bytes()
+    assert sha(reference) == '22039f50324a7fc276f14c8dc8c0322434f413b0fd6e522c170bcbca931c4dff', 'Native Options reference changed'
+    assert not menu_signature(reference), 'Native Options reference must not match the main-menu oracle'
     evidence.mkdir(parents=True, exist_ok=True)
     server = subprocess.Popen([sys.executable, "-m", "http.server", "8765", "--bind", "127.0.0.1",
                                "--directory", str(site)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -70,11 +74,14 @@ def run(site, evidence, chromium):
                 page.screenshot(path=str(evidence/"workshop-menu.png"))
                 box = canvas.bounding_box()
                 page.mouse.click(box["x"]+box["width"]*419/640, box["y"]+box["height"]*256/400)
-                after = until_frame(canvas, lambda data: frame_difference(before,data)>0.12 and not menu_signature(data), timeout=20)
+                after = until_frame(canvas, lambda data: frame_difference(before,data)>0.12 and not menu_signature(data)
+                                    and frame_difference(reference,data)<0.18, timeout=30)
                 (evidence/"stock-after-input.png").write_bytes(after)
                 page.screenshot(path=str(evidence/"workshop-after-input.png"))
                 receipt.update({"menuSha256":sha(before),"afterInputSha256":sha(after),
                                 "changedPixelFraction":frame_difference(before,after),
+                                "nativeOptionsReferenceSha256":sha(reference),
+                                "nativeOptionsPixelDifference":frame_difference(reference,after),
                                 "realPointerInput":True})
                 assert not any("target element for event handler registration does not exist" in line for line in console), "SDL event registration missed canvas target"
                 assert not errors, "Browser runtime raised a page error"
@@ -119,5 +126,6 @@ if __name__=="__main__":
     parser.add_argument("site",type=pathlib.Path)
     parser.add_argument("evidence",type=pathlib.Path)
     parser.add_argument("chromium")
+    parser.add_argument("native_reference",type=pathlib.Path)
     args=parser.parse_args()
-    run(args.site.resolve(),args.evidence.resolve(),args.chromium)
+    run(args.site.resolve(),args.evidence.resolve(),args.chromium,args.native_reference.resolve())

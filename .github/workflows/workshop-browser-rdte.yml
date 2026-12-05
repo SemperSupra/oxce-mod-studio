@@ -32,27 +32,62 @@ jobs:
           run-id: 47528612534
           name: browser-stock-compiled-package
           path: ${{ runner.temp }}/stock-wasm
-      - name: Obtain exact source-bound game content
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Obtain measured native Options screen reference
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           github-token: ${{ github.token }}
-          run-id: 47529392369
-          name: runtime-host-content-evidence
-          path: ${{ runner.temp }}/content-evidence
+          run-id: 47531936203
+          name: stock-options-menus
+          path: ${{ runner.temp }}/native-options
+      - name: Build exact repaired public Signal Frontier revision
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/workshop-evidence"
+          printf '%s  %s\n' 22039f50324a7fc276f14c8dc8c0322434f413b0fd6e522c170bcbca931c4dff "$RUNNER_TEMP/native-options/options-01-video.png" | sha256sum -c
+          python3 rdte/runtime-host/prepare-example.py "$RUNNER_TEMP/workshop-source" --commit 29955300c95a9ffb9f3d68f03b285236da2171e3
+          set +e
+          node rdte/runtime-host/build-content.mjs \
+            --project-root "$RUNNER_TEMP/workshop-source/project" \
+            --source-list "$RUNNER_TEMP/workshop-source/source-list.json" \
+            --repository https://github.com/SemperSupra/oxce-mod-studio \
+            --commit 29955300c95a9ffb9f3d68f03b285236da2171e3 --out "$RUNNER_TEMP/workshop-content" --trust-project yes
+          rc=$?
+          set -e
+          test "$rc" = 3
+          test ! -e "$RUNNER_TEMP/workshop-content/pipeline/signal-frontier-mission-source.zip"
+          cp "$RUNNER_TEMP/workshop-source/example-source-receipt.json" "$RUNNER_TEMP/workshop-evidence/"
+          cp "$RUNNER_TEMP/workshop-content/content/game-build.json" "$RUNNER_TEMP/workshop-evidence/"
+          cp "$RUNNER_TEMP/workshop-content/content/source-snapshot.json" "$RUNNER_TEMP/workshop-evidence/"
+          python3 - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'workshop-content/content'
+          source=json.loads((p/'source-snapshot.json').read_text())
+          build=json.loads((p/'game-build.json').read_text())
+          assert source['commit']=='29955300c95a9ffb9f3d68f03b285236da2171e3'
+          assert build['source']['commit']==source['commit']
+          assert build['archive']['sha256']=='f5a5de165560a8b3fba1e9a5e7f2a6176b7f56cdbfdbd30203e1d12741065ca0'
+          assert build['pipeline']['exitCode']==3 and build['pipeline']['missionSourceGate']=='BLOCKED'
+          assert len(build['files'])==96
+          PY
       - name: Verify measured input manifests and assemble actual workshop
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/workshop-evidence"
           engine="$RUNNER_TEMP/stock-wasm"
-          content="$RUNNER_TEMP/content-evidence/web-content/content"
-          printf '%s  %s\n' ca3355276f82c20ad90503b1a2b36800d69e624fa9bd4c135e5cfdb5639d3dea "$engine/runtime-engine.json" \
-            6cac7a8be61d294a786d74accadc3d7400727352fd4299aa03ef066178cf67a7 "$content/source-snapshot.json" \
-            d8fa2f3f0da77dedf2b60a275f07060aa73ba1bc537d2ee555b14768a8c431cd "$content/game-build.json" | sha256sum -c
+          content="$RUNNER_TEMP/workshop-content/content"
+          printf '%s  %s\n' ca3355276f82c20ad90503b1a2b36800d69e624fa9bd4c135e5cfdb5639d3dea "$engine/runtime-engine.json" | sha256sum -c
           python3 - <<'PY'
           import json, os, pathlib
           tmp=pathlib.Path(os.environ["RUNNER_TEMP"])
-          config={"contentDirectory":str(tmp/"content-evidence/web-content/content"),
+          config={"contentDirectory":str(tmp/"workshop-content/content"),
                   "workspaceAdapterDirectory":str(pathlib.Path.cwd()/".out/studio-adapter/rdte/studio-workspace/packages/repository-workspace/src"),
                   "engineDirectories":[str(tmp/"stock-wasm")],
                   "outputDirectory":str(tmp/"workshop"),
@@ -68,7 +103,7 @@ jobs:
           python3 -m pip install --disable-pip-version-check playwright==1.51.0 pillow==11.1.0
           chrome="$(command -v google-chrome || command -v chromium)"
           "$chrome" --version | tee "$RUNNER_TEMP/workshop-evidence/chromium-version.txt"
-          python3 rdte/runtime-host/test/workshop-browser.py "$RUNNER_TEMP/workshop" "$RUNNER_TEMP/workshop-evidence" "$chrome"
+          python3 rdte/runtime-host/test/workshop-browser.py "$RUNNER_TEMP/workshop" "$RUNNER_TEMP/workshop-evidence" "$chrome" "$RUNNER_TEMP/native-options/options-01-video.png"
       - name: Preserve browser observations and first failures
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
