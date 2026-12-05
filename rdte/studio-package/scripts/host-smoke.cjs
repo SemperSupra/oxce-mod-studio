@@ -7,7 +7,7 @@ fs.mkdirSync(evidence, {recursive:true});
 const executablePath = process.env.STUDIO_CHROMIUM;
 if (!executablePath) throw new Error('STUDIO_CHROMIUM must identify an installed Chromium executable');
 const launch = chromium.launch.bind(chromium);
-let activePage, firstDone = false, staleDone = false;
+let activePage, firstDone = false, staleDone = false, firstStarted = false, staleStarted = false;
 const pending = [], errors = [];
 chromium.launch = async options => {
   const browser = await launch({...options, executablePath});
@@ -54,13 +54,21 @@ const originalLog = console.log.bind(console);
 console.log = (...args) => {
   originalLog(...args);
   const message=args.join(' ');
-  if(message.includes('SF_BROWSER_READY')) pending.push(interact(false).catch(e=>errors.push(String(e))));
-  if(message.includes('SF_STALE_READY')) pending.push(interact(true).catch(e=>errors.push(String(e))));
+  if(message.includes('SF_BROWSER_READY') && !firstStarted) {
+    firstStarted=true;
+    pending.push(interact(false).catch(e=>errors.push(String(e))));
+  }
+  if(message.includes('SF_STALE_READY') && !staleStarted) {
+    staleStarted=true;
+    pending.push(interact(true).catch(e=>errors.push(String(e))));
+  }
 };
-fs.copyFileSync(path.resolve('dist/web-test.js'),path.resolve('.out/vsix/web-test.js'));
+// VS Code chooses the test host from the containing development extension.
+// This extra qualification runner is not shipped in the VSIX; its product files stay unchanged.
+fs.copyFileSync(path.resolve('dist/web-test.js'),path.resolve('.out/vsix/extension/qualification-web-test.js'));
 const timeout = setTimeout(()=>{console.error('Browser host qualification timed out');process.exit(1);},180000);
 runTests({browserType:'chromium',quality:'stable',commit:'661626d0e72f97806550790a98fb87116c9db825',
-  extensionDevelopmentPath:path.resolve('.out/vsix'),extensionTestsPath:path.resolve('.out/vsix/web-test.js'),
+  extensionDevelopmentPath:path.resolve('.out/vsix/extension'),extensionTestsPath:path.resolve('.out/vsix/extension/qualification-web-test.js'),
   folderPath:path.resolve('.out/fixture'),headless:true,verbose:true,port:3297})
   .then(async()=>{
     clearTimeout(timeout);
