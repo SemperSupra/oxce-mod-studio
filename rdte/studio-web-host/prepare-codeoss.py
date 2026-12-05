@@ -16,6 +16,29 @@ for key in ['defaultChatAgent', 'trustedExtensionAuthAccess', 'extensionsGallery
     data.pop(key, None)
 product.write_text(json.dumps(data, indent=2) + '\n')
 
+# Upstream's optional AI welcome wizard asserts a default chat agent at module
+# load, even when AI features and onboarding are disabled. Keep its service
+# contract for the ordinary start page, without loading that wizard or creating
+# a fictitious chat provider in this distribution.
+onboarding = root / 'src/vs/workbench/contrib/welcomeOnboarding/browser/welcomeOnboarding.contribution.ts'
+source = onboarding.read_text()
+assert "import { OnboardingVariationA } from './onboardingVariationA.js';" in source
+header = source[:source.index('*/') + 2]
+onboarding.write_text(header + '''
+
+import { Event } from '../../../../base/common/event.js';
+import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
+import { IOnboardingService } from '../common/onboardingService.js';
+
+// Mod Studio has no bundled chat provider or AI onboarding flow.
+class DisabledOnboardingService implements IOnboardingService {
+\tdeclare readonly _serviceBrand: undefined;
+\treadonly onDidDismiss = Event.None;
+\tshow(): void { }
+}
+registerSingleton(IOnboardingService, DisabledOnboardingService, InstantiationType.Delayed);
+''')
+
 # Only declarative MIT language/theme extensions are needed in this distribution.
 # Studio and YAML are added later from independently verified packages.
 extensions = root / 'build/lib/extensions.ts'
