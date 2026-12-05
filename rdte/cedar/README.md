@@ -95,7 +95,7 @@ node:22-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401
 ```
 
 Inside that environment, the consumer proof builds the actual application with
-`VITE_ARENA_DUAL_BACKEND=0 npm run build -- --manifest` and runs the existing
+`VITE_ARENA_DUAL_BACKEND=0 node node_modules/vite/bin/vite.js build --manifest` and runs the existing
 `scripts/split-arena-backend.mjs dist` step. The adapter consumes the resulting
 `experiences.json`, `.vite/manifest.json` and a hashed emitted-file inventory.
 The release identity binds the complete emitted inventory, not merely a name.

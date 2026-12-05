@@ -150,7 +150,7 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --no-audit --no-fund
-          VITE_ARENA_DUAL_BACKEND=0 npm run build -- --manifest
+          VITE_ARENA_DUAL_BACKEND=0 node node_modules/vite/bin/vite.js build --manifest
           node scripts/split-arena-backend.mjs dist
       - name: Project actual Vite/catalog inputs and preserve original admission semantics
         shell: bash
