@@ -102,6 +102,13 @@ probe requires the actual 960×600 SDL client before applying the 3× mapping
 from stock 320×200 coordinates. A native screenshot or source contract alone
 does not establish that a menu action succeeded; save bytes, native time,
 configuration values and strict engine-log checks provide the action oracles.
+The probe counts both native `[WARN]` and `[WARNING]` spellings. It permits at
+most one exact `Couldn't get display resolutions` warning per session that
+opens Video settings: the pinned SDL1 path hides preset arrows when it has no
+enumerated fullscreen list, while the actual manual dimensions remain visible.
+This warning is retained and counted separately; logs containing it are not
+called clean. All other warning/error/fatal lines fail this GUI qualification.
+Recipient display-mode and physical audio acceptance remain outstanding.
 
 Primary platform references:
 

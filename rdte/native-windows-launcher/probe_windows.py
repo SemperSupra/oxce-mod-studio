@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import time
@@ -352,8 +353,25 @@ def run_engine(variant, launcher, home, evidence, filename, expected_state, lock
         receipt = read(result_path)
         if receipt.get("status") != "exited" or receipt.get("exit_code") != 0 or not receipt.get("save_version"):
             raise RuntimeError("native exit did not commit a save version")
-        if receipt["engine_warning_error_lines"]:
-            raise RuntimeError("native GUI run contains engine warnings/errors")
+        issues = [match.groups() for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
+                  if (match := re.search(r"\[(WARN|WARNING|ERROR|FATAL)\]\s*(.*)$", line))]
+        if receipt["engine_warning_error_lines"] != len(issues):
+            raise RuntimeError("launcher did not count the actual native warning/error lines")
+        # Stock OptionsVideoState.cpp:80-102 logs this when SDL_ListModes returns
+        # no enumerated fullscreen list (NULL or the all-modes sentinel), and
+        # hides its preset arrows. The Windows CI capture proves manual size
+        # fields remain visible; this does not establish recipient display modes.
+        expected_mode_warning = ("WARN", "Couldn't get display resolutions")
+        if any(issue != expected_mode_warning for issue in issues) or len(issues) > (1 if menus else 0):
+            raise RuntimeError("native GUI run contains an unclassified warning/error")
+        if receipt["engine_error_fatal_lines"] or receipt["engine_warning_lines"] != len(issues):
+            raise RuntimeError("native issue-severity counters disagree")
+        write(evidence / (label + "-log-classification.json"), {
+            "warning_lines": len(issues), "error_fatal_lines": 0,
+            "classification": "NATIVE_FULLSCREEN_MODE_ENUMERATION_WARNING" if issues else "NO_WARNING_ERROR_FATAL",
+            "exact_messages": [issue[1] for issue in issues],
+            "source": "MeridianOXC/OpenXcom@668880bb756852f0734cfe92e438e400080a2f4d:src/Menu/OptionsVideoState.cpp:80-102",
+            "recipient_windows_11_display_modes": "NOT_TESTED"})
         current = read(home / "saves/signal-frontier/parity/current.json")["version"]
         version = home / "saves/signal-frontier/parity/versions" / current
         if current != receipt["save_version"] or sha(version / "_quick_.asav") != sha(quick):
@@ -442,6 +460,8 @@ def main():
         stock_native_load_save="PASS", modlab_native_load_save="PASS", base_funds_parity="PASS",
         normal_pause_save_load="PASS", settings_navigation="PASS", volume_persistence="PASS",
         stock_modlab_settings_isolation="PASS", native_reopen="PASS",
+        native_fullscreen_mode_warnings=stock["engine_warning_lines"] + modlab["engine_warning_lines"],
+        native_gui_error_fatal_lines=0,
         concurrent_selected_save="REJECTED", native_save_versions=len(versions),
         uninstall="PASS_USER_STATE_RETAINED", windows_target="Windows Server 2022 CI", windows_11="NOT_RUN",
         audio_driver="SDL native dummy", audible_audio="NOT_TESTED", first_mission="BLOCKED",

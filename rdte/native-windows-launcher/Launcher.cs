@@ -243,8 +243,11 @@ namespace OxceNativeSuite
                 }
                 string engineLog = Path.Combine(profile, "user", "openxcom.log");
                 if (File.Exists(engineLog)) File.Copy(engineLog, Path.Combine(diagnostics, "openxcom.log"));
-                int errors = File.Exists(engineLog) ? File.ReadLines(engineLog).Count(x => x.Contains("[ERROR]") || x.Contains("[FATAL]") || x.Contains("[WARNING]")) : 0;
-                receipt["exit_code"] = exit; receipt["engine_warning_error_lines"] = errors;
+                string[] engineLines = File.Exists(engineLog) ? File.ReadAllLines(engineLog) : new string[0];
+                int warnings = engineLines.Count(x => x.Contains("[WARN]") || x.Contains("[WARNING]"));
+                int errors = engineLines.Count(x => x.Contains("[ERROR]") || x.Contains("[FATAL]"));
+                receipt["exit_code"] = exit; receipt["engine_warning_error_lines"] = warnings + errors;
+                receipt["engine_warning_lines"] = warnings; receipt["engine_error_fatal_lines"] = errors;
                 receipt["status"] = exit == 0 ? "exited" : "engine-failed";
                 if (exit == 0 && mode == "play")
                 {
