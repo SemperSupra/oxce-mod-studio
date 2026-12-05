@@ -14,12 +14,12 @@ import zipfile
 
 REPO = 'SemperSupra/oxce-mod-studio'
 ENGINE_PACKAGES = [
-    {'id': 'stock', 'artifact': 15936353594,
-     'archiveSHA256': '4dc732114b7c00ef77dd75dcb74eb05091fe2f06c1859956a828513d571fb2c9',
-     'manifestSHA256': 'ca3355276f82c20ad90503b1a2b36800d69e624fa9bd4c135e5cfdb5639d3dea'},
-    {'id': 'modlab', 'artifact': 15937617933,
-     'archiveSHA256': '21f7331ce02a38910601e43433a8d6ab7b5d42fbb2a1e0a622eca606dbc85f71',
-     'manifestSHA256': 'd536bc783918aca4f61eb5cd49321211bcf04622ff546062f4d8140e2b558b7c'},
+    {'id': 'stock', 'artifact': 15938662995,
+     'archiveSHA256': '111163a5578a2e76308f0515c350083bfec39750fda52669cd900f5a3f0fdf93',
+     'manifestSHA256': '802b6d685e4802ab6ee5f5b3dc32db011b5d050cc1286247b222b49452ab64a7'},
+    {'id': 'modlab', 'artifact': 15938904253,
+     'archiveSHA256': 'a4155caf3581084542bf606a88877cef5a6ee9deb7276d2e7c0807d6b7e2bfdd',
+     'manifestSHA256': 'bf080c8286b1357507beae3a735390d47e3ba9960ad45f2f59db966fb1bf2fc3'},
 ]
 ADAPTER_COMMIT = '0c83a0d199aeb46c89c832f983ee1c57a054e15a'
 ADAPTER_BLOBS = {

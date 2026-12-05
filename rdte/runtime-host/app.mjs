@@ -1,10 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 import { prepareRuntime, createRuntimeSession, loadEngineFactory, sha256, relativePath, offlineStatus } from './runtime-host.mjs';
+import { readLaunchIntent, requireLaunchBinding, validLaunchProbe, answerLaunchProbe } from './studio-launch-contract.mjs';
 import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } from './workspace/index.mjs';
 import { openIndexedStore } from './workspace/indexeddb.mjs';
 
 const $ = id => document.getElementById(id);
 const base = new URL('./', location.href), decoder = new TextDecoder('utf-8', { fatal: true });
+let launchIntent=null, launchReady=false, finishLaunchCheck;
+const launchCheck=new Promise(resolve=>{finishLaunchCheck=resolve;});
+window.addEventListener('message',event=>{
+  if(window.parent===window||event.source!==window.parent||event.ports.length!==1||!validLaunchProbe(event.data))return;
+  const probe=event.data,port=event.ports[0];
+  launchCheck.then(ok=>{port.postMessage(answerLaunchProbe(probe,launchIntent,ok));port.close();});
+});
 let release, sourceManifest, build, project, workspace, store, session, mode, selectedSaveId;
 let sessionHashes = new Map(), latestCapture, syncing = false, saveConflict = false, saveTimer;
 let preparing = false, pipelineReceipt, gameFiles, activePrepared;
@@ -53,14 +61,15 @@ function appendOutput(row) {
 function isBusy() { return preparing || finalizing || session && !['exited', 'failed'].includes(session.state); }
 function controls() {
   const has = id => release?.engines?.some(engine => engine.id === id);
+  const allowed = mode => launchReady && (!launchIntent || launchIntent.mode === mode);
   const diagnosticAllowed = !build || build.pipeline.exitCode === 0 && build.pipeline.missionSourceGate === 'PASS_RUNTIME_UNVERIFIED' || $('allow-diagnostic').checked;
-  $('prepare-stock').disabled = !workspace || isBusy() || !has('stock') || !diagnosticAllowed;
-  $('prepare-debug').disabled = !workspace || isBusy() || !has('modlab') || !diagnosticAllowed;
-  $('prepare-validate').disabled = !workspace || isBusy() || !has('modlab') || !diagnosticAllowed;
-  $('save-id').disabled = !!isBusy();
-  $('import-save').disabled = !workspace || !!isBusy();
-  $('export-saves').disabled = !workspace;
-  $('allow-diagnostic').disabled = !!isBusy();
+  $('prepare-stock').disabled = !allowed('play') || !workspace || isBusy() || !has('stock') || !diagnosticAllowed;
+  $('prepare-debug').disabled = !allowed('debug') || !workspace || isBusy() || !has('modlab') || !diagnosticAllowed;
+  $('prepare-validate').disabled = !allowed('validate') || !workspace || isBusy() || !has('modlab') || !diagnosticAllowed;
+  $('save-id').disabled = !launchReady || !!isBusy();
+  $('import-save').disabled = !launchReady || !workspace || !!isBusy();
+  $('export-saves').disabled = !launchReady || !workspace;
+  $('allow-diagnostic').disabled = !launchReady || !!isBusy();
 }
 function campaign() {
   const id = $('save-id').value;
@@ -149,7 +158,7 @@ function syncSaves() {
 }
 
 async function prepare(engineId, requestedMode) {
-  if (isBusy()) return;
+  if (isBusy() || !launchReady || launchIntent && launchIntent.mode !== requestedMode) return;
   clearError(); preparing = true; mode = requestedMode; controls();
   try {
     selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
@@ -164,6 +173,8 @@ async function prepare(engineId, requestedMode) {
     const engineBase = new URL('./', localURL(entry.manifest.url));
     const engine = await checkedJSON(entry.manifest);
     const snapshot = await workspace.snapshot();
+    await requireLaunchBinding(launchIntent, snapshot, mode);
+    await requireLaunchBinding(launchIntent, sourceManifest, mode);
     const saves = await selectedSaves(selectedSaveId);
     sessionHashes = new Map(saves.map(file => [file.path, file.sha256]));
     const resources = await hydrate(engine.resources, engineBase);
@@ -302,11 +313,14 @@ async function offlineSetup() {
 }
 
 try {
+  launchIntent = readLaunchIntent(location.hash);
   const response = await fetch('./release.json', { credentials: 'omit', redirect: 'error', cache: 'no-cache' });
   if (!response.ok) throw new Error('This app has no complete runtime release yet.');
   release = await response.json();
   if (release.format !== 'oxce-workshop/release/v1' || !Array.isArray(release.engines)) throw new Error('Unsupported workshop release');
   sourceManifest = await checkedJSON(release.sourceSnapshot);
+  // Refuse the wrong published revision before importing or adopting source.
+  await requireLaunchBinding(launchIntent, sourceManifest);
   build = await checkedJSON(release.gameBuild);
   const contentBase = new URL('./', localURL(release.gameBuild.url));
   const sourceFiles = await hydrate(sourceManifest.files, new URL('./', localURL(release.sourceSnapshot.url)));
@@ -319,6 +333,7 @@ try {
   try { workspace = await openRepository(incoming); }
   catch (error) {
     if (error.code !== 'SOURCE_CONFLICT') throw error;
+    if (launchIntent) throw new Error('Stored project revision differs from this bound Studio launch. Preserve the existing working copy and open the matching project explicitly.');
     const stored = await openStoredRepository({ store, projectId: project.id });
     const prior = await stored.snapshot();
     if (prior.repository !== sourceManifest.repository || prior.dirty) {
@@ -326,6 +341,7 @@ try {
       showError(new Error('A newer example build is available. Your existing project has been preserved; open Studio to review and build your changes before playing.'));
     } else workspace = await adoptCleanRepositorySnapshot({ ...incoming, expectedCommit: prior.commit, expectedGeneration: prior.generation });
   }
+  await requireLaunchBinding(launchIntent, await workspace.snapshot());
   $('project-name').textContent = project.name;
   $('project-description').textContent = 'An original example game for the OXCE tool suite. Play it, inspect it, and make it your own.';
   $('revision').textContent = (await workspace.snapshot()).commit.slice(0, 12);
@@ -348,6 +364,8 @@ try {
     const current = await workspace.snapshot();
     if (current.treeSha256 !== activePrepared.receipt.source.treeSha256) $('session-detail').textContent += ' · Source has changed. Rebuild before the next run.';
   });
-  status(release.engines.length ? 'Choose OXCE to play or ModLab to inspect the same project.' : 'No engine build is included in this release.');
-  controls(); offlineSetup();
-} catch (error) { status('The workshop could not open this project.'); $('offline-state').textContent = 'Unavailable'; showError(error); controls(); }
+  const requested = launchIntent && ({play:'stock OXCE',debug:'ModLab debug',validate:'ModLab validation'}[launchIntent.mode]);
+  if (launchIntent && !release.engines.some(engine=>engine.id===(launchIntent.mode==='play'?'stock':'modlab'))) throw new Error('Requested engine is not available in this workshop release');
+  status(requested ? 'Studio requested ' + requested + ' for this exact saved project. Choose Load to prepare the engine.' : release.engines.length ? 'Choose OXCE to play or ModLab to inspect the same project.' : 'No engine build is included in this release.');
+  launchReady=true; controls(); finishLaunchCheck(true); offlineSetup();
+} catch (error) { launchReady=false; finishLaunchCheck(false); status('The workshop could not open this project.'); $('offline-state').textContent = 'Unavailable'; showError(error); controls(); }

@@ -239,6 +239,38 @@ test('engine producer manifest order and runtime canonical order are separately 
   await assert.rejects(engineResourceTreeIdentity({ ...manifest, schema: 2 }, measured), hasCode('ENGINE'));
 });
 
+
+import {projectBinding,launchUrl,readLaunchIntent,requireLaunchBinding,workshopBase,answerLaunchProbe,acceptsLaunchAck} from '../studio-launch-contract.mjs';
+const studioLaunchSource={projectId:'signal-frontier',repository:'https://github.com/example/game',commit:'a'.repeat(40),treeSha256:'b'.repeat(64),generation:3};
+test('Studio launch fragment carries mode and opaque binding, not repository URL',async()=>{
+  const binding=await projectBinding(studioLaunchSource);
+  const url=new URL(launchUrl('https://example.test/workshop/',{mode:'debug',binding}));
+  assert.equal(url.search,'');assert.ok(!url.href.includes('github.com'));
+  assert.deepEqual(readLaunchIntent(url.hash),{mode:'debug',binding});
+  await requireLaunchBinding(readLaunchIntent(url.hash),studioLaunchSource,'debug');
+});
+test('Studio launch refuses changed source, commit, project, repository and mode',async()=>{
+  const intent={mode:'play',binding:await projectBinding(studioLaunchSource)};
+  for(const candidate of [{...studioLaunchSource,treeSha256:'c'.repeat(64)},{...studioLaunchSource,commit:'c'.repeat(40)},{...studioLaunchSource,projectId:'other'},{...studioLaunchSource,repository:'https://github.com/example/other'}])
+    await assert.rejects(requireLaunchBinding(intent,candidate),/does not match/);
+  await assert.rejects(requireLaunchBinding(intent,studioLaunchSource,'debug'),/does not match/);
+  await requireLaunchBinding(intent,{...studioLaunchSource,generation:9},'play');
+});
+test('Studio malformed intents and unsafe workshop endpoints are refused',()=>{
+  for(const url of ['http://example.test/','https://user:pass@example.test/','https://example.test/?x=1','https://example.test/#x','https://example.test/workshop'])assert.throws(()=>workshopBase(url));
+  for(const hash of ['#oxceStudio=2&mode=play&binding='+ 'a'.repeat(64),'#oxceStudio=1&mode=hack&binding='+ 'a'.repeat(64),'#oxceStudio=1&mode=play&mode=debug&binding='+ 'a'.repeat(64),'#oxceStudio=1&mode=play&binding=bad'])assert.throws(()=>readLaunchIntent(hash));
+  assert.equal(readLaunchIntent(''),null);
+});
+test('Studio capability-port handshake rejects unready, stale and replayed replies',async()=>{
+  const intent={mode:'play',binding:await projectBinding(studioLaunchSource)};
+  const probe={type:'oxce.studio.probe/v1',...intent,challenge:crypto.randomUUID()};
+  assert.equal(acceptsLaunchAck(answerLaunchProbe(probe,intent,true),probe),true);
+  assert.equal(acceptsLaunchAck(answerLaunchProbe(probe,intent,false),probe),false);
+  assert.equal(acceptsLaunchAck(answerLaunchProbe(probe,null,true),probe),false);
+  assert.equal(acceptsLaunchAck(answerLaunchProbe(probe,{...intent,mode:'debug'},true),probe),false);
+  assert.equal(acceptsLaunchAck({...answerLaunchProbe(probe,intent,true),challenge:crypto.randomUUID()},probe),false);
+});
+
 test('offline readiness requires a controlling activated worker; late progress cannot regress ready', () => {
   const progress = { complete: 994, total: 994 };
   assert.equal(offlineStatus({ progress }), 'Preparing offline access · 994/994');

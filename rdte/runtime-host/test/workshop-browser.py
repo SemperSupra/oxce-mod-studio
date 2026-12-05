@@ -43,6 +43,17 @@ def run(site, evidence, chromium, native_reference):
     assert sha(reference) == '22039f50324a7fc276f14c8dc8c0322434f413b0fd6e522c170bcbca931c4dff', 'Native Options reference changed'
     assert not menu_signature(reference), 'Native Options reference must not match the main-menu oracle'
     evidence.mkdir(parents=True, exist_ok=True)
+    source=json.loads((site/'content/source-snapshot.json').read_text())
+    binding=sha(json.dumps(['oxce-studio-launch/v1',source['projectId'],source['repository'].rstrip('/'),source['commit'],source['treeSha256']],ensure_ascii=False,separators=(',',':')).encode())
+    bound_url='http://127.0.0.1:8765/#oxceStudio=1&mode=play&binding='+binding
+    # Separate-origin embedding probe; it tests the real workshop, not a VS Code host.
+    parent_dir=evidence/'embed-probe'
+    parent_dir.mkdir()
+    parent_html='''<!doctype html><meta charset="utf-8"><title>Studio launch protocol probe</title>
+<p id="ack">WAITING</p><iframe id="game" hidden title="Workshop" sandbox="allow-scripts allow-same-origin allow-downloads" allow="autoplay; fullscreen" width="1200" height="780"></iframe>
+<script>const frame=document.getElementById('game'),ack=document.getElementById('ack');const binding=__BINDING__;const bad=new URLSearchParams(location.search).has('bad');const expected=bad?'0'.repeat(64):binding;let port;frame.addEventListener('load',()=>{port?.close();const channel=new MessageChannel(),challenge=crypto.randomUUID();port=channel.port1;port.onmessage=e=>{const a=e.data;const ok=a?.type==='oxce.studio.result/v1'&&a.accepted===true&&a.mode==='play'&&a.binding===expected&&a.challenge===challenge;ack.textContent=ok?'ACCEPTED':'REFUSED';frame.hidden=!ok;port.close();};frame.contentWindow.postMessage({type:'oxce.studio.probe/v1',mode:'play',binding:expected,challenge},'http://127.0.0.1:8765',[channel.port2]);});frame.src='http://127.0.0.1:8765/#oxceStudio=1&mode=play&binding='+expected;</script>'''.replace('__BINDING__',json.dumps(binding))
+    (parent_dir/'index.html').write_text(parent_html)
+    parent_server=subprocess.Popen([sys.executable,'-m','http.server','8766','--bind','127.0.0.1','--directory',str(parent_dir)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     server = subprocess.Popen([sys.executable, "-m", "http.server", "8765", "--bind", "127.0.0.1",
                                "--directory", str(site)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     errors, console = [], []
@@ -60,8 +71,34 @@ def run(site, evidence, chromium, native_reference):
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.on("console", lambda message: console.append(message.text))
             try:
-                page.goto("http://127.0.0.1:8765/", wait_until="load")
+                wrong=context.new_page()
+                wrong.goto("http://127.0.0.1:8766/?bad=1",wait_until="load")
+                expect(wrong.locator("#ack")).to_have_text("REFUSED",timeout=60000)
+                expect(wrong.locator("#game")).to_be_hidden()
+                wrong.screenshot(path=str(evidence/"studio-mismatched-launch.png"))
+                wrong.close()
+                receipt["mismatchedLaunchRefused"]=True
+                embedded=context.new_page()
+                embedded.goto("http://127.0.0.1:8766/",wait_until="load")
+                expect(embedded.locator("#ack")).to_have_text("ACCEPTED",timeout=120000)
+                expect(embedded.locator("#game")).to_be_visible()
+                ef=embedded.frame_locator("#game")
+                expect(ef.locator("#project-name")).to_have_text("Signal Frontier",timeout=60000)
+                assert ef.locator("#prepare-stock").is_disabled(), "Embedded diagnostic gate was bypassed"
+                ef.locator("#allow-diagnostic").check()
+                ef.locator("#prepare-stock").click(timeout=60000)
+                ef.locator("#start-runtime").wait_for(state="visible",timeout=120000)
+                ef.locator("#start-runtime").click()
+                embedded_menu=until_frame(ef.locator("#canvas"),menu_signature)
+                (evidence/"embedded-stock-menu.png").write_bytes(embedded_menu)
+                embedded.screenshot(path=str(evidence/"embedded-workshop.png"))
+                receipt["embeddedBoundMenuSha256"]=sha(embedded_menu)
+                receipt["crossOriginLaunchAcknowledged"]=True
+                receipt["boundLaunch"]=binding
+                embedded.close()
+                page.goto(bound_url, wait_until="load")
                 expect(page.locator("#project-name")).to_have_text("Signal Frontier",timeout=60000)
+                expect(page.locator("#status")).to_contain_text("Studio requested stock OXCE",timeout=60000)
                 assert page.locator("#prepare-stock").is_disabled(), "Incomplete game admitted without diagnostic opt-in"
                 page.locator("#allow-diagnostic").check()
                 page.locator("#prepare-stock").click(timeout=60000)
@@ -132,6 +169,7 @@ def run(site, evidence, chromium, native_reference):
         (evidence/"workshop-qualification.json").write_text(json.dumps(receipt,indent=2)+"\n")
         (evidence/"browser-console.json").write_text(json.dumps(console,indent=2)+"\n")
         server.terminate()
+        parent_server.terminate()
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()

@@ -109,7 +109,7 @@ for (const name of ['index.mjs', 'indexeddb.mjs']) {
   const bytes = await safeRead(workspaceDir, name);
   adapter.push(await emit(`workspace/${name}`, bytes));
 }
-for (const name of ['index.html', 'app.mjs', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'runtime-host.mjs']) {
+for (const name of ['index.html', 'app.mjs', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'runtime-host.mjs', 'studio-launch-contract.mjs']) {
   await emit(name, await safeRead(sourceDir, name));
 }
 let studio;
