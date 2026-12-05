@@ -100,7 +100,7 @@ try{
   if(observed.config)await writeFile(`${evidence}/engine-${mode}-options.cfg`,observed.config);
   await page.close();
  }
- await writeFile(`${evidence}/browser-engine.json`,JSON.stringify({results},null,2));
+ await writeFile(`${evidence}/browser-engine.json`,JSON.stringify({schema:1,browser:browser.version(),driver:process.version,variant,results},null,2));
  const help=results[0],game=results[1];
  if(help.errors.length||help.observed.failure||help.observed.exit!==0||!help.observed.preRunExports||!help.observed.verifiedBlobImport||!help.observed.output.some(x=>x.includes('Usage: openxcom')))throw Error('Actual engine command-line/lifecycle did not pass');
  if(game.errors.length||game.observed.failure||!game.campaign?.manualSave||game.observed.exit!==0||!game.audio?.nonzero||!game.observed.log?.includes('OpenXcom started successfully!')||/\[(ERROR|FATAL)\]/.test(game.observed.log))throw Error('Actual engine diagnostic campaign/save/quit journey did not pass');

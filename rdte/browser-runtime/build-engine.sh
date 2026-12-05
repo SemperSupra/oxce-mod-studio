@@ -5,6 +5,7 @@ work=${1:?ABI working directory};work=$(cd "$work" && pwd)
 source "$work/emsdk/emsdk_env.sh"
 fetch(){ local repo=$1 commit=$2 folder=$3;mkdir -p "$folder";curl -fL --retry 2 --connect-timeout 20 --max-time 180 "https://github.com/$repo/archive/$commit.tar.gz" -o "$folder.tar.gz";tar -xzf "$folder.tar.gz" --strip-components=1 -C "$folder"; }
 fetch MeridianOXC/OpenXcom 668880bb756852f0734cfe92e438e400080a2f4d "$work/source/engine"
+bash "$adapter/check-save-precision.sh" "$work" "$work/source/engine"
 fetch libsdl-org/SDL_mixer 1a14d94ed4271e45435ecb5512d61792e1a42932 "$work/source/mixer"
 fetch libsdl-org/SDL_image 220be3fd43a85921138072ed847b7e4bc5ad163e "$work/source/image"
 fetch ferzkopp/SDL_gfx c99827422f775141a6bbc8668bdd730de2964be2 "$work/source/gfx"
@@ -50,7 +51,8 @@ cp "$work/source/engine/LICENSE.txt" "$work/dist/stock/licenses/OXCE.txt"
 for spec in 'sdl12:LICENSE.txt' 'mixer:COPYING' 'image:COPYING' 'gfx:LICENSE';do
  folder=${spec%%:*};file=${spec#*:};cp "$work/source/$folder/$file" "$work/dist/stock/licenses/$folder.txt"
 done
-cp "$adapter/"*.py "$adapter/"*.sh "$work/corresponding-source/adapter/"
+cp "$adapter/"*.py "$adapter/"*.sh "$adapter/"*.cpp "$adapter/"*.html "$adapter/"*.mjs "$adapter/"*.json "$adapter/"*.yml "$adapter/README.md" "$work/corresponding-source/adapter/"
+cp -a "$adapter/fixtures" "$work/corresponding-source/adapter/"
 cp -a "$work/source" "$work/corresponding-source/"
 if [ -d "$work/emsdk/upstream/emscripten/cache/ports" ];then cp -a "$work/emsdk/upstream/emscripten/cache/ports" "$work/corresponding-source/emscripten-ports";fi
 tar -czf "$work/dist/stock/corresponding-source.tar.gz" -C "$work/corresponding-source" .
