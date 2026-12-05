@@ -1,0 +1,35 @@
+{
+  "format": "oxce/native-windows-source-lock/v1",
+  "upstream": {
+    "repository": "MeridianOXC/OpenXcom",
+    "commit": "668880bb756852f0734cfe92e438e400080a2f4d",
+    "archive": "https://codeload.github.com/MeridianOXC/OpenXcom/tar.gz/668880bb756852f0734cfe92e438e400080a2f4d",
+    "verify_blobs": {
+      "src/OpenXcom.2010.vcxproj": "99f24ce438fdce696b37f77cb9ede550380620cc",
+      "src/Engine/Game.cpp": "f3533971d4892216f69f3576722a6c10efc14c88",
+      "src/main.cpp": "4fd8a1d4109626585515639d91da43d2fd96001a",
+      "LICENSE.txt": "20d40b6bceca3a6c0237d7455ebf1820aeff3680"
+    }
+  },
+  "modlab": {
+    "repository": "SemperSupra/oxce-mod-studio",
+    "commit": "b20106cd7adabf934db047ef61e903dbe32c308f",
+    "archive": "https://codeload.github.com/SemperSupra/oxce-mod-studio/tar.gz/b20106cd7adabf934db047ef61e903dbe32c308f",
+    "prefix": "rdte/portfolio-snapshot/modlab/",
+    "blobs": {
+      "src/CMakeLists.txt": "919378320a188def103045936327cfdae6e72754",
+      "src/Engine/CompileObserver.h": "b78f2d6b030ebc54de7020c61619f109bd12bdee",
+      "src/Engine/FileMap.cpp": "23a643406c9e0963d3ceb1b6c8262c33b78b2adf",
+      "src/Engine/FileMap.h": "c1d26d98d8a0bf4b0f99901ddf65de2021b5537c",
+      "src/Engine/Game.cpp": "2f6870db1ef5e3d2e4ca2e0759a5f068d14b1c34",
+      "src/main.cpp": "d8c99d2b3d4db95aa4fad8d77a19aa7facff9799"
+    }
+  },
+  "game_probe": {
+    "repository": "SemperSupra/oxce-mod-studio",
+    "run_id": 47525621415,
+    "artifact_id": 15934103735,
+    "artifact_name": "sf-source-stage",
+    "package_sha256": "57a5eb2fb8f69817afc8393c12e030063d2695f941319e464ffa7e6be3f2c81b"
+  }
+}
