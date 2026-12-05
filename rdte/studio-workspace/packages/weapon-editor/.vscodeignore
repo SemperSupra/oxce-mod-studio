@@ -1,0 +1,9 @@
+src/**
+test/**
+scripts/**
+node_modules/**
+dist/web-test.js
+dist/provider-web-test.js
+dist/public/**
+.out/**
+*.vsix
