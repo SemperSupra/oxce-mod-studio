@@ -1,0 +1,70 @@
+# Browser runtime host and source-bound content
+
+This package transports a Mod Studio project into the actual stock OXCE or
+ModLab WebAssembly runtime. It does not interpret OXCE rules, generate a
+substitute game, or include retail X-COM resources.
+
+`runtime-host.mjs` accepts a verified repository snapshot, the output of the
+project's existing source pipeline, and a separately identified engine build.
+It checks file hashes, the source-to-build binding, the engine version and
+resource roots before writing the Emscripten filesystem. Source, generated
+runtime data, saves, configuration and diagnostics remain separate. Changed
+source requires a new bound build; raw source never overwrites generated
+display rules from an older artifact.
+
+## Content build
+
+`build-content.mjs` runs the existing project pipeline only in an explicitly
+trusted executor. Supply a repository-relative source-file list from the
+actual checkout, exact origin and commit, and a new output directory outside
+source. It snapshots source before and after generation and refuses a changed
+working copy. `package-stage.py` verifies the pipeline's archive hash, member
+CRC, member count, paths and mappings before exposing immutable objects for
+browser fetches. The web manifests bind the actual snapshot, descriptor,
+pipeline receipt, original staged archive and projected file tree.
+
+The public experiment obtains the already-public Signal Frontier project at
+`af3f9ec846c5745f756ae6041ba5977e4116411d`; every archive member is checked against
+its Git blob identity. The build remains diagnostic exit **3** with mission
+source gate **BLOCKED**. Packaging preserves that result. The host refuses such
+content unless a caller explicitly selects diagnostic use.
+
+An imported source snapshot is not Git fetch/commit/push. This build executor
+is not a claim that the Python/Go/Node generators run in a browser. Those
+operations need their own real host connection and acceptance evidence.
+
+## Engine interface
+
+The engine factory exports `FS`, `ENV` and `callMain`, uses `noInitialRun`, and
+supports `preRun`, `onExit` and `onAbort`. The host mounts the complete staged
+game plus the selected engine's `data/common` and `data/standard` before startup.
+ModLab observer environment variables are set before its first observer lookup.
+The initial `callMain` return under Asyncify is not program completion; only
+the actual exit/abort callback ends a session. Call `start()` from a user
+gesture after the factory is ready so browser audio can start.
+
+Save files use the selected project save ID, outside mod source. The host
+captures actual native `.sav`/`.asav` bytes without modifying their contents.
+The persistence adapter must apply compare-and-swap writes against the selected
+save's previous hash. It must not silently overwrite another active session.
+The engine is the authority for save compatibility and rule interpretation.
+
+A ModLab exit code alone is insufficient debug evidence. The captured trace
+must be readable, have the selected correlation ID and contiguous sequence,
+and contain complete successful engine-load phase boundaries. Neither a
+successful load nor a complete trace establishes tactical gameplay or fun.
+
+## Evidence boundary
+
+The Node contract tests exercise integrity, stale-build refusal, state
+isolation and Asyncify lifecycle handling. Their filesystem/factory test
+doubles are explicitly **not engine evidence**. The public content job runs
+the real existing game generator and verifies its actual generated data.
+Browser engine execution, audio, input, saves across reload, PWA installation
+and desktop/browser parity must be qualified on their real targets.
+
+Emscripten interface references:
+
+- https://emscripten.org/docs/api_reference/module.html
+- https://emscripten.org/docs/porting/connecting_cpp_and_javascript/Interacting-with-code.html
+- https://emscripten.org/docs/tools_reference/settings_reference.html

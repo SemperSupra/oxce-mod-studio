@@ -1,0 +1,177 @@
+/* Contract tests only. Test doubles below are not engine or gameplay evidence. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sha256, fileTreeHash, prepareRuntime, relativePath, verifyFiles,
+  inspectCompileTrace, createRuntimeSession } from '../runtime-host.mjs';
+
+const encode = value => new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value));
+async function file(path, value) { const bytes = encode(value); return { path, bytes, sha256: await sha256(bytes) }; }
+const project = {
+  format: 'oxce-mod-studio/project/v0.1', id: 'fixture', name: 'Transport fixture',
+  repository: { origin: 'workspace', projectRoot: '.' },
+  build: { artifacts: { standalone: { archive: 'candidate.zip', receipt: 'receipt.json' } } },
+  runtime: { engineFamily: 'oxce', minimumExtendedVersion: '8.6', activeMaster: 'fixture',
+    content: { kind: 'staged-artifact', artifact: 'standalone', mappings: [
+      { from: 'data/AUTHORED', to: 'data/AUTHORED' },
+      { from: 'user/mods/fixture', to: 'user/mods/fixture' }] },
+    engineResourceRoots: ['data/common', 'data/standard'] },
+  state: { saveNamespace: 'fixture', storage: 'outside-source', saveSelection: 'explicit-save-id' },
+  resources: { retailGameDataRequired: false, allowedOrigins: ['engine-distribution', 'project-authored'] },
+};
+async function fixture() {
+  const descriptor = await file('modstudio.project.json', project);
+  const sourceFiles = [descriptor, await file('user/mods/fixture/Ruleset/display.rul', 'placeholder: raw')];
+  const snapshot = { projectId: 'fixture', repository: 'https://github.com/example/transport-fixture',
+    commit: 'a'.repeat(40), generation: 0, treeSha256: await fileTreeHash(sourceFiles), files: sourceFiles };
+  const stagedFiles = [await file('data/AUTHORED/palette.dat', 'authored'),
+    await file('user/mods/fixture/metadata.yml', 'id: fixture'),
+    await file('user/mods/fixture/Ruleset/display.rul', 'planet: generated')];
+  const pipelineReceipt = encode({ sourceArchiveSHA256: 'b'.repeat(64), sourceArchiveBytes: 123,
+    missionSourceGate: 'BLOCKED' });
+  const build = { format: 'oxce-mod-studio/runtime-content/v0.1', projectId: 'fixture',
+    source: { repository: snapshot.repository, commit: snapshot.commit, generation: 0, treeSha256: snapshot.treeSha256 },
+    projectSha256: descriptor.sha256, archive: { sha256: 'b'.repeat(64), size: 123 },
+    pipeline: { receiptSha256: await sha256(pipelineReceipt), exitCode: 3, missionSourceGate: 'BLOCKED' },
+    contentTreeSha256: await fileTreeHash(stagedFiles) };
+  const engineFiles = [await file('data/common/Language/Font.dat', 'engine-distributed-fixture')];
+  const wasmBinary = encode('transport-test-only-not-a-wasm-engine');
+  const engine = { variant: 'stock', version: '8.6.5', upstream: { repository: 'MeridianOXC/OpenXcom', commit: 'c'.repeat(40) },
+    wasmSha256: await sha256(wasmBinary), factorySha256: 'd'.repeat(64), resourceTreeSha256: await fileTreeHash(engineFiles) };
+  return { snapshot, build, pipelineReceipt, stagedFiles, engine, engineFiles,
+    saveId: 'campaign-one', runId: 'run-one', mode: 'play', allowDiagnostic: true, wasmBinary };
+}
+const hasCode = code => error => error.code === code;
+
+test('a staged artifact is bound to the exact source and generated content is retained', async () => {
+  const input = await fixture(), prepared = await prepareRuntime(input);
+  assert.equal(new TextDecoder().decode(prepared.files.find(f => f.path.endsWith('display.rul')).bytes), 'planet: generated');
+  assert.equal(prepared.receipt.diagnostic, true);
+  assert.equal(prepared.receipt.sourceGate, 'BLOCKED');
+  assert.equal(prepared.receipt.nativeGameplay, 'NOT_QUALIFIED_BY_LAUNCHER');
+  input.stagedFiles[0].bytes.fill(0);
+  assert.equal(new TextDecoder().decode(prepared.files.find(f => f.path.endsWith('palette.dat')).bytes), 'authored');
+});
+
+test('unbuilt edits cannot launch an old generated artifact', async () => {
+  const input = await fixture();
+  input.snapshot.files[1] = await file(input.snapshot.files[1].path, 'placeholder: changed');
+  input.snapshot.treeSha256 = await fileTreeHash(input.snapshot.files); input.snapshot.generation++;
+  await assert.rejects(prepareRuntime(input), hasCode('STALE_BUILD'));
+});
+
+test('an incomplete source gate remains a diagnostic boundary', async () => {
+  const input = await fixture(); input.allowDiagnostic = false;
+  await assert.rejects(prepareRuntime(input), hasCode('INCOMPLETE_GAME'));
+  input.allowDiagnostic = true; input.build.pipeline.exitCode = 1;
+  await assert.rejects(prepareRuntime(input), hasCode('BUILD'));
+});
+
+test('tampered source, staged data, receipt and engine resources fail independently', async () => {
+  for (const key of ['snapshot', 'stagedFiles', 'pipelineReceipt', 'engineFiles']) {
+    const input = await fixture();
+    if (key === 'snapshot') input.snapshot.files[1].bytes[0] ^= 1;
+    else if (key === 'pipelineReceipt') input.pipelineReceipt[0] ^= 1;
+    else input[key][0].bytes[0] ^= 1;
+    await assert.rejects(prepareRuntime(input), hasCode('HASH'));
+  }
+});
+
+test('project data cannot overwrite engine resources or state', async () => {
+  const input = await fixture();
+  input.stagedFiles.push(await file('user/fixture/_quick_.asav', 'not-source'));
+  input.build.contentTreeSha256 = await fileTreeHash(input.stagedFiles);
+  await assert.rejects(prepareRuntime(input), hasCode('BUILD'));
+  const other = await fixture(); other.engineFiles.push(await file('data/XCOM/retail.dat', 'outside-engine-resources'));
+  other.engine.resourceTreeSha256 = await fileTreeHash(other.engineFiles);
+  await assert.rejects(prepareRuntime(other), hasCode('ENGINE'));
+});
+
+test('portable file paths and collision rules protect every mount', async () => {
+  for (const name of ['', '/tmp/a', '../a', 'a/../b', 'a/./b', 'a//b', 'a/', 'a\\b', 'a:b', '.git/config',
+    'CON', 'NUL.txt', 'x. ', 'a\u0000b', 'a\nb']) assert.throws(() => relativePath(name));
+  assert.equal(relativePath('a'), 'a'); assert.equal(relativePath('Ruleset/11-display.rul'), 'Ruleset/11-display.rul');
+  await assert.rejects(verifyFiles([await file('A/b', '1'), await file('a/B', '2')]), hasCode('COLLISION'));
+  await assert.rejects(verifyFiles([await file('a', '1'), await file('a/b', '2')]), hasCode('COLLISION'));
+});
+
+test('save selection is explicit and cannot write mod or config paths', async () => {
+  const input = await fixture();
+  input.saveFiles = [await file('_quick_.asav', 'actual-native-format-is-engine-owned')];
+  assert.equal((await prepareRuntime(input)).saves.length, 1);
+  input.saveFiles = [await file('mods/fixture/metadata.yml', 'overwrite')];
+  await assert.rejects(prepareRuntime(input), hasCode('SAVE'));
+  delete input.saveId; await assert.rejects(prepareRuntime(input), hasCode('IDENTITY'));
+});
+
+test('stock cannot claim ModLab mode and an old engine is refused', async () => {
+  const input = await fixture(); input.mode = 'debug';
+  await assert.rejects(prepareRuntime(input), hasCode('MODE'));
+  input.engine.variant = 'modlab';
+  const prepared = await prepareRuntime(input);
+  assert.equal(prepared.environment.OXCE_CORRELATION_ID, input.runId);
+  input.engine.version = '8.5.99'; await assert.rejects(prepareRuntime(input), hasCode('ENGINE'));
+});
+
+function traceRows(correlation = 'run-one') {
+  return [{ schema: 1, sequence: 1, correlation_id: correlation, kind: 'phase-begin', phase: 'Game::loadMods' },
+    { schema: 1, sequence: 2, correlation_id: correlation, kind: 'phase-end', phase: 'Game::loadMods', outcome: 'success' }];
+}
+function traceBytes(rows) { return encode(rows.map(row => JSON.stringify(row)).join('\n') + '\n'); }
+test('a readable complete matching trace is distinct from loader exit status', () => {
+  assert.equal(inspectCompileTrace(traceBytes(traceRows()), 'run-one').completeLoaderTrace, true);
+  assert.throws(() => inspectCompileTrace(traceBytes(traceRows('other-run')), 'run-one'));
+  assert.throws(() => inspectCompileTrace(traceBytes(traceRows().slice(0, 1)), 'run-one'));
+  const rows = traceRows(); rows[1].sequence = 3;
+  assert.throws(() => inspectCompileTrace(traceBytes(rows), 'run-one'));
+  assert.throws(() => inspectCompileTrace(encode(''), 'run-one'));
+});
+
+function memoryFilesystemDouble() {
+  const files = new Map(), directories = new Set(['/']);
+  return {
+    files, mkdirTree(path) { directories.add(path); },
+    writeFile(path, bytes) { files.set(path, bytes.slice()); },
+    readFile(path) { if (!files.has(path)) throw Object.assign(new Error('missing'), { code: 'ENOENT' }); return files.get(path).slice(); },
+    readdir(path) { return ['.', '..', ...Array.from(files.keys()).filter(p => p.startsWith(path + '/') && !p.slice(path.length + 1).includes('/')).map(p => p.slice(path.length + 1))]; },
+    stat() { return { mode: 0o100644 }; }, isFile() { return true; },
+  };
+}
+test('Asyncify initial return is not completion; preRun precedes main and only onExit settles', async () => {
+  const input = await fixture(); input.engine.variant = 'modlab'; input.mode = 'validate';
+  const prepared = await prepareRuntime(input), FS = memoryFilesystemDouble();
+  let hooks, called = 0;
+  const factoryDouble = async options => {
+    hooks = options;
+    const module = { FS, ENV: { OXCE_VALIDATE_RULESETS: 'old' }, callMain(args) {
+      called++; assert.deepEqual(args, prepared.args);
+      assert.equal(module.ENV.OXCE_CORRELATION_ID, 'run-one');
+      assert.ok(FS.files.has('/runtime/user/mods/fixture/metadata.yml'));
+    } };
+    for (const hook of options.preRun) hook(module);
+    return module;
+  };
+  const session = await createRuntimeSession({ factory: factoryDouble, prepared, wasmBinary: input.wasmBinary });
+  assert.equal(session.state, 'ready'); session.start();
+  assert.equal(session.state, 'running'); assert.equal(called, 1);
+  assert.throws(() => session.start());
+  let done = false; session.finished.then(() => { done = true; });
+  await new Promise(resolve => setImmediate(resolve)); assert.equal(done, false);
+  FS.writeFile('/runtime/user/fixture/_quick_.asav', encode('native-save-fixture'));
+  FS.writeFile('/runtime/diagnostics/compile.jsonl', traceBytes(traceRows()));
+  hooks.onExit(0);
+  const result = await session.finished;
+  assert.equal(session.state, 'exited'); assert.equal(result.exitCode, 0);
+  assert.equal(result.saves[0].path, '_quick_.asav'); assert.equal(result.traceInspection.completeLoaderTrace, true);
+});
+
+test('a zero exit with missing observer output is not successful debugging evidence', async () => {
+  const input = await fixture(); input.engine.variant = 'modlab'; input.mode = 'validate';
+  const prepared = await prepareRuntime(input), FS = memoryFilesystemDouble();
+  let hooks;
+  const session = await createRuntimeSession({ prepared, wasmBinary: input.wasmBinary,
+    factory: async options => { hooks = options; const module = { FS, ENV: {}, callMain() {} };
+      options.preRun.forEach(hook => hook(module)); return module; } });
+  session.start(); hooks.onExit(0);
+  const result = await session.finished;
+  assert.equal(session.state, 'failed'); assert.match(result.traceError, /readable trace/);
+});
