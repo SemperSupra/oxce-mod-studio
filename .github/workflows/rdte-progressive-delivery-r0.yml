@@ -14,5 +14,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: node --version && node --test rdte/progressive-delivery/delivery.test.mjs
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: node --version && node --test rdte/progressive-delivery/delivery.test.mjs rdte/progressive-delivery/shell-worker.smoke.test.mjs
       - run: CHROME=$(command -v google-chrome || command -v chromium) node rdte/progressive-delivery/browser.mjs
