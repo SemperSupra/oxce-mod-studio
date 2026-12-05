@@ -1,0 +1,64 @@
+name: Actual shared stock and ModLab browser campaign
+on:
+  pull_request:
+    paths:
+      - 'rdte/dual-runtime-workshop/**'
+      - '.github/workflows/dual-runtime-workshop.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  dual-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Build exact original game and preserve diagnostic gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 rdte/runtime-host/prepare-example.py "$RUNNER_TEMP/dual-source" --commit d9f00356aa0e1e18935ca246ac3aa05babf3206b
+          set +e
+          node rdte/runtime-host/build-content.mjs --project-root "$RUNNER_TEMP/dual-source/project" --source-list "$RUNNER_TEMP/dual-source/source-list.json" --repository https://github.com/SemperSupra/oxce-mod-studio --commit d9f00356aa0e1e18935ca246ac3aa05babf3206b --out "$RUNNER_TEMP/dual-content" --trust-project yes
+          rc=$?
+          set -e
+          test "$rc" = 3
+          test ! -e "$RUNNER_TEMP/dual-content/pipeline/signal-frontier-mission-source.zip"
+      - name: Assemble both exact compiled runtimes with existing packager
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 rdte/dual-runtime-workshop/assemble.py rdte/runtime-host "$RUNNER_TEMP/dual-content/content" "$RUNNER_TEMP/dual-app"
+      - name: Install pinned browser test dependencies
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          npx playwright install --with-deps chromium
+      - name: Play, switch to ModLab, validate and reopen stock campaign
+        env:
+          PWA_DIRECTORY: ${{ runner.temp }}/dual-app/site
+          EVIDENCE_DIR: ${{ runner.temp }}/dual-evidence
+          RUNTIME_HOST_DIRECTORY: rdte/runtime-host
+        run: node rdte/dual-runtime-workshop/probe.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: dual-runtime-workshop-evidence
+          path: |
+            ${{ runner.temp }}/dual-evidence/
+            ${{ runner.temp }}/dual-app/assembly-inputs.json
+            ${{ runner.temp }}/dual-content/content/game-build.json
+          retention-days: 30
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dual-runtime-qualified-workshop-candidate
+          path: ${{ runner.temp }}/dual-app/site/
+          retention-days: 30
+          if-no-files-found: error
