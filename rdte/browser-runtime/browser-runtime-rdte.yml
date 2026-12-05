@@ -72,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/example-source"
-          curl -fL --retry 2 --max-time 180 https://github.com/SemperSupra/oxce-mod-studio/archive/af3f9ec846c5745f756ae6041ba5977e4116411d.tar.gz -o "$RUNNER_TEMP/example-source.tar.gz"
+          curl -fL --retry 2 --max-time 180 https://github.com/SemperSupra/oxce-mod-studio/archive/d9f00356aa0e1e18935ca246ac3aa05babf3206b.tar.gz -o "$RUNNER_TEMP/example-source.tar.gz"
           tar -xzf "$RUNNER_TEMP/example-source.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/example-source"
           export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOWORK=off GOENV=off GOFLAGS=''
           cd "$RUNNER_TEMP/example-source/rdte/portfolio-snapshot/signal-frontier"
@@ -83,21 +83,42 @@ jobs:
           test "$rc" = 0 || test "$rc" = 3
           printf '%s\n' "$rc" > "$RUNNER_TEMP/wasm/evidence/game-source-exit.txt"
           cd "$GITHUB_WORKSPACE"
-          python3 rdte/browser-runtime/stage-smoke.py "$RUNNER_TEMP/wasm" "$RUNNER_TEMP/example-stage"
+          python3 rdte/browser-runtime/stage-smoke.py "$RUNNER_TEMP/wasm" "$RUNNER_TEMP/example-stage" d9f00356aa0e1e18935ca246ac3aa05babf3206b
           cp rdte/browser-runtime/engine-smoke.html "$RUNNER_TEMP/wasm/dist/"
-      - name: Execute stock engine command line and diagnostic startup in Chromium
+      - name: Execute stock campaign, native save portability and normal menus in Chromium
         env:
           EVIDENCE_DIR: ${{ runner.temp }}/wasm/evidence
         run: |
           python3 -m http.server 8080 --bind 127.0.0.1 --directory "$RUNNER_TEMP/wasm/dist" > "$RUNNER_TEMP/wasm/evidence/engine-server.log" 2>&1 &
           node rdte/browser-runtime/browser-engine.mjs
-      - name: Compile the same platform with the existing native ModLab observer
+      - name: Recover immutable compiled ModLab package
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: browser-modlab-compiled-package
+          run-id: 47531090860
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/previous-modlab
+      - name: Verify the prior ModLab package and exact observer/compiler inputs
+        id: reuse-modlab
+        run: |
+          if python3 rdte/browser-runtime/verify-modlab-reuse.py "$RUNNER_TEMP/previous-modlab" "$RUNNER_TEMP/wasm" "$RUNNER_TEMP/example-source/rdte/portfolio-snapshot/modlab"; then
+            echo 'reused=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'reused=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Compile the existing native ModLab observer only when required
         id: modlab-build
         env:
           OXCE_PLATFORM_COMMIT: ${{ github.event.pull_request.head.sha }}
         run: |
           set -o pipefail
-          bash rdte/browser-runtime/build-modlab.sh "$RUNNER_TEMP/wasm" "$RUNNER_TEMP/example-source/rdte/portfolio-snapshot/modlab" 2>&1 | tee "$RUNNER_TEMP/wasm/evidence/modlab-build.log"
+          if [ '${{ steps.reuse-modlab.outputs.reused }}' != 'true' ]; then
+            mkdir -p "$RUNNER_TEMP/modlab-source"
+            curl -fL --retry 2 --max-time 180 https://github.com/SemperSupra/oxce-mod-studio/archive/af3f9ec846c5745f756ae6041ba5977e4116411d.tar.gz -o "$RUNNER_TEMP/modlab-source.tar.gz"
+            tar -xzf "$RUNNER_TEMP/modlab-source.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/modlab-source"
+            bash rdte/browser-runtime/build-modlab.sh "$RUNNER_TEMP/wasm" "$RUNNER_TEMP/modlab-source/rdte/portfolio-snapshot/modlab" 2>&1 | tee "$RUNNER_TEMP/wasm/evidence/modlab-build.log"
+          fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always() && steps.modlab-build.outcome == 'success'
         with:

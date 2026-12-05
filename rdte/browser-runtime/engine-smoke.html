@@ -7,7 +7,7 @@ const log=(s)=>{__output.push(String(s));document.querySelector('#log').textCont
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
 try{
  const params=new URL(location.href).searchParams,mode=params.get('mode')||'game',variant=params.get('variant')||'stock';
- if(!['stock','modlab'].includes(variant)||!['help','game','validate','invalid'].includes(mode))throw Error('Unknown experiment');
+ if(!['stock','modlab'].includes(variant)||!['help','game','load','menu-load','quit','validate','invalid'].includes(mode))throw Error('Unknown experiment');
  if(['validate','invalid'].includes(mode)&&variant!=='modlab')throw Error('Validation requires ModLab');
  const identity=await (await fetch(`./${variant}/runtime-engine.json`)).json();
  const wasm=new Uint8Array(await (await fetch(`./${variant}/openxcom.wasm`)).arrayBuffer());
@@ -24,6 +24,12 @@ try{
   for(let i=0;i<__input.files.length;i+=16){
    const chunk=await Promise.all(__input.files.slice(i,i+16).map(async f=>{const bytes=new Uint8Array(await (await fetch('./'+f.url)).arrayBuffer());if(bytes.length!==f.size||await hash(bytes)!==f.sha256)throw Error('Input digest differs: '+f.path);return {...f,bytes}}));files.push(...chunk);
   }
+  if(['load','menu-load'].includes(mode)){
+   const fixture=__input.nativeSave,bytes=new Uint8Array(await (await fetch('./'+fixture.url)).arrayBuffer());
+   if(bytes.length!==fixture.size||await hash(bytes)!==fixture.sha256)throw Error('Native save fixture differs');
+   files.push({path:'user/signal-frontier/incoming.asav',bytes});
+   globalThis.__nativeFixture={...fixture,importedPath:'/runtime/user/signal-frontier/incoming.asav'};
+  }
  }
  globalThis.__runtime=await createOpenXcom({canvas:document.querySelector('#canvas'),noInitialRun:true,wasmBinary:wasm,
   locateFile:p=>new URL('./'+variant+'/'+p,location.href).href,print:log,printErr:s=>log('stderr: '+s),
@@ -37,6 +43,6 @@ try{
   }],
   onExit:code=>{globalThis.__exit=code},onAbort:e=>{globalThis.__failure=String(e)} });
  globalThis.__identity=identity;document.querySelector('#start').disabled=false;
- document.querySelector('#start').onclick=()=>{document.querySelector('#start').disabled=true;document.querySelector('#canvas').focus();try{__runtime.callMain(mode==='help'?['-help']:['-data','/runtime/data/','-user','/runtime/user/','-config','/runtime/config/']);}catch(e){if(__exit===null)__failure=String(e)}};
+ document.querySelector('#start').onclick=()=>{document.querySelector('#start').disabled=true;document.querySelector('#canvas').focus();try{const args=mode==='help'?['-help']:['-data','/runtime/data/','-user','/runtime/user/','-config','/runtime/config/'];if(mode==='load')args.push('-load','incoming.asav');__runtime.callMain(args);}catch(e){if(__exit===null)__failure=String(e)}};
 }catch(e){__failure=String(e);log(__failure)}
 </script>
