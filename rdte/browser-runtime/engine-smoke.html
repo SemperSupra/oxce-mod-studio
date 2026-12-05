@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><title>Stock OXCE browser qualification</title>
+<style>body{margin:8px;font:14px system-ui}canvas{display:block;width:640px;height:400px;image-rendering:pixelated;background:black}pre{max-height:180px;overflow:auto}</style>
+<button id="start" disabled>Start real engine</button><canvas id="screen" width="640" height="400" tabindex="0"></canvas><pre id="log"></pre>
+<script type="module">
+import createOpenXcom from './stock/openxcom.mjs';
+globalThis.__output=[];globalThis.__failure=null;globalThis.__exit=null;
+const log=(s)=>{__output.push(String(s));document.querySelector('#log').textContent=__output.join('\n')};
+const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
+try{
+ const mode=new URL(location.href).searchParams.get('mode')||'game';
+ const identity=await (await fetch('./stock/runtime-engine.json')).json();
+ const wasm=new Uint8Array(await (await fetch('./stock/openxcom.wasm')).arrayBuffer());
+ if(await hash(wasm)!==identity.wasmSha256)throw Error('WASM digest differs');
+ const factoryBytes=await (await fetch('./stock/openxcom.mjs')).arrayBuffer();
+ if(await hash(factoryBytes)!==identity.factorySha256)throw Error('Factory digest differs');
+ const files=[];
+ if(mode==='game'){
+  globalThis.__input=await (await fetch('./smoke-input.json')).json();
+  for(let i=0;i<__input.files.length;i+=16){
+   const chunk=await Promise.all(__input.files.slice(i,i+16).map(async f=>{const bytes=new Uint8Array(await (await fetch('./'+f.url)).arrayBuffer());if(bytes.length!==f.size||await hash(bytes)!==f.sha256)throw Error('Input digest differs: '+f.path);return {...f,bytes}}));files.push(...chunk);
+  }
+ }
+ globalThis.__runtime=await createOpenXcom({canvas:document.querySelector('#screen'),noInitialRun:true,wasmBinary:wasm,
+  locateFile:p=>new URL('./stock/'+p,location.href).href,print:log,printErr:s=>log('stderr: '+s),
+  preRun:[m=>{if(!m.FS||!m.ENV)throw Error('FS/ENV unavailable before native main');globalThis.__preRunExports=true;
+   for(const p of ['/runtime/data','/runtime/user/mods','/runtime/user/signal-frontier','/runtime/config','/runtime/diagnostics'])m.FS.mkdirTree(p);
+   for(const f of files){const path='/runtime/'+f.path;m.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));m.FS.writeFile(path,f.bytes)}
+   m.FS.writeFile('/runtime/config/options.cfg','mods:\n  - id: signal-frontier\n    active: true\noptions:\n  mute: false\n  playIntro: false\n  lazyLoadResources: true\n  displayWidth: 640\n  displayHeight: 400\n  fullscreen: false\n  geoscapeScale: 0\n  customInitialBase: false\n');m.ENV.LANG='en_US.UTF-8';}],
+  onExit:code=>{globalThis.__exit=code},onAbort:e=>{globalThis.__failure=String(e)} });
+ globalThis.__identity=identity;document.querySelector('#start').disabled=false;
+ document.querySelector('#start').onclick=()=>{document.querySelector('#start').disabled=true;document.querySelector('#screen').focus();try{__runtime.callMain(mode==='help'?['-help']:['-data','/runtime/data/','-user','/runtime/user/','-config','/runtime/config/']);}catch(e){if(__exit===null)__failure=String(e)}};
+}catch(e){__failure=String(e);log(__failure)}
+</script>

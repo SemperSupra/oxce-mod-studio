@@ -13,6 +13,9 @@ names=set(re.findall(r'DECLSPEC12[\s\S]{0,150}?SDLCALL\s+(SDL_[A-Za-z0-9_]+)\s*\
 names.update('SDL_'+n for n in re.findall(r'SDL20_SYM_PASSTHROUGH\s*\(\s*[^,]+,\s*(\w+),',symbols))
 # Upstream defines these twelve RWops exports through token-pasting macros.
 names.update('SDL_'+operation+endian+str(bits) for operation in ('Read','Write') for endian in ('LE','BE') for bits in (16,32,64))
+# The stock engine implements these SDL2-shaped helpers over SDL1 RWops.
+# Their names must not collide with actual SDL2 exports in the same wasm.
+names.update(('SDL_ReadU8','SDL_RWsize','SDL_LoadFile_RW'))
 assert len(names)>200
 prefix='/* Static SDL1-to-SDL2 browser adapter; generated from upstream exports. */\n#pragma once\n'
 prefix+=''.join('#define '+n+' OXCE12_'+n[4:]+'\n' for n in sorted(names))
