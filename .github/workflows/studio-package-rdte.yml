@@ -1,0 +1,83 @@
+name: Studio packaged browser and source edit qualification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/studio-package-rdte.yml'
+      - 'rdte/studio-package/**'
+permissions:
+  contents: read
+concurrency:
+  group: studio-package-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  package-and-browser:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: 1df4de768002db893b17845d65c8e0de5c08c9d8
+          path: .out/sf-source
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+      - name: Build exact locked package and require archive verification
+        working-directory: rdte/studio-package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .out/evidence .out/fixture .out/vsix
+          node --version > .out/evidence/node-version.txt
+          npm --version > .out/evidence/npm-version.txt
+          git rev-parse HEAD > .out/evidence/public-source-commit.txt
+          npm ci --ignore-scripts --no-audit --no-fund > .out/evidence/npm-ci.log 2>&1
+          npm run package:vsix > .out/evidence/package.log 2>&1
+          python3 scripts/verify-vsix-package.py dist/oxce-mod-studio-0.0.1.vsix . > .out/evidence/archive-verification.json
+          cp dist/oxce-mod-studio-0.0.1.vsix .out/evidence/
+          cp ../../.out/sf-source/rdte/portfolio-snapshot/signal-frontier/user/mods/signal-frontier/Ruleset/10-core.rul .out/fixture/
+          sha256sum .out/fixture/10-core.rul > .out/evidence/fixture-sha256.txt
+          python3 - <<'PY'
+          import pathlib,hashlib,subprocess,json,zipfile
+          out=pathlib.Path('dist/oxce-mod-studio-0.0.1.vsix')
+          before=hashlib.sha256(out.read_bytes()).hexdigest()
+          sentinel=pathlib.Path('unexpected-runtime.txt')
+          assert not sentinel.exists()
+          try:
+              sentinel.write_text('PUBLIC SAFE PACKAGE BOUNDARY CONTROL\n')
+              r=subprocess.run(['node','scripts/package-vsix.mjs'],capture_output=True,text=True)
+              pathlib.Path('.out/evidence/negative-build.log').write_text(r.stdout+r.stderr)
+              assert r.returncode!=0
+              assert hashlib.sha256(out.read_bytes()).hexdigest()==before
+              assert not list(pathlib.Path('.out').glob('vsix-*'))
+              pathlib.Path('.out/evidence/package-negative.json').write_text(json.dumps({
+                  'unexpected_file_refused':True,'previous_verified_vsix_preserved':True,
+                  'temporary_candidate_removed':True,'retained_vsix_sha256':before},indent=2)+'\n')
+          finally:
+              sentinel.unlink(missing_ok=True)
+          with zipfile.ZipFile(out) as z:
+              assert z.testzip() is None
+              z.extractall('.out/vsix')
+          PY
+          npm run build:web-test > .out/evidence/test-bundle.log 2>&1
+          git archive --format=zip --prefix=studio-source/ -o .out/evidence/studio-source.zip HEAD rdte/studio-package .github/workflows/studio-package-rdte.yml
+      - name: Actual packaged extension, browser inspector edit and stale refusal
+        working-directory: rdte/studio-package
+        shell: bash
+        run: |
+          set -euo pipefail
+          export STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          "$STUDIO_CHROMIUM" --version > .out/evidence/browser-version.txt
+          node scripts/host-smoke.cjs > .out/evidence/actual-browser-host.log 2>&1
+          sha256sum .out/fixture/10-core.rul > .out/evidence/fixture-after-sha256.txt
+          cmp .out/evidence/fixture-sha256.txt .out/evidence/fixture-after-sha256.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: studio-verified-package-browser
+          path: rdte/studio-package/.out/evidence/
+          retention-days: 30
