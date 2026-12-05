@@ -131,6 +131,7 @@ async function main() {
   await page.screenshot({path:path.join(evidence,'shared-source-edited.png'),animations:'disabled'});
   await page.reload();
   await page.waitForFunction(async()=>{try{return Boolean(await (await import('/studio/main.mjs')).ready);}catch{return false;}},null,{timeout:90000});
+  await page.locator('.monaco-editor .view-lines').first().waitFor({state:'visible',timeout:30000});
   await command('oxceModStudio.openWeaponEditor');
   let persisted;
   for(let n=0;n<200;n++){for(const f of page.frames()){const c=f.locator('input[data-field="accuracySnap"]');if(await c.count()){persisted=c;break;}}if(persisted)break;await new Promise(r=>setTimeout(r,100));}
