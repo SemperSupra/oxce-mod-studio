@@ -1,0 +1,130 @@
+name: Progressive actual OXCE workshop R1
+on:
+  pull_request:
+    paths:
+      - 'rdte/progressive-delivery/**'
+      - '.github/workflows/progressive-workshop-r1.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: progressive-workshop-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  stock-workshop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: 732e30b09fd351eaf63ff6e3465b33bd19b50ea3
+          path: .out/host
+          sparse-checkout: rdte/runtime-host
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: a5c41bff9cf2db8bc349ce7913d6d93d0b81528d
+          path: .out/studio-adapter
+          sparse-checkout: rdte/studio-workspace/packages/repository-workspace/src
+      - name: Obtain exact previously measured stock WASM package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47528612534
+          name: browser-stock-compiled-package
+          path: ${{ runner.temp }}/stock-wasm
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Obtain measured native Options screen reference
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47531936203
+          name: stock-options-menus
+          path: ${{ runner.temp }}/native-options
+      - name: Build exact repaired public Signal Frontier revision
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/workshop-evidence"
+          printf '%s  %s\n' 22039f50324a7fc276f14c8dc8c0322434f413b0fd6e522c170bcbca931c4dff "$RUNNER_TEMP/native-options/options-01-video.png" | sha256sum -c
+          python3 .out/host/rdte/runtime-host/prepare-example.py "$RUNNER_TEMP/workshop-source" --commit 29955300c95a9ffb9f3d68f03b285236da2171e3
+          set +e
+          node .out/host/rdte/runtime-host/build-content.mjs \
+            --project-root "$RUNNER_TEMP/workshop-source/project" \
+            --source-list "$RUNNER_TEMP/workshop-source/source-list.json" \
+            --repository https://github.com/SemperSupra/oxce-mod-studio \
+            --commit 29955300c95a9ffb9f3d68f03b285236da2171e3 --out "$RUNNER_TEMP/workshop-content" --trust-project yes
+          rc=$?
+          set -e
+          test "$rc" = 3
+          test ! -e "$RUNNER_TEMP/workshop-content/pipeline/signal-frontier-mission-source.zip"
+          cp "$RUNNER_TEMP/workshop-source/example-source-receipt.json" "$RUNNER_TEMP/workshop-evidence/"
+          cp "$RUNNER_TEMP/workshop-content/content/game-build.json" "$RUNNER_TEMP/workshop-evidence/"
+          cp "$RUNNER_TEMP/workshop-content/content/source-snapshot.json" "$RUNNER_TEMP/workshop-evidence/"
+          python3 - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'workshop-content/content'
+          source=json.loads((p/'source-snapshot.json').read_text())
+          build=json.loads((p/'game-build.json').read_text())
+          assert source['commit']=='29955300c95a9ffb9f3d68f03b285236da2171e3'
+          assert build['source']['commit']==source['commit']
+          assert build['archive']['sha256']=='f5a5de165560a8b3fba1e9a5e7f2a6176b7f56cdbfdbd30203e1d12741065ca0'
+          assert build['pipeline']['exitCode']==3 and build['pipeline']['missionSourceGate']=='BLOCKED'
+          assert len(build['files'])==96
+          PY
+      - name: Verify measured input manifests and assemble actual workshop
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/workshop-evidence"
+          engine="$RUNNER_TEMP/stock-wasm"
+          content="$RUNNER_TEMP/workshop-content/content"
+          printf '%s  %s\n' ca3355276f82c20ad90503b1a2b36800d69e624fa9bd4c135e5cfdb5639d3dea "$engine/runtime-engine.json" | sha256sum -c
+          python3 - <<'PY'
+          import json, os, pathlib
+          tmp=pathlib.Path(os.environ["RUNNER_TEMP"])
+          config={"contentDirectory":str(tmp/"workshop-content/content"),
+                  "workspaceAdapterDirectory":str(pathlib.Path.cwd()/".out/studio-adapter/rdte/studio-workspace/packages/repository-workspace/src"),
+                  "engineDirectories":[str(tmp/"stock-wasm")],
+                  "outputDirectory":str(tmp/"workshop"),
+                  "allowDiagnostic":True}
+          (tmp/"workshop-config.json").write_text(json.dumps(config))
+          PY
+          node .out/host/rdte/runtime-host/package-app.mjs "$RUNNER_TEMP/workshop-config.json" | tee "$RUNNER_TEMP/workshop-evidence/package.json"
+          cp "$RUNNER_TEMP/workshop/release.json" "$RUNNER_TEMP/workshop-evidence/"
+          cp -a .out/host/rdte/runtime-host "$RUNNER_TEMP/progressive-host"
+          node rdte/progressive-delivery/overlay.mjs source "$RUNNER_TEMP/progressive-host"
+          python3 - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          config=json.loads((p/'workshop-config.json').read_text())
+          config['outputDirectory']=str(p/'progressive-workshop')
+          (p/'progressive-config.json').write_text(json.dumps(config))
+          PY
+          node "$RUNNER_TEMP/progressive-host/package-app.mjs" "$RUNNER_TEMP/progressive-config.json"
+          node rdte/progressive-delivery/overlay.mjs package "$RUNNER_TEMP/progressive-workshop" | tee "$RUNNER_TEMP/workshop-evidence/progressive-layout.json"
+      - name: Real browser main menu, pointer input and offline reopen
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check playwright==1.51.0 pillow==11.1.0
+          chrome="$(command -v google-chrome || command -v chromium)"
+          "$chrome" --version | tee "$RUNNER_TEMP/workshop-evidence/chromium-version.txt"
+          python3 rdte/progressive-delivery/real-workshop.py "$RUNNER_TEMP/workshop" "$RUNNER_TEMP/progressive-workshop" "$RUNNER_TEMP/workshop-evidence" "$chrome" "$RUNNER_TEMP/native-options/options-01-video.png" .out/host/rdte/runtime-host/test/workshop-browser.py
+      - name: Preserve browser observations and first failures
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: progressive-workshop-evidence
+          path: ${{ runner.temp }}/workshop-evidence/
+          retention-days: 30
