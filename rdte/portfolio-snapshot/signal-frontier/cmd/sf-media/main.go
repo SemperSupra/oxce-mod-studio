@@ -121,8 +121,8 @@ func outputs() map[string][]byte {
 		"multiplayer/sf-globe-markers.png":    globeMarkersPNG(),
 		"multiplayer/sf-expedition-ended.png": quietPanelPNG(),
 		"multiplayer/sf-kneel-button.png":     stancePNG(),
-		"multiplayer/sf-tiny-ranks.png":       draw(42, 7, "ranks"),
-		"multiplayer/sf-touch-controls.png":   draw(320, 24, "touch"),
+		"multiplayer/sf-tiny-ranks.png":       tinyRanksPNG(),
+		"multiplayer/sf-touch-controls.png":   touchControlsPNG(),
 		"multiplayer/sf-survey-paperdoll.png": draw(320, 200, "paperdoll"),
 		"multiplayer/sf-relay-indicator.png":  draw(32, 32, "relay"),
 								}
