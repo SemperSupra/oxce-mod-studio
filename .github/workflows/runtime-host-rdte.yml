@@ -6,13 +6,14 @@ on:
       - '.github/workflows/runtime-host-rdte.yml'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: runtime-host-${{ github.event.pull_request.number }}
   cancel-in-progress: false
 jobs:
   bound-content:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -43,7 +44,7 @@ jobs:
             --project-root "$RUNNER_TEMP/example-source/project" \
             --source-list "$RUNNER_TEMP/example-source/source-list.json" \
             --repository https://github.com/SemperSupra/oxce-mod-studio \
-            --commit af3f9ec846c5745f756ae6041ba5977e4116411d \
+            --commit d9f00356aa0e1e18935ca246ac3aa05babf3206b \
             --out "$RUNNER_TEMP/web-content" --trust-project yes
           result=$?
           set -e
@@ -51,6 +52,36 @@ jobs:
           test ! -e "$RUNNER_TEMP/web-content/pipeline/signal-frontier-mission-source.zip"
           test ! -e "$RUNNER_TEMP/web-content/source-execution/user/mods/signal-frontier/unlisted-build-input.txt"
           node rdte/runtime-host/test/verify-built-content.mjs "$RUNNER_TEMP/web-content/content"
+      - name: Assemble actual measured engine and workspace adapter
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 rdte/runtime-host/test/prepare-browser-app.py "$RUNNER_TEMP/web-content/content" "$RUNNER_TEMP/pwa-qualification"
+      - name: Install browser qualification dependencies
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          npx playwright install --with-deps chromium
+      - name: Exercise actual PWA campaign, audio, settings, offline restore and source refusal
+        env:
+          PWA_DIRECTORY: ${{ runner.temp }}/pwa-qualification/site
+          EVIDENCE_DIR: ${{ runner.temp }}/pwa-evidence
+        run: node rdte/runtime-host/test/browser-app.mjs
+      - name: Preserve actual PWA evidence and first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: browser-toolchain-qualification
+          path: |
+            ${{ runner.temp }}/pwa-evidence/
+            ${{ runner.temp }}/pwa-qualification/assembly-inputs.json
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Retain the assembled PWA only after its real browser gate
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: browser-toolchain-assembled-site
+          path: ${{ runner.temp }}/pwa-qualification/site/
+          retention-days: 30
+          if-no-files-found: error
       - name: Retain source binding, raw pipeline evidence and immutable content
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

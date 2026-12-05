@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101d22">
   <meta name="description" content="Play, inspect and create original OXCE games from one Mod Studio project.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
-  <title>OXCE Workshop</title>
+  <title>OXCE Toolchain</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -14,7 +14,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./"><img src="./icon.svg" width="34" height="34" alt=""><span>OXCE <strong>Workshop</strong></span></a>
+    <a class="brand" href="./"><img src="./icon.svg" width="34" height="34" alt=""><span>OXCE <strong>Toolchain</strong></span></a>
     <span id="offline-state" class="connection">Connecting</span>
   </header>
   <main>
@@ -46,7 +46,7 @@
         <details class="diagnostics"><summary>Run details and troubleshooting</summary><p id="session-detail" class="subtle">No engine has been started.</p><div class="button-row"><button id="export-diagnostics" class="text-button" disabled>Download diagnostics</button></div><pre id="log" aria-label="Engine output"></pre></details>
       </section>
     </div>
-    <footer><span>Engine resources + original project assets.</span><span id="native-downloads"></span></footer>
+    <footer><span>Engine resources + original project assets.</span><span id="source-downloads" aria-label="Source downloads"></span><span id="native-downloads" aria-label="Installable downloads"></span></footer>
   </main>
 </body>
 </html>

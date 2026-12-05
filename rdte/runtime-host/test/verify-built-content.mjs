@@ -30,7 +30,7 @@ assert.equal(receipt.sourceArchiveBytes, build.archive.size);
 assert.equal(receipt.missionSourceGate, build.pipeline.missionSourceGate);
 assert.equal(build.pipeline.exitCode, 3);
 assert.equal(receipt.missionSourceGate, 'BLOCKED');
-assert.equal(build.archive.sha256, '57a5eb2fb8f69817afc8393c12e030063d2695f941319e464ffa7e6be3f2c81b');
+assert.equal(build.archive.sha256, 'ee79622513430605c5d4ee7575d60caf6300877eee43f7d2e93ff4ad67a4dd32');
 assert.equal(staged.length, 96);
 const displayPath = 'user/mods/signal-frontier/Ruleset/11-display.rul';
 assert.notEqual(source.find(file => file.path === displayPath).sha256, staged.find(file => file.path === displayPath).sha256);

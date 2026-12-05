@@ -96,7 +96,6 @@ export async function fileTreeHash(files) {
   const pairs = files.map(file => [file.path, file.sha256]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
   return sha256(encoder.encode(JSON.stringify(pairs)));
 }
-
 /** Verify the measured schema-1 producer's ordered resource digest, then derive
  * the runtime's canonical sorted-path identity from the same verified bytes.
  * Never reinterpret an unverified producer digest as the canonical digest.
@@ -167,7 +166,7 @@ export function readProject(bytes) {
 
 /** Prepare and verify an immutable launch input before creating any runtime. */
 export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedFiles, engine, engineFiles,
-  saveFiles = [], saveId, runId, mode = 'play', allowDiagnostic = false }) {
+  saveFiles = [], preferencesFile = null, saveId, runId, mode = 'play', allowDiagnostic = false }) {
   requireValue(snapshot && COMMIT.test(snapshot.commit) && Number.isSafeInteger(snapshot.generation) && snapshot.generation >= 0,
     'IDENTITY', 'An exact checkout and working-copy generation are required');
   const sourceRepository = repository(snapshot.repository);
@@ -231,17 +230,25 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
     environment.OXCE_CORRELATION_ID = runId;
     if (mode === 'validate') environment.OXCE_VALIDATE_RULESETS = '1';
   }
-  const options = ['mods:', `  - id: ${project.runtime.activeMaster}`, '    active: true', 'options:',
+  const defaultOptions = ['mods:', `  - id: ${project.runtime.activeMaster}`, '    active: true', 'options:',
     '  playIntro: false', '  lazyLoadResources: true', '  displayWidth: 640', '  displayHeight: 400',
     '  fullscreen: false', '  geoscapeScale: 0', '  customInitialBase: false', '  mute: false', ''].join('\n');
+  let options = encoder.encode(defaultOptions);
+  if (preferencesFile !== null) {
+    options = bytesOf(preferencesFile.bytes);
+    requireValue(options.length > 0 && options.length <= 1024 * 1024, 'PREFERENCES', 'Game settings exceed their byte budget');
+    requireValue(HASH.test(preferencesFile.sha256) && await sha256(options) === preferencesFile.sha256,
+      'HASH', 'Stored game settings digest mismatch');
+  }
   return {
     project, files: mounted.map(file => ({ ...file, bytes: file.bytes.slice() })), saves,
-    options: encoder.encode(options), environment,
-    args: ['-data', '/runtime/data/', '-user', '/runtime/user/', '-config', '/runtime/config/'],
+    options, environment,
+    args: ['-data', '/runtime/data/', '-user', '/runtime/user/', '-config', '/runtime/config/', '-master', project.runtime.activeMaster],
     receipt: { format: 'oxce-mod-studio/runtime-session/v0.1', runId, mode, projectId: project.id,
       source: { repository: sourceRepository, commit: snapshot.commit, generation: snapshot.generation, treeSha256 },
       archiveSha256: build.archive.sha256, pipelineReceiptSha256: build.pipeline.receiptSha256,
       engine: structuredClone(engine), saveId, saveNamespace: project.state.saveNamespace,
+      preferences: { origin: preferencesFile ? 'stored-native-options' : 'defaults', sha256: await sha256(options), variant: engine.variant },
       diagnostic, sourceGate: receipt.missionSourceGate, nativeGameplay: 'NOT_QUALIFIED_BY_LAUNCHER' },
   };
 }
@@ -274,10 +281,12 @@ function writeFile(FS, path, bytes) {
   FS.writeFile(path, bytes);
 }
 function optionalRead(FS, path) {
-  try { return FS.readFile(path).slice(); } catch (error) {
-    if (error?.code === 'ENOENT' || error?.errno === 44) return null;
-    throw error;
-  }
+  // Missing-file errors may call native strerror after EXIT_RUNTIME shutdown.
+  // These parent directories are created in preRun; inspect their JS directory
+  // entries first rather than constructing an ErrnoError for an optional file.
+  const slash = path.lastIndexOf('/');
+  if (!FS.readdir(path.slice(0, slash)).includes(path.slice(slash + 1))) return null;
+  return FS.readFile(path).slice();
 }
 
 /** The supplied factory is the real, trusted Emscripten engine, never an emulator stub. */
@@ -310,7 +319,10 @@ export async function createRuntimeSession({ factory, prepared, canvas, wasmBina
     }
     const trace = optionalRead(FS, '/runtime/diagnostics/compile.jsonl');
     const logBytes = optionalRead(FS, '/runtime/user/openxcom.log');
-    return { saves, trace, log: logBytes, output: structuredClone(output), receipt: structuredClone(prepared.receipt) };
+    const optionBytes = optionalRead(FS, '/runtime/config/options.cfg');
+    requireValue(!optionBytes || optionBytes.length <= 1024 * 1024, 'PREFERENCES', 'Game settings exceed their byte budget');
+    const preferences = optionBytes ? { bytes: optionBytes, sha256: await sha256(optionBytes) } : null;
+    return { saves, preferences, trace, log: logBytes, output: structuredClone(output), receipt: structuredClone(prepared.receipt) };
   }
   function complete(exitCode, error) {
     if (settled) return;

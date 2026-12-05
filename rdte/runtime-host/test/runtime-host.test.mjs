@@ -112,6 +112,19 @@ test('save selection is explicit and cannot write mod or config paths', async ()
   delete input.saveId; await assert.rejects(prepareRuntime(input), hasCode('IDENTITY'));
 });
 
+test('native preferences retain exact bytes independently of game source and saves', async () => {
+  const input = await fixture();
+  input.preferencesFile = await file('options.cfg', 'mods:\n  - id: fixture\n    active: true\noptions:\n  soundVolume: 17\n  musicVolume: 0\n');
+  const prepared = await prepareRuntime(input);
+  assert.deepEqual(prepared.options, input.preferencesFile.bytes);
+  assert.equal(prepared.receipt.preferences.origin, 'stored-native-options');
+  assert.deepEqual(prepared.args.slice(-2), ['-master', 'fixture']);
+  assert.equal(prepared.saves.length, 0);
+  input.preferencesFile.bytes[0] ^= 1;
+  assert.notDeepEqual(prepared.options, input.preferencesFile.bytes);
+  await assert.rejects(prepareRuntime(input), hasCode('HASH'));
+});
+
 test('stock cannot claim ModLab mode and an old engine is refused', async () => {
   const input = await fixture(); input.mode = 'debug';
   await assert.rejects(prepareRuntime(input), hasCode('MODE'));
@@ -203,7 +216,6 @@ test('a zero exit with missing observer output is not successful debugging evide
   const result = await session.finished;
   assert.equal(session.state, 'failed'); assert.match(result.traceError, /readable trace/);
 });
-
 
 test('engine producer manifest order and runtime canonical order are separately verified', async () => {
   const producerFiles = [

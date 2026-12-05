@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "OXCE Workshop",
-  "short_name": "OXCE",
+  "name": "OXCE Toolchain",
+  "short_name": "OXCE Tools",
   "description": "Play, inspect and create original OXCE games.",
   "start_url": "./",
   "scope": "./",

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 import { prepareRuntime, createRuntimeSession, loadEngineFactory, sha256, relativePath } from './runtime-host.mjs';
-import { openRepository } from './workspace/index.mjs';
+import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } from './workspace/index.mjs';
 import { openIndexedStore } from './workspace/indexeddb.mjs';
 
 const $ = id => document.getElementById(id);
@@ -9,6 +9,8 @@ let release, sourceManifest, build, project, workspace, store, session, mode, se
 let sessionHashes = new Map(), latestCapture, syncing = false, saveConflict = false, saveTimer;
 let preparing = false, pipelineReceipt, gameFiles, activePrepared;
 let finalizing = false, persistence = Promise.resolve();
+let pendingSync = Promise.resolve();
+let preferenceNamespace, preferenceHash = null, preferenceConflict = false;
 const output = [];
 
 function showError(error) { $('error').textContent = error?.message ?? String(error); $('error').hidden = false; }
@@ -25,7 +27,14 @@ async function fetchChecked(entry, parent = base) {
   const response = await fetch(localURL(entry.url, parent), { credentials: 'omit', redirect: 'error' });
   if (!response.ok) throw new Error(`Could not load a required release file (${response.status})`);
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length !== entry.size || await sha256(bytes) !== entry.sha256) throw new Error('A release file failed its integrity check. Reload after the download has completed.');
+  const measured = await sha256(bytes);
+  if (bytes.length !== entry.size || measured !== entry.sha256) {
+    console.error('Release file integrity mismatch', JSON.stringify({ file: entry.url,
+      expectedBytes: entry.size, receivedBytes: bytes.length,
+      expectedSha256: entry.sha256, receivedSha256: measured,
+      contentType: response.headers.get('content-type') }));
+    throw new Error(`The downloaded file does not match this release: ${entry.url} (${bytes.length} of ${entry.size} expected bytes).`);
+  }
   return bytes;
 }
 async function checkedJSON(entry, parent) { return JSON.parse(decoder.decode(await fetchChecked(entry, parent))); }
@@ -71,6 +80,27 @@ function download(name, bytes, type = 'application/octet-stream') {
   const url = URL.createObjectURL(new Blob([bytes], { type })), anchor = document.createElement('a');
   anchor.href = url; anchor.download = name; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+async function downloadArtifact(target, button) {
+  const label = button.textContent;
+  button.disabled = true;
+  try {
+    let bytes;
+    if (target.parts) {
+      if (!Number.isSafeInteger(target.size) || target.size < 0 || target.size > 256 * 1024 * 1024 ||
+        !Array.isArray(target.parts) || target.parts.length > 32) throw new Error('Invalid download manifest');
+      bytes = new Uint8Array(target.size); let offset = 0;
+      for (const [i, part] of target.parts.entries()) {
+        button.textContent = `${label} · ${i + 1}/${target.parts.length}`;
+        const chunk = await fetchChecked(part);
+        if (offset + chunk.length > bytes.length) throw new Error('Download parts exceed their declared size');
+        bytes.set(chunk, offset); offset += chunk.length;
+      }
+      if (offset !== bytes.length || await sha256(bytes) !== target.sha256) throw new Error('The reconstructed download failed its integrity check');
+    } else bytes = await fetchChecked(target);
+    relativePath(target.name); download(target.name, bytes);
+  } catch (error) { showError(error); }
+  finally { button.disabled = false; button.textContent = label; }
+}
 function persistCapture(capture) {
   const next = persistence.then(() => persistOneCapture(capture));
   persistence = next.catch(() => {});
@@ -79,6 +109,19 @@ function persistCapture(capture) {
 async function persistOneCapture(capture) {
   latestCapture = capture;
   $('export-diagnostics').disabled = false;
+  if (capture.log) {
+    const nativeLog = new TextDecoder().decode(capture.log).slice(-32768);
+    $('log').textContent = [nativeLog, ...output].join('\n');
+  }
+  if (capture.preferences && !preferenceConflict && capture.preferences.sha256 !== preferenceHash) {
+    try {
+      const saved = await workspace.writeSave(preferenceNamespace, 'options.cfg', capture.preferences.bytes, { expectedSha256: preferenceHash });
+      preferenceHash = saved.sha256;
+    } catch (error) {
+      preferenceConflict = true;
+      showError(new Error('Game settings changed in another session. Download diagnostics to keep this session’s settings before closing.'));
+    }
+  }
   if (saveConflict) return;
   let changed = 0;
   for (const file of capture.saves) {
@@ -94,12 +137,15 @@ async function persistOneCapture(capture) {
   }
   if (changed) $('save-status').textContent = `Saved in this browser at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
-async function syncSaves() {
+function syncSaves() {
   if (!session || syncing || !['running', 'ready'].includes(session.state)) return;
   syncing = true;
-  try { await persistCapture(await session.capture()); }
-  catch (error) { showError(error); }
-  finally { syncing = false; }
+  pendingSync = (async () => {
+    try { await persistCapture(await session.capture()); }
+    catch (error) { showError(error); }
+    finally { syncing = false; }
+  })();
+  return pendingSync;
 }
 
 async function prepare(engineId, requestedMode) {
@@ -107,6 +153,9 @@ async function prepare(engineId, requestedMode) {
   clearError(); preparing = true; mode = requestedMode; controls();
   try {
     selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
+    preferenceNamespace = `settings.${engineId}.${selectedSaveId}`; preferenceConflict = false;
+    const preferencesFile = await workspace.readSave(preferenceNamespace, 'options.cfg');
+    preferenceHash = preferencesFile?.sha256 ?? null;
     $('save-status').textContent = ''; $('start-runtime').hidden = true;
     $('runtime-title').textContent = engineId === 'stock' ? 'OXCE · play' : mode === 'validate' ? 'ModLab · validate' : 'ModLab · play & inspect';
     status('Loading the engine and verifying this project’s build…');
@@ -119,7 +168,7 @@ async function prepare(engineId, requestedMode) {
     const resources = await hydrate(engine.resources, engineBase);
     activePrepared = await prepareRuntime({ snapshot, build, pipelineReceipt, stagedFiles: gameFiles,
       engine: engine.identity, engineFiles: resources, saveFiles: saves, saveId: selectedSaveId,
-      runId: crypto.randomUUID(), mode, allowDiagnostic: $('allow-diagnostic').checked });
+      preferencesFile, runId: crypto.randomUUID(), mode, allowDiagnostic: $('allow-diagnostic').checked });
     const [factoryBytes, wasmBinary] = await Promise.all([
       fetchChecked(engine.factory, engineBase), fetchChecked(engine.wasm, engineBase)]);
     const factory = await loadEngineFactory({ bytes: factoryBytes, expectedSha256: engine.identity.factorySha256 });
@@ -136,7 +185,7 @@ async function prepare(engineId, requestedMode) {
     $('start-runtime').hidden = false;
     session.finished.then(async result => {
       clearInterval(saveTimer); $('start-runtime').hidden = true;
-      try { if (result.saves) await persistCapture(result); }
+      try { await pendingSync; if (result.saves) await persistCapture(result); }
       catch (error) { showError(error); }
       if (result.error || result.exitCode !== 0 || result.traceError) {
         status('This run needs attention. Your captured saves and diagnostics can be exported.');
@@ -156,11 +205,13 @@ $('start-runtime').addEventListener('click', () => {
   try {
     $('start-runtime').hidden = true; $('empty-stage').hidden = true; $('game-stage').hidden = mode === 'validate';
     $('fullscreen').hidden = mode === 'validate';
-    session.start(); $('canvas').focus();
+    session.start(); $('canvas').focus(); $('game-stage').scrollIntoView({ block: 'center' });
     saveTimer = setInterval(syncSaves, 2000);
   } catch (error) { showError(error); }
 });
-$('fullscreen').addEventListener('click', () => $('canvas').requestFullscreen().catch(showError));
+$('fullscreen').addEventListener('click', () => $('canvas').requestFullscreen().catch(() => {
+  showError(new Error('This browser did not allow full screen. You can continue playing in the game panel.'));
+}));
 $('export-saves').addEventListener('click', async () => {
   try {
     const files = session && ['running', 'ready'].includes(session.state) ? (await session.capture()).saves :
@@ -186,6 +237,7 @@ $('export-diagnostics').addEventListener('click', async () => {
     const capture = session && ['ready', 'running'].includes(session.state) ? await session.capture() : latestCapture;
     if (!capture) throw new Error('No run has produced diagnostics yet.');
     const report = { ...capture, saves: capture.saves.map(({ path, sha256 }) => ({ path, sha256 })),
+      preferences: capture.preferences ? { sha256: capture.preferences.sha256, nativeOptions: decoder.decode(capture.preferences.bytes) } : null,
       log: capture.log ? decoder.decode(capture.log) : null, trace: capture.trace ? decoder.decode(capture.trace) : null };
     download(`oxce-${capture.receipt.runId}.json`, JSON.stringify(report, null, 2), 'application/json');
   } catch (error) { showError(error); }
@@ -198,10 +250,22 @@ async function offlineSetup() {
   $('offline-state').textContent = navigator.onLine ? 'Online' : 'Offline';
   if (!('serviceWorker' in navigator)) return;
   try {
+    navigator.serviceWorker.addEventListener('message', event => {
+      if (event.data?.type === 'offline-progress') $('offline-state').textContent = `Preparing offline access · ${event.data.complete}/${event.data.total}`;
+      if (event.data?.type === 'offline-failed') {
+        $('offline-state').textContent = 'Online · offline setup incomplete';
+        console.error(event.data.error);
+      }
+    });
     const registration = await navigator.serviceWorker.register('./sw.js');
     const show = () => { $('offline-state').textContent = registration.waiting ? 'Update ready · reopen after playing' : navigator.serviceWorker.controller ? 'Offline ready' : 'Preparing offline access'; };
     show(); navigator.serviceWorker.addEventListener('controllerchange', show);
-    registration.addEventListener('updatefound', () => registration.installing?.addEventListener('statechange', show));
+    const watch = worker => worker?.addEventListener('statechange', () => {
+      if (worker.state === 'redundant' && !navigator.serviceWorker.controller) $('offline-state').textContent = 'Online · offline setup incomplete';
+      else show();
+    });
+    watch(registration.installing);
+    registration.addEventListener('updatefound', () => watch(registration.installing));
     window.addEventListener('online', show); window.addEventListener('offline', show);
   } catch { $('offline-state').textContent = 'Online · offline setup unavailable'; }
 }
@@ -219,11 +283,21 @@ try {
   gameFiles = await hydrate(build.files, contentBase);
   project = JSON.parse(decoder.decode(sourceFiles.find(file => file.path === 'modstudio.project.json').bytes));
   store = await openIndexedStore();
-  workspace = await openRepository({ store, projectId: project.id, repository: sourceManifest.repository,
-    commit: sourceManifest.commit, files: sourceFiles, origin: 'published-project-snapshot' });
+  const incoming = { store, projectId: project.id, repository: sourceManifest.repository,
+    commit: sourceManifest.commit, files: sourceFiles, origin: 'published-project-snapshot' };
+  try { workspace = await openRepository(incoming); }
+  catch (error) {
+    if (error.code !== 'SOURCE_CONFLICT') throw error;
+    const stored = await openStoredRepository({ store, projectId: project.id });
+    const prior = await stored.snapshot();
+    if (prior.repository !== sourceManifest.repository || prior.dirty) {
+      workspace = stored;
+      showError(new Error('A newer example build is available. Your existing project has been preserved; open Studio to review and build your changes before playing.'));
+    } else workspace = await adoptCleanRepositorySnapshot({ ...incoming, expectedCommit: prior.commit, expectedGeneration: prior.generation });
+  }
   $('project-name').textContent = project.name;
   $('project-description').textContent = 'An original example game for the OXCE tool suite. Play it, inspect it, and make it your own.';
-  $('revision').textContent = sourceManifest.commit.slice(0, 12);
+  $('revision').textContent = (await workspace.snapshot()).commit.slice(0, 12);
   $('diagnostic-notice').hidden = build.pipeline.exitCode === 0 && build.pipeline.missionSourceGate === 'PASS_RUNTIME_UNVERIFIED';
   if (release.studio?.url) {
     const url = new URL(release.studio.url, base);
@@ -231,8 +305,12 @@ try {
     $('open-studio').href = url.href; $('open-studio').hidden = false; $('studio-status').hidden = true;
   }
   for (const target of release.nativeDownloads ?? []) {
-    const link = document.createElement('a'); link.href = localURL(target.url).href; link.textContent = target.label; link.download = '';
-    $('native-downloads').append(link);
+    const button = document.createElement('button'); button.className = 'text-button'; button.textContent = target.label;
+    button.addEventListener('click', () => downloadArtifact(target, button)); $('native-downloads').append(button);
+  }
+  for (const target of release.sourceDownloads ?? []) {
+    const button = document.createElement('button'); button.className = 'text-button'; button.textContent = target.label;
+    button.addEventListener('click', () => downloadArtifact(target, button)); $('source-downloads').append(button);
   }
   store.subscribe(async event => {
     if (event.table !== 'source' || !activePrepared) return;

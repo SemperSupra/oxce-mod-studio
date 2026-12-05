@@ -29,7 +29,7 @@ browser fetches. The web manifests bind the actual snapshot, descriptor,
 pipeline receipt, original staged archive and projected file tree.
 
 The public experiment obtains the already-public Signal Frontier project at
-`af3f9ec846c5745f756ae6041ba5977e4116411d`; every archive member is checked against
+`d9f00356aa0e1e18935ca246ac3aa05babf3206b`; every archive member is checked against
 its Git blob identity. The build remains diagnostic exit **3** with mission
 source gate **BLOCKED**. Packaging preserves that result. The host refuses such
 content unless a caller explicitly selects diagnostic use.
@@ -55,6 +55,14 @@ captures actual native `.sav`/`.asav` bytes without modifying their contents.
 The persistence adapter must apply compare-and-swap writes against the selected
 save's previous hash. It must not silently overwrite another active session.
 The engine is the authority for save compatibility and rule interpretation.
+
+Native `options.cfg` bytes persist separately for each engine and campaign,
+also with expected-hash writes. The selected project master is passed explicitly
+at startup. Settings capture, save capture and final native exit are serialized
+before another runtime can use the controls. Conflicted settings remain in the
+exportable diagnostics. Clean published example updates adopt a new exact Git
+baseline atomically; dirty working copies remain intact and cannot run a stale
+published build. Working-copy generation resets only on a new commit epoch.
 
 A ModLab exit code alone is insufficient debug evidence. The captured trace
 must be readable, have the selected correlation ID and contiguous sequence,
@@ -96,16 +104,32 @@ release. It does not cache authentication/API requests or force an update over
 an active game. An app package or successful cache installation is not itself
 gameplay, audio, authenticated Git, or full PWA acceptance evidence.
 
+Opaque game/source objects are served as `.bin` to prevent HTML-sniffing preview
+hosts from injecting page markup into authoring source. The raw source and
+generated-content digests remain unchanged. The original engine manifest and
+its ordered resource-table hash are retained alongside the canonical sorted
+transport hash. Source archives over the static host's per-file limit use
+bounded binary parts with a complete-file SHA-256 verified before download;
+the complete corresponding source is still available from the app. Optional
+source/native downloads are excluded from the gameplay offline cache.
+
+`test/browser-app.mjs` exercises the assembled PWA using the actual measured
+stock OXCE package: native campaign/input/save export, real browser audio output,
+native volume settings, normal game exit, offline reload and native saved-game
+restoration, plus an actual shared-store edit that must refuse the old build.
+It preserves screenshots, native saves, PCM, diagnostics and the first failure.
+Its static server runs only in the public CI qualification; local interactive QA
+uses the platform-provided Sites preview. Read the resulting receipt before
+claiming these journeys passed.
+
+The separately authored `test/workshop-browser.py` regression and its workflow
+are retained. That bounded gate compares an actual WASM Options screen with a
+measured native reference, rejects a main-menu false positive, and checks offline
+engine reopening. Its compatible adapter pin is advanced to the qualified clean
+adoption API; its independently measured game and image references remain exact.
+
 Emscripten interface references:
 
 - https://emscripten.org/docs/api_reference/module.html
 - https://emscripten.org/docs/porting/connecting_cpp_and_javascript/Interacting-with-code.html
 - https://emscripten.org/docs/tools_reference/settings_reference.html
-
-## Actual packaged workshop regression
-
-The compiled stock WASM contains SDL's `#canvas` target selector. The workshop uses that exact ID for the physical game canvas and all its JS references. The public browser integration job consumes previously measured public engine/content artifacts and the exact independently qualified Studio adapter, checks their manifest digests, assembles the actual launcher, then exercises the real engine menu, pointer navigation and offline reopening. The input package is still diagnostic and its earlier natural-exit failure remains open. This test is intentionally not a tactical, campaign, ModLab, Git-authentication, perceptual-audio, or release acceptance claim.
-
-### Engine resource identity interoperation
-
-Schema 1 engine packages hash resource pairs in producer manifest order (Python Path component ordering), while runtime source/resource snapshots use UTF-16 lexical path order. The packager verifies the original producer digest against the measured files in its declared order, retains the original manifest and its hash, and separately derives the canonical runtime resource-tree digest. A changed declaration, file, producer hash or unsupported schema is rejected. This is a format-boundary correction, not a bypass of resource verification or game-source qualification.

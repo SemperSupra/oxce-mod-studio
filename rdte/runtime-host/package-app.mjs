@@ -14,13 +14,14 @@ const workspaceDir = await realpath(config.workspaceAdapterDirectory);
 const out = resolve(config.outputDirectory);
 await mkdir(out); // never overwrite an older release or an incomplete candidate
 const emitted = new Map();
+const sourceDownloads = [];
 async function safeRead(root, name) {
   relativePath(name);
   const path = resolve(root, name), actual = await realpath(path);
   if (actual !== path || !actual.startsWith(root + sep) || !(await lstat(path)).isFile()) throw new Error(`Not an ordinary contained file: ${name}`);
   return new Uint8Array(await readFile(path));
 }
-async function emit(name, bytes) {
+async function emit(name, bytes, { offline = true } = {}) {
   relativePath(name);
   const digest = await sha256(bytes);
   const previous = emitted.get(name);
@@ -28,18 +29,35 @@ async function emit(name, bytes) {
   if (!previous) {
     const target = resolve(out, name); await mkdir(dirname(target), { recursive: true });
     await writeFile(target, bytes, { flag: 'wx' });
-    emitted.set(name, { url: name, sha256: digest, size: bytes.length });
+    emitted.set(name, { url: name, sha256: digest, size: bytes.length, offline });
   }
   return emitted.get(name);
 }
 async function emitJSON(name, value) { return emit(name, new TextEncoder().encode(JSON.stringify(value, null, 2) + '\n')); }
+async function emitDownload(name, bytes, label) {
+  relativePath(name);
+  const result = { name: name.split('/').at(-1), label, size: bytes.length, sha256: await sha256(bytes) };
+  const chunkSize = 12 * 1024 * 1024;
+  if (bytes.length <= 20 * 1024 * 1024) return { ...result, ...await emit(name, bytes, { offline: false }) };
+  result.parts = [];
+  for (let offset = 0, index = 0; offset < bytes.length; offset += chunkSize, index++) {
+    result.parts.push(await emit(`${name}.parts/${String(index).padStart(4, '0')}.bin`, bytes.slice(offset, offset + chunkSize), { offline: false }));
+  }
+  await emitJSON(`${name}.download.json`, result);
+  return result;
+}
 async function readJSON(root, name) { return JSON.parse(new TextDecoder().decode(await safeRead(root, name))); }
+// Source files may contain complete HTML as authoring data. Give opaque project
+// bytes an explicit binary media type instead of letting a host sniff them as a
+// page and inject preview markup. The underlying source and build hashes stay
+// unchanged; only these transport URLs differ from the build artifact.
+function binaryReference(entry) { return { ...entry, url: `objects/${entry.sha256}.bin` }; }
 async function contentFiles(entries) {
   const files = [];
   for (const entry of entries) {
     if (entry.url !== `objects/${entry.sha256}`) throw new Error('Unexpected game object path');
     const bytes = await safeRead(contentDir, entry.url);
-    files.push({ ...entry, bytes }); await emit(`content/${entry.url}`, bytes);
+    files.push({ ...entry, bytes }); await emit(`content/${binaryReference(entry).url}`, bytes);
   }
   return verifyFiles(files);
 }
@@ -50,9 +68,9 @@ if (await fileTreeHash(sourceFiles) !== snapshot.treeSha256 || await fileTreeHas
 const project = readProject(sourceFiles.find(file => file.path === 'modstudio.project.json').bytes);
 const receipt = await safeRead(contentDir, build.pipelineReceipt.url);
 if (await sha256(receipt) !== build.pipelineReceipt.sha256) throw new Error('Pipeline receipt mismatch');
-await emit(`content/${build.pipelineReceipt.url}`, receipt);
-const sourceEntry = await emit('content/source-snapshot.json', await safeRead(contentDir, 'source-snapshot.json'));
-const buildEntry = await emit('content/game-build.json', await safeRead(contentDir, 'game-build.json'));
+await emit(`content/${binaryReference(build.pipelineReceipt).url}`, receipt);
+const sourceEntry = await emitJSON('content/source-snapshot.json', { ...snapshot, files: snapshot.files.map(binaryReference) });
+const buildEntry = await emitJSON('content/game-build.json', { ...build, files: build.files.map(binaryReference), pipelineReceipt: binaryReference(build.pipelineReceipt) });
 const engines = [];
 if (!Array.isArray(config.engineDirectories) || !config.engineDirectories.length) throw new Error('A real compiled engine artifact is required');
 for (const directory of config.engineDirectories) {
@@ -71,7 +89,14 @@ for (const directory of config.engineDirectories) {
   await prepareRuntime({ snapshot: { ...snapshot, files: sourceFiles }, build, pipelineReceipt: receipt,
     stagedFiles, engine: identity, engineFiles: resources, saveId: 'package-check', runId: 'package-check',
     mode: 'play', allowDiagnostic: config.allowDiagnostic === true });
-  for (const file of verified) await emit(`engines/${raw.variant}/${file.path}`, file.bytes);
+  for (const file of verified) {
+    if (file.path === 'corresponding-source.tar.gz') sourceDownloads.push(await emitDownload(
+      `engines/${raw.variant}/${file.path}`, file.bytes, raw.variant === 'stock' ? 'OXCE source' : 'ModLab source'));
+    else {
+      if (file.bytes.length > 25 * 1024 * 1024) throw new Error(`Runtime asset exceeds the static host limit: ${file.path}`);
+      await emit(`engines/${raw.variant}/${file.path}`, file.bytes);
+    }
+  }
   await emit(`engines/${raw.variant}/source-manifest.json`, manifestBytes);
   const reference = file => ({ url: file.path, sha256: file.sha256, size: file.bytes.length });
   const entry = { identity, factory: reference(byPath.get(raw.factory)), wasm: reference(byPath.get(raw.wasm)),
@@ -102,9 +127,16 @@ if (config.studioDirectory) {
   if (!emitted.has('studio/index.html')) throw new Error('Studio has no browser entry point');
   studio = { url: `studio/?project=${encodeURIComponent(project.id)}` };
 }
+const nativeDownloads = [];
+for (const artifact of config.nativeDownloads ?? []) {
+  const file = resolve(artifact.file), root = await realpath(dirname(file));
+  const bytes = await safeRead(root, file.slice(root.length + 1));
+  if (await sha256(bytes) !== artifact.sha256 || bytes.length > 256 * 1024 * 1024) throw new Error('Native artifact identity or size mismatch');
+  nativeDownloads.push(await emitDownload(`downloads/${relativePath(artifact.name)}`, bytes, artifact.label));
+}
 const release = { format: 'oxce-workshop/release/v1', projectId: project.id,
   sourceSnapshot: sourceEntry, gameBuild: buildEntry, engines, workspaceAdapter: adapter,
-  ...(studio ? { studio } : {}), nativeDownloads: [],
+  ...(studio ? { studio } : {}), nativeDownloads, sourceDownloads,
   qualification: { packageIntegrity: 'PASS', browserExecution: 'NOT_RUN', pwaOffline: 'NOT_RUN',
     completeGame: 'NOT_QUALIFIED', sourceGate: build.pipeline.missionSourceGate } };
 await emitJSON('release.json', release);

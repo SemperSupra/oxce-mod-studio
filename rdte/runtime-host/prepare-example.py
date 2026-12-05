@@ -18,7 +18,7 @@ from importlib.machinery import SourceFileLoader
 
 path_ok = SourceFileLoader('stage_paths', str(pathlib.Path(__file__).with_name('package-stage.py'))).load_module().path_ok
 REPOSITORY = 'SemperSupra/oxce-mod-studio'
-COMMIT = 'af3f9ec846c5745f756ae6041ba5977e4116411d'
+COMMIT = 'd9f00356aa0e1e18935ca246ac3aa05babf3206b'
 PREFIX = 'rdte/portfolio-snapshot/signal-frontier/'
 
 
