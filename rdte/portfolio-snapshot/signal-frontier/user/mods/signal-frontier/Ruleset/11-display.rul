@@ -37,6 +37,208 @@ extraSprites:
     height: 32
     files: {0: multiplayer/sf-relay-indicator.png}
 interfaces:
+  - type: craftInfo
+    backgroundImage: BACK01.SCR
+    palette: PAL_BASESCAPE
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+    - id: text1
+      color: 138
+    - id: text2
+      color: 138
+    - id: text3
+      color: 138
+  - type: craftEquipment
+    backgroundImage: BACK01.SCR
+    palette: PAL_BASESCAPE
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+    - id: text
+      color: 138
+    - id: list
+      color: 133
+      color2: 138
+      border: 48
+    - id: ammoColor
+      color: 143
+    - id: errorMessage
+      color: 138
+    - id: errorPalette
+      color: 0
+  - type: soldierInfo
+    backgroundImage: BACK01.SCR
+    palette: PAL_BASESCAPE
+    elements:
+    - id: palette
+      color: 0
+    - id: button
+      color: 133
+    - id: text1
+      color: 138
+    - id: text2
+      color: 138
+    - id: numbers
+      color: 138
+    - id: barTUs
+      color: 33
+      color2: 72
+    - id: barEnergy
+      color: 49
+      color2: 72
+    - id: barHealth
+      color: 161
+      color2: 72
+    - id: barBravery
+      color: 17
+      color2: 72
+    - id: barReactions
+      color: 65
+      color2: 72
+    - id: barFiring
+      color: 33
+      color2: 72
+    - id: barThrowing
+      color: 49
+      color2: 72
+    - id: barMelee
+      color: 81
+      color2: 72
+    - id: barStrength
+      color: 65
+      color2: 72
+    - id: barMana
+      color: 97
+      color2: 72
+    - id: barPsiStrength
+      color: 97
+      color2: 72
+    - id: barPsiSkill
+      color: 97
+      color2: 72
+    - id: errorMessage
+      color: 138
+    - id: errorPalette
+      color: 0
+  - type: storesInfo
+    backgroundImage: BACK01.SCR
+    palette: PAL_BASESCAPE
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+    - id: text
+      color: 138
+    - id: list
+      color: 133
+      color2: 138
+      border: 48
+  - type: costsInfo
+    backgroundImage: BACK01.SCR
+    palette: PAL_BASESCAPE
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+    - id: text1
+      color: 138
+    - id: text2
+      color: 138
+    - id: list
+      color: 133
+      color2: 138
+      border: 48
+  - type: transferBaseSelect
+    backgroundImage: BACK01.SCR
+    palette: PAL_BASESCAPE
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+    - id: text
+      color: 138
+    - id: list
+      color: 133
+      color2: 138
+      border: 48
+  - type: transferMenu
+    backgroundImage: BACK01.SCR
+    palette: PAL_BASESCAPE
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+    - id: text
+      color: 138
+    - id: list
+      color: 133
+      color2: 138
+      border: 48
+    - id: ammoColor
+      color: 143
+    - id: errorMessage
+      color: 138
+    - id: errorPalette
+      color: 0
+  - type: fundingWindow
+    backgroundImage: BACK01.SCR
+    palette: PAL_BASESCAPE
+    elements:
+    - id: palette
+      color: 0
+    - id: window
+      color: 133
+    - id: button
+      color: 133
+    - id: text1
+      color: 138
+    - id: text2
+      color: 138
+    - id: list
+      color: 133
+      color2: 138
+      border: 48
+  - type: graphs
+    backgroundImage: BACK01.SCR
+    palette: PAL_GRAPHS
+    elements:
+    - id: palette
+      color: 0
+    - id: scale
+      color: 138
+    - id: text
+      color: 138
+    - id: button
+      color: 133
+    - id: regionTotal
+      color: 33
+      color2: 33
+    - id: countryTotal
+      color: 97
+      color2: 97
+    - id: graph
+      color: 212
   - type: itemsArriving
     backgroundImage: BACK01.SCR
     elements:

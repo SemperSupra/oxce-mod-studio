@@ -1,4 +1,71 @@
 en-US:
+  STR_EQUIPMENT_UC: EQUIPMENT
+  STR_ARMOR: Suit
+  STR_PILOTS: Pilots
+  STR_CRAFT_SKIN_ID: PAINT {0}
+  STR_DAMAGE_UC_: 'DAMAGE: {0}'
+  STR_FUEL: 'FUEL: {0}'
+  STR_SHIELD: 'SHIELD: {0}'
+  STR_AMMO_: 'AMMO: {0}'
+  STR_MAX: 'MAX: {0}'
+  STR_HOUR:
+    one: '{N} hour'
+    other: '{N} hours'
+  STR_UNLOAD_CRAFT: Unload craft
+  STR_EQUIPMENT_FOR_CRAFT: Equipment for {0}
+  STR_SPACE_AVAILABLE: 'Space available: {0}'
+  STR_NOT_ENOUGH_AMMO_TO_ARM_HWP: This vehicle needs {0} units of {1}.
+  STR_NO_MORE_EQUIPMENT_ALLOWED:
+    one: Craft capacity is {N} item.
+    other: Craft capacity is {N} items.
+  STR_NO_MORE_EQUIPMENT_ALLOWED_BY_SIZE: Craft storage capacity is {0}.
+  STR_TRAINING: Training
+  STR_BONUSES_BUTTON: +
+  STR_TRANSFORMATIONS_BUTTON: '>'
+  STR_SACK: Dismiss
+  STR_IN_PSIONIC_TRAINING: In psi training
+  STR_MANA_POOL: Mana
+  STR_ARMOR_: 'Suit: {0}'
+  STR_RANK_: 'Rank: {0}'
+  STR_MISSIONS: 'Missions: {0}'
+  STR_KILLS: 'Kills: {0}'
+  STR_CRAFT_: 'Craft: {0}'
+  STR_WOUND_RECOVERY: 'Recovery: {0}'
+  STR_MANA_RECOVERY: 'Mana recovery: {0}'
+  STR_HEALTH_RECOVERY: 'Health recovery: {0}'
+  STR_STORAGE_EXCEEDED: Stores are full at {0}.
+  STR_GRAND_TOTAL: All locations
+  STR_SIZE_UC: SIZE
+  STR_SPACE_USED_UC: SPACE USED
+  STR_COST_PER_UNIT: COST EACH
+  STR_QUANTITY: QUANTITY
+  STR_TOTAL: TOTAL
+  STR_CRAFT_RENTAL: Craft upkeep
+  STR_SALARIES: Salaries
+  STR_INCOME: Income
+  STR_MAINTENANCE: Upkeep
+  STR_OTHER_EMPLOYEES: Other staff
+  STR_BASE_MAINTENANCE: Facility upkeep
+  STR_SELECT_DESTINATION_BASE: Choose destination base
+  STR_NAME: NAME
+  STR_AREA: AREA
+  STR_TRANSFER: Transfer
+  STR_AMOUNT_TO_TRANSFER: TO SEND
+  STR_AMOUNT_AT_DESTINATION: AT DESTINATION
+  STR_NO_FREE_ACCOMODATION: No free quarters.
+  STR_INTERNATIONAL_RELATIONS: Council support
+  STR_COUNTRY: COUNCIL
+  STR_CHANGE: CHANGE
+  STR_TOTAL_UC: TOTAL
+  STR_EXPENDITURE: Spending
+  STR_BALANCE: Balance
+  STR_SCORE: Score
+  STR_FINANCE_THOUSANDS: $1000
+  STR_UFO_ACTIVITY_IN_AREAS: Array activity by area
+  STR_UFO_ACTIVITY_IN_COUNTRIES: Array activity by council
+  STR_XCOM_ACTIVITY_IN_AREAS: Team activity by area
+  STR_XCOM_ACTIVITY_IN_COUNTRIES: Team activity by council
+  STR_FINANCE: Finances
   STR_SF_ASTER_COUNCIL: "Aster Vale Council"
   STR_SF_ASTER_SECTOR: "Aster Vale frontier sector"
   STR_SF_ACCESS_LIFT: "Frontier access lift"
