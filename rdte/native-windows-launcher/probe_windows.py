@@ -337,10 +337,30 @@ def run_engine(variant, launcher, home, evidence, filename, expected_state, lock
         elif expected_music == 64:
             # A second stock process observes its own retained volume after a
             # ModLab process wrote a different value in its separate settings.
-            key(hwnd, 0x1B); time.sleep(0.5); click(hwnd, 128, 131)
+            key(hwnd, 0x1B); time.sleep(0.5)
+            pause_before = native_snapshot(hwnd, saves, evidence, label + "-pause-before-settings", healthy_loaded)
+            click(hwnd, 128, 131)
             time.sleep(0.5); click(hwnd, 48, 36); time.sleep(0.5)
             native_snapshot(hwnd, saves, evidence, label + "-restored-audio", healthy_loaded)
-            click(hwnd, 160, 184); time.sleep(0.4); key(hwnd, 0x1B); time.sleep(0.4)
+            click(hwnd, 160, 184); time.sleep(0.5)
+            pause_after = native_snapshot(hwnd, saves, evidence, label + "-pause-after-settings", healthy_loaded)
+            # OptionsBaseState::btnCancelClick pops only the options state;
+            # PauseState::btnCancelClick at (38,150,180,18) then pops Pause.
+            # Preserve both native images and prove the expected intermediate
+            # state before clicking its explicit Cancel. A prior Escape-only
+            # transition left this modal open and correctly timed out on F5.
+            menu_box = (38 * 3, 52 * 3, 218 * 3, 92 * 3)
+            before_pixels = list(Image.open(pause_before).convert("RGB").crop(menu_box).getdata())
+            after_pixels = list(Image.open(pause_after).convert("RGB").crop(menu_box).getdata())
+            difference = sum(a != b for a, b in zip(before_pixels, after_pixels))
+            # The native software cursor may occupy a few pixels of a button.
+            if difference > 300:
+                raise RuntimeError("options Cancel did not return to the captured Pause menu")
+            click(hwnd, 128, 159); time.sleep(0.5)
+            returned = native_snapshot(hwnd, saves, evidence, label + "-returned-geoscape", healthy_loaded)
+            returned_pixels = list(Image.open(returned).convert("RGB").crop(menu_box).getdata())
+            if sum(a != b for a, b in zip(after_pixels, returned_pixels)) < 10000:
+                raise RuntimeError("Pause Cancel did not remove the native modal")
         quick = native_quick_save(hwnd, saves, healthy_loaded)
         state = native_state(quick)
         if state != expected_state:
