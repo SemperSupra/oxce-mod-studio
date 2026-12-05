@@ -56,3 +56,41 @@ test('dedup, conflicting identities, path escape, incomplete closure, transfer b
   assert.throws(()=>planDelivery(manifest,{phase:'prepare',engine:scalar,budget:13}),{code:'BUDGET'});
   assert.throws(()=>planDelivery(manifest,{phase:'prepare',engine:{...scalar}}),{code:'ENGINE'});
 });
+
+test('actual missing objects cannot spend beyond budget even with optimistic cache hints',async t=>{
+  const {base,requests}=await serve(t);
+  const plan=planDelivery(manifest,{phase:'prepare',engine:scalar,verified:new Set([shell.entry.sha256,game.entry.sha256,stock.entry.sha256]),budget:2});
+  assert.equal(plan.transferBytes,0);
+  await assert.rejects(acquire(plan,base,{readCached:async()=>new Uint8Array([0]),concurrency:3}),{code:'BUDGET'});
+  assert.ok(requests.every(x=>x==='/shell.js'));
+});
+test('resident object budget includes valid cached bytes and plan is immutable',()=>{
+  assert.throws(()=>planDelivery(manifest,{phase:'prepare',engine:scalar,verified:new Set([shell.entry.sha256,game.entry.sha256,stock.entry.sha256]),residentBudget:13}),{code:'BUDGET'});
+  const p=planDelivery(manifest,{phase:'prepare',engine:scalar,residentBudget:14});
+  assert.equal(p.residentBytes,14);assert.throws(()=>p.objects.push(game.entry),TypeError);assert.throws(()=>p.objects[0].size=99,TypeError);
+});
+test('cancel before any reads, and during cache lookup, never returns a launchable closure',async t=>{
+  const {base,requests}=await serve(t),p=planDelivery(manifest,{phase:'shell'});
+  const a=new AbortController();a.abort();
+  let reads=0;
+  await assert.rejects(acquire(p,base,{signal:a.signal,readCached:async()=>{reads++;return shell.body;}}),{name:'AbortError'});
+  assert.equal(reads,0);
+  const b=new AbortController();
+  await assert.rejects(acquire(p,base,{signal:b.signal,readCached:async()=>{b.abort();return shell.body;}}),{name:'AbortError'});
+  assert.deepEqual(requests,[]);
+});
+test('bounded parallel HTTP succeeds and preserves plan order',async t=>{
+  let active=0,peak=0;const requests=[];
+  const files=Object.fromEntries([shell,game,stock].map(o=>['/'+o.entry.url,o.body]));
+  const server=createServer((req,res)=>{requests.push(req.url);active++;peak=Math.max(peak,active);setTimeout(()=>{active--;res.end(files[req.url]);},40);});
+  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>{server.closeAllConnections();server.close();});
+  const p=planDelivery(manifest,{phase:'prepare',engine:scalar});
+  const actual=await acquire(p,'http://127.0.0.1:'+server.address().port+'/',{concurrency:2});
+  assert.equal(peak,2);assert.equal(requests.length,3);assert.deepEqual([...actual.keys()],p.objects.map(o=>o.sha256));
+});
+test('parallel first integrity failure aborts remaining work and never publishes partial closure',async t=>{
+  const {base}=await serve(t,{'/game.bin':new Uint8Array([0,0,0,0])});
+  const p=planDelivery(manifest,{phase:'prepare',engine:scalar});
+  await assert.rejects(acquire(p,base,{concurrency:2}),{code:'HASH'});
+  await assert.rejects(acquire(p,base,{concurrency:9}),{code:'CONCURRENCY'});
+});

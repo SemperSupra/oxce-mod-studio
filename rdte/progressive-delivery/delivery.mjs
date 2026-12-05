@@ -32,9 +32,10 @@ function identity(entry){
 // The publisher must enumerate the full existing host closure, including all source
 // verification inputs, staged data, receipt, selected engine and its common resources.
 // Never infer that a runtime file is optional from its extension or pathname.
-export function planDelivery(manifest,{phase,engine,verified=new Set(),budget=MAX}){
+export function planDelivery(manifest,{phase,engine,verified=new Set(),budget=MAX,residentBudget=MAX}){
   requireValue(manifest?.schema===1&&['shell','prepare','studio'].includes(phase),'PLAN','Unsupported manifest or phase');
   requireValue(Number.isSafeInteger(budget)&&budget>=0,'BUDGET','Invalid transfer budget');
+  requireValue(Number.isSafeInteger(residentBudget)&&residentBudget>=0,'BUDGET','Invalid resident budget');
   const required=[manifest.shell];
   if(phase==='prepare'){
     requireValue(engine&&manifest.engines.includes(engine),'ENGINE','Engine must be an admitted manifest entry');
@@ -52,11 +53,13 @@ export function planDelivery(manifest,{phase,engine,verified=new Set(),budget=MA
       if(!old)byHash.set(entry.sha256,entry);
     }
   }
-  const objects=[...byHash.values()];
+  const objects=[...byHash.values()].map(Object.freeze);
+  const residentBytes=objects.reduce((n,e)=>n+e.size,0);
+  requireValue(Number.isSafeInteger(residentBytes)&&residentBytes<=residentBudget,'BUDGET','Required closure exceeds resident object budget');
   const missing=objects.filter(e=>!verified.has(e.sha256));
   const transferBytes=missing.reduce((n,e)=>n+e.size,0);
   requireValue(Number.isSafeInteger(transferBytes)&&transferBytes<=budget,'BUDGET','Required closure exceeds transfer budget');
-  return {phase,objects,missing,transferBytes};
+  return Object.freeze({phase,objects:Object.freeze(objects),missing:Object.freeze(missing),transferBytes,budget,residentBytes,residentBudget});
 }
 export async function verifyBytes(entry,bytes){
   identity(entry);
@@ -83,17 +86,47 @@ export async function fetchVerified(entry,base,{signal}={}){
 }
 // A cache hint never authorizes activation: cached bytes are checked again.
 // A failed closure never returns a launchable result; verified partial objects can be reused.
-export async function acquire(plan,base,{readCached=async()=>null,writeCached=async()=>{},online=true,signal}={}){
-  const objects=new Map();
-  for(const entry of plan.objects){
-    let bytes=await readCached(entry.sha256);
-    if(bytes!==null&&bytes!==undefined){try{bytes=await verifyBytes(entry,bytes);}catch{bytes=null;}}
-    if(bytes===null||bytes===undefined){
-      requireValue(online,'OFFLINE','Required verified object is absent');
-      bytes=await fetchVerified(entry,base,{signal});
-      await writeCached(entry.sha256,bytes.slice());
-    }
-    objects.set(entry.sha256,bytes);
-  }
-  return objects;
+export async function acquire(plan,base,{readCached=async()=>null,writeCached=async()=>{},online=true,signal,concurrency=1}={}){
+  requireValue(Number.isSafeInteger(concurrency)&&concurrency>=1&&concurrency<=8,'CONCURRENCY','Expected 1–8 acquisition workers');
+  requireValue(Number.isSafeInteger(plan.budget)&&plan.budget>=0&&Number.isSafeInteger(plan.residentBudget)&&plan.residentBudget>=0,'BUDGET','Missing acquisition budgets');
+  const resident=plan.objects.reduce((n,e)=>n+identity(e).size,0);
+  requireValue(Number.isSafeInteger(resident)&&resident<=plan.residentBudget,'BUDGET','Required closure exceeds resident object budget');
+  const controller=new AbortController();
+  const abort=()=>controller.abort(signal?.reason);
+  if(signal?.aborted)abort();
+  signal?.addEventListener('abort',abort,{once:true});
+  const check=()=>controller.signal.throwIfAborted();
+  const results=new Array(plan.objects.length);
+  let next=0,reserved=0,firstFailure=null;
+  try{
+    check();
+    const workers=Array.from({length:Math.min(concurrency,plan.objects.length)},async()=>{
+      try{
+        while(next<plan.objects.length){
+          check();
+          const i=next++,entry=plan.objects[i];
+          let bytes=await readCached(entry.sha256);
+          check();
+          if(bytes!==null&&bytes!==undefined){try{bytes=await verifyBytes(entry,bytes);}catch{bytes=null;}}
+          check();
+          if(bytes===null||bytes===undefined){
+            requireValue(online,'OFFLINE','Required verified object is absent');
+            // Synchronous reservation across workers: corrupt or missing cache hints
+            // cannot silently expand the admitted declared-payload transfer budget.
+            requireValue(reserved+entry.size<=plan.budget,'BUDGET','Actual missing objects exceed transfer budget');
+            reserved+=entry.size;
+            bytes=await fetchVerified(entry,base,{signal:controller.signal});
+            check();
+            await writeCached(entry.sha256,bytes.slice());
+          }
+          check();
+          results[i]=bytes;
+        }
+      }catch(error){if(!firstFailure){firstFailure=error;controller.abort(error);}}
+    });
+    await Promise.all(workers);
+    if(firstFailure)throw firstFailure;
+    check();
+    return new Map(plan.objects.map((entry,i)=>[entry.sha256,results[i]]));
+  }finally{signal?.removeEventListener('abort',abort);}
 }
