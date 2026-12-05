@@ -11,6 +11,8 @@ source=root/'src/SDL12_compat.c';syms=root/'src/SDL20_syms.h'
 before=source.read_text();symbols=syms.read_text()
 names=set(re.findall(r'DECLSPEC12[\s\S]{0,150}?SDLCALL\s+(SDL_[A-Za-z0-9_]+)\s*\(',before))
 names.update('SDL_'+n for n in re.findall(r'SDL20_SYM_PASSTHROUGH\s*\(\s*[^,]+,\s*(\w+),',symbols))
+# Upstream defines these twelve RWops exports through token-pasting macros.
+names.update('SDL_'+operation+endian+str(bits) for operation in ('Read','Write') for endian in ('LE','BE') for bits in (16,32,64))
 assert len(names)>200
 prefix='/* Static SDL1-to-SDL2 browser adapter; generated from upstream exports. */\n#pragma once\n'
 prefix+=''.join('#define '+n+' OXCE12_'+n[4:]+'\n' for n in sorted(names))
