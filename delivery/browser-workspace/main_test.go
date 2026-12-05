@@ -15,3 +15,8 @@ func TestImportRejectsTraversalAndCommercialAssets(t *testing.T){for _,bad:=rang
 func TestBackupRefusesLiveSessionAndSymlinks(t *testing.T){r:=t.TempDir();t.Setenv("OXCE_ENGINE_DATA",filepath.Join(t.TempDir(),"absent"));if e:=importGame(r,archive(t,game()));e!=nil{t.Fatal(e)};l,e:=lock(r);if e!=nil{t.Fatal(e)};if _,e=exportGame(r);e==nil{t.Fatal("backed up live session")};l.Close();os.Symlink("/etc/passwd",filepath.Join(r,"project","escaped"));if _,e=exportGame(r);e==nil{t.Fatal("exported symlink")}}
 func TestInitPreservesPreferences(t *testing.T){r:=t.TempDir();if e:=initRoot(r);e!=nil{t.Fatal(e)};p:=filepath.Join(r,"config","options.cfg");os.WriteFile(p,[]byte("custom"),0600);initRoot(r);b,_:=os.ReadFile(p);if string(b)!="custom"{t.Fatal("overwrote preferences")}}
 func TestMissingGameIsExplicit(t *testing.T){r:=t.TempDir();if e:=play(r);e==nil||!strings.Contains(e.Error(),"import"){t.Fatal(e)}}
+func TestRestorePreservesEditedBundledResources(t *testing.T){
+	engine:=t.TempDir();os.MkdirAll(filepath.Join(engine,"common"),0700);os.WriteFile(filepath.Join(engine,"common","Font.dat"),[]byte("stock"),0600);t.Setenv("OXCE_ENGINE_DATA",engine)
+	r:=t.TempDir();if e:=importGame(r,archive(t,game()));e!=nil{t.Fatal(e)};os.WriteFile(filepath.Join(r,"project","data","common","Font.dat"),[]byte("edited"),0600)
+	backup,e:=exportGame(r);if e!=nil{t.Fatal(e)};next:=t.TempDir();if e=importGame(next,backup);e!=nil{t.Fatal(e)};b,e:=os.ReadFile(filepath.Join(next,"project","data","common","Font.dat"));if e!=nil||string(b)!="edited"{t.Fatalf("resource edit lost: %q, %v",b,e)}
+}

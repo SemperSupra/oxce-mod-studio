@@ -18,7 +18,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     build-essential cmake ninja-build pkg-config ca-certificates curl \
     libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev \
     libyaml-cpp-dev libboost-dev libgl1-mesa-dev golang-go \
-    python3 python3-yaml zip unzip x11-utils xdotool pulseaudio-utils ffmpeg \
+    python3 python3-yaml nodejs zip unzip x11-utils xdotool pulseaudio-utils ffmpeg \
     && node --version && npm --version && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /opt/oxce/source /opt/oxce/data \
     && test "$(printf '%s' "$OXCE_COMMIT" | wc -c)" = 40 \
@@ -36,4 +36,5 @@ COPY delivery/browser-workspace /opt/oxce/workspace-tool
 RUN cd /opt/oxce/workspace-tool && go test ./... && go vet ./... \
     && go build -trimpath -o /usr/local/bin/oxce-workspace . \
     && install -m 644 oxce-workshop.desktop /usr/share/applications/oxce-workshop.desktop
+RUN bash /opt/oxce/workspace-tool/bundle-products.sh
 EXPOSE 3000

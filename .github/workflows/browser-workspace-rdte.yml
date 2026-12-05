@@ -41,15 +41,8 @@ jobs:
           set -o pipefail
           docker build --build-arg "SELKIES_BASE=$(cat "$RUNNER_TEMP/evidence/base-image.txt")" -f delivery/browser-workspace/Dockerfile -t oxce-workshop:rdte . 2>&1 | tee "$RUNNER_TEMP/evidence/build.log"
           docker image inspect oxce-workshop:rdte > "$RUNNER_TEMP/evidence/workspace-image.json"
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: sf-source-stage
-          run-id: 46785086421
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/game-download
       - name: Start isolated desktop and verify staged input
         run: |
-          (cd "$RUNNER_TEMP/game-download" && sha256sum -c candidate.sha256)
           mkdir -p "$RUNNER_TEMP/workspace" "$RUNNER_TEMP/desktop-config"
           sudo chown 1000:1000 "$RUNNER_TEMP/workspace" "$RUNNER_TEMP/desktop-config"
           docker run -d --name oxce-workshop --shm-size=1g -p 127.0.0.1:3000:3000 -e PUID=1000 -e PGID=1000 -e OXCE_WORKSPACE_ROOT=/workspaces/workshop/.oxce-workspace -v "$RUNNER_TEMP/workspace:/workspaces/workshop" -v "$RUNNER_TEMP/desktop-config:/config" oxce-workshop:rdte
@@ -63,7 +56,7 @@ jobs:
       - name: Observe stock engine and browser decoded audio
         env:
           EVIDENCE_DIR: ${{ runner.temp }}/evidence
-        run: bash delivery/browser-workspace/container-smoke.sh "$RUNNER_TEMP/evidence" "$RUNNER_TEMP/game-download/signal-frontier-source.zip"
+        run: bash delivery/browser-workspace/container-smoke.sh "$RUNNER_TEMP/evidence"
       - name: Preserve first failure and exact evidence
         if: always()
         run: |

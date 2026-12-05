@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 evidence=${1:?evidence directory}
-game=${2:?game archive}
 mkdir -p "$evidence"
 docker exec --user abc oxce-workshop oxce-workspace init
-docker cp "$game" oxce-workshop:/tmp/game.zip
-docker exec --user abc oxce-workshop oxce-workspace import /tmp/game.zip
+docker exec --user abc oxce-workshop sha256sum -c /opt/oxce/seed/package.sha256
+docker exec --user abc oxce-workshop oxce-workspace import /opt/oxce/seed/signal-frontier-source.zip
 docker exec --user abc oxce-workshop oxce-workspace check > "$evidence/environment.json"
 python3 - "$evidence/environment.json" <<'PY'
 import json,sys

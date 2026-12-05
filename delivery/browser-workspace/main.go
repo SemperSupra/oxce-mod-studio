@@ -79,6 +79,9 @@ func copyTree(src,dest string)error{
 		if d.Type()&os.ModeSymlink!=0{return fmt.Errorf("resource symlink rejected: %s",rel)}
 		if d.IsDir(){return os.MkdirAll(target,0700)}
 		if !d.Type().IsRegular(){return fmt.Errorf("nonregular resource: %s",rel)}
+		// A restored editable package may already contain stock resources. Preserve
+		// those bytes, including deliberate author edits, instead of overwriting them.
+		if st,e:=os.Lstat(target);e==nil{if !st.Mode().IsRegular(){return fmt.Errorf("nonregular resource destination: %s",rel)};return nil}else if !errors.Is(e,os.ErrNotExist){return e}
 		in,e:=os.Open(p);if e!=nil{return e};defer in.Close()
 		out,e:=os.OpenFile(target,os.O_WRONLY|os.O_CREATE|os.O_EXCL,0600);if e!=nil{return e};_,e=io.Copy(out,in);ce:=out.Close();if e!=nil{return e};return ce
 	})
