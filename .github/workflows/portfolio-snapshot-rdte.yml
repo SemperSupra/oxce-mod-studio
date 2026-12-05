@@ -319,7 +319,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [original, corrected, volume-zero]
+        mode: [original, corrected, volume-zero, ui-only]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -375,6 +375,8 @@ jobs:
           printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' > "$profile/config/options.cfg"
           if [ "$MODE" = volume-zero ]; then
             printf '%s\n' '  musicVolume: 0' '  soundVolume: 0' '  uiVolume: 0' >> "$profile/config/options.cfg"
+          elif [ "$MODE" = ui-only ]; then
+            printf '%s\n' '  musicVolume: 0' '  soundVolume: 0' '  uiVolume: 42' >> "$profile/config/options.cfg"
           fi
           cp "$profile/config/options.cfg" "$evidence/options.cfg"
           cp "$engine/binary-source.sha256" "$engine/build-provenance.txt" "$evidence/"
@@ -410,8 +412,11 @@ jobs:
           date -u +%FT%T.%NZ > "$evidence/capture-ready-utc.txt"
           set +e
           cp rdte/portfolio-snapshot/strategic-smoke.sh "$RUNNER_TEMP/avqa-driver.sh"
-          if [ "$MODE" != original ]; then
+          if [ "$MODE" = corrected ] || [ "$MODE" = volume-zero ]; then
             cat rdte/portfolio-snapshot/music-menu-smoke-tail.sh >> "$RUNNER_TEMP/avqa-driver.sh"
+          fi
+          if [ "$MODE" = ui-only ] || [ "$MODE" = volume-zero ]; then
+            cat rdte/portfolio-snapshot/ui-cue-smoke-tail.sh >> "$RUNNER_TEMP/avqa-driver.sh"
           fi
           timeout --kill-after=5s 180s xvfb-run -a -s '-screen 0 640x400x24' bash "$RUNNER_TEMP/avqa-driver.sh" "$engine/openxcom" "$profile" "$evidence" &
           trial=$!
@@ -467,6 +472,9 @@ jobs:
               raise SystemExit(1)
           PY
           test "$rc" = 0
+          if [ "$MODE" = ui-only ] || [ "$MODE" = volume-zero ]; then
+            python3 rdte/portfolio-snapshot/verify-ui-cue.py "$profile" "$evidence" "$MODE"
+          fi
       - name: Preserve unmodified audio, native screenshots and first failure
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
