@@ -133,3 +133,7 @@ Emscripten interface references:
 - https://emscripten.org/docs/api_reference/module.html
 - https://emscripten.org/docs/porting/connecting_cpp_and_javascript/Interacting-with-code.html
 - https://emscripten.org/docs/tools_reference/settings_reference.html
+
+## Studio embedded launch v1
+
+Studio requests the mode and an opaque SHA-256 binding of project ID, exact Git origin/revision and full saved source tree. No source bytes or credentials are transferred. Before importing or adopting source, a bound request must match the published manifest. The existing working copy must also match; an existing different revision is preserved. The workshop checks the exact mode again before engine preparation; existing source/build/generation, diagnostic opt-in and audio gesture checks remain. The dedicated MessageChannel acknowledgement is not authentication. Real Chromium regression includes a separate-origin embedding probe, wrong binding refusal, actual stock game menu in the accepted iframe, and the previous main-menu/Options/offline gates. This is not yet a VS Code-hosted frame, cross-context save, native executable, or full-game qualification.
