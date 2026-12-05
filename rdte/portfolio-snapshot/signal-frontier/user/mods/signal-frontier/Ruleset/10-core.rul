@@ -139,6 +139,7 @@ items:
     invWidth: 1
     invHeight: 1
   - type: STR_SF_CELL
+    costBuy: 100
     # 128..135: amber power cell, distinct from instrument and evidence
     bigSprite: 128
     floorSprite: 128
@@ -149,6 +150,7 @@ items:
     power: 5
     damageType: 1
   - type: STR_SF_SURVEY_TOOL
+    costBuy: 1000
     # 120..127: directional sensor wand and folded instrument case
     bigSprite: 120
     floorSprite: 120

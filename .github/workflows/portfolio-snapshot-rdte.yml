@@ -544,6 +544,25 @@ jobs:
             sleep 1
             cp "${saves[0]}" "$evidence/$label.asav"
           }
+          step return-from-frontier-archive
+          for layer in article entries sections; do
+            xdotool key Escape
+            sleep 0.5
+            snap "exit-$layer"
+          done
+          snap flight-00-geoscape
+          python3 - "$evidence" <<'PYGEO'
+          import pathlib,subprocess,sys
+          p=pathlib.Path(sys.argv[1])
+          def sidebar(name):
+              return subprocess.check_output(['convert',str(p/name),'-crop','108x130+532+0','+repage','-depth','8','rgb:-'])
+          before=sidebar('strategic-05-established-base.png')
+          after=sidebar('flight-00-geoscape.png')
+          assert len(before)==len(after)==108*130*3
+          match=sum(abs(a-b)<=4 for a,b in zip(before,after))/len(before)
+          print('Geoscape sidebar precondition pixel match',match)
+          assert match>0.97,'driver failed to return from archive to Geoscape'
+          PYGEO
           step launch-intercept-menu
           click 575 10
           snap flight-01-intercept
@@ -679,12 +698,13 @@ jobs:
           print(json.dumps({k:report[k] for k in ('cap','trigger','landed','ready','patrol')},indent=2))
           print('native automatic return, landing and refuelling PASS')
           PY
-          if grep -E '\\[WARN\\].*STR_(LAUNCH_INTERCEPTION|BASE|WEAPONS_CREW_HWPS|SELECT_DESTINATION|TARGET|WAY_POINT|PATROLLING|RETURNING|EN_ROUTE|OK_5_SECONDS|IS_LOW_ON_FUEL|REDIRECT_CRAFT|CRAFT_HAS_REACHED_DESTINATION|NOW_PATROLLING)' "$evidence/strategic-engine.log"; then
+          DRIVER
+          timeout --kill-after=5s 240s xvfb-run -a -s '-screen 0 640x400x24' bash "$RUNNER_TEMP/flight.sh" "$engine/openxcom" "$profile" "$evidence"
+          test -s "$evidence/strategic-engine.log"
+          if grep -E '\[WARN\].*STR_(LAUNCH_INTERCEPTION|BASE|WEAPONS_CREW_HWPS|SELECT_DESTINATION|TARGET|WAY_POINT|PATROLLING|RETURNING|EN_ROUTE|OK_5_SECONDS|IS_LOW_ON_FUEL|REDIRECT_CRAFT|CRAFT_HAS_REACHED_DESTINATION|NOW_PATROLLING|DAY_SHORT|HOUR_SHORT|ETA|FOLLOW_WING_LEADER_QUESTION|OUT|REFUELLING|REARMING|REPAIRS)' "$evidence/strategic-engine.log"; then
             echo "Missing strategic localization" >&2
             exit 1
           fi
-          DRIVER
-          timeout --kill-after=5s 240s xvfb-run -a -s '-screen 0 640x400x24' bash "$RUNNER_TEMP/flight.sh" "$engine/openxcom" "$profile" "$evidence"
       - name: Preserve raw saves and first failure
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
