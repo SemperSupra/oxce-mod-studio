@@ -89,6 +89,56 @@ menus_key s menus-05-soldier-list
 step menus-open-first-soldier
 click 120 88
 snap menus-06-soldier-info
+step menus-native-rank-pixel-oracle
+python3 - "$profile" "$evidence" <<'PYRANK'
+import json,pathlib,struct,subprocess,sys,yaml
+profile,p=map(pathlib.Path,sys.argv[1:])
+# Confirm the displayed soldier is one of the unpromoted starting surveyors.
+g=next(d for d in yaml.safe_load_all((p/'menus-before.asav').read_text()) if isinstance(d,dict) and 'bases' in d)
+assert all(s.get('rank',0)==0 for s in g['bases'][0]['soldiers'])
+root=profile/'data/SF_ORIGINAL'
+tab=(root/'GEOGRAPH/BASEBITS.TAB').read_bytes()
+raw=(root/'GEOGRAPH/BASEBITS.PCK').read_bytes()
+start,end=struct.unpack_from('<II',tab,42*4)
+assert 0<=start<end<=len(raw)
+frame=raw[start:end]
+assert frame[0]==0 and frame[-1]==255
+pixels=bytearray()
+i=1
+while i<len(frame)-1:
+    c=frame[i];i+=1
+    if c==254:
+        assert i<len(frame)-1
+        pixels.extend(bytes(frame[i]));i+=1
+    else:
+        assert c!=255
+        pixels.append(c)
+    assert len(pixels)<=1280
+pixels=pixels.ljust(1280,b'\0')
+pal=(root/'GEODATA/PALETTES.DAT').read_bytes()
+rgb=subprocess.check_output(['convert',str(p/'menus-06-soldier-info.png'),'-depth','8','rgb:-'])
+assert len(rgb)==640*400*3
+# Stock SoldierInfoState rank surface is 26x23 at (4,4).
+# Only check the original badge's opaque, non-overridden palette indices.
+matched=total=pip_matches=0
+for y in range(23):
+    for x in range(26):
+        v=pixels[32*y+x]
+        if v==0: continue
+        expected=tuple(v*4 for v in pal[774+3*v:774+3*v+3])
+        for yy in (0,1):
+            for xx in (0,1):
+                pos=((2*(4+y)+yy)*640+2*(4+x)+xx)*3
+                ok=max(abs(a-b) for a,b in zip(expected,rgb[pos:pos+3]))<=5
+                total+=1; matched+=int(ok)
+                if v==0x12: pip_matches+=int(ok)
+receipt={'frame':42,'expected_pip_pixels_at_2x':48,'matching_pip_pixels':pip_matches,
+         'matching_opaque_pixels':matched,'expected_opaque_pixels':total,
+         'scope':'NATIVE_ROOKIE_BADGE_ONLY','other_rank_native_contexts':'NOT_RUN'}
+(p/'native-rank-result.json').write_text(json.dumps(receipt,indent=2)+'\n')
+assert total>=100 and matched/total>.93 and pip_matches>=44,receipt
+print(json.dumps(receipt))
+PYRANK
 menus_key Escape menus-return-soldier-list
 menus_key Escape menus-return-base-b
 
