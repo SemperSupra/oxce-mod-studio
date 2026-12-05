@@ -223,7 +223,7 @@ function renderDiagnostics(evidence) {
     .join('');
 
   const diagnosticRows = evidence.diagnostics.length === 0
-    ? '<li>No diagnostics currently reported for this document.</li>'
+    ? '<li>No diagnostics were reported when this inspector opened.</li>'
     : evidence.diagnostics.map(diagnostic => `
       <li>
         <strong>${escapeHtml(diagnostic.evidenceOrigin)}</strong>
@@ -238,7 +238,7 @@ function renderDiagnostics(evidence) {
       <p><strong>SOURCE/TEXT:</strong> authoritative source projection available.</p>
       <p><strong>Providers:</strong></p>
       <ul>${providerRows}</ul>
-      <p><strong>Current document diagnostics:</strong></p>
+      <p><strong>Diagnostics captured when the inspector opened:</strong></p>
       <ul>${diagnosticRows}</ul>
       ${renderEngineEvidence(evidence.engine)}
     </section>`;
