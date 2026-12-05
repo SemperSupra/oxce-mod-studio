@@ -25,6 +25,7 @@ func loaderResources() map[string][]byte {
 	result := map[string][]byte{
 		"GEOGRAPH/GEOBORD.SCR":  screen(320, 200, 5),
 		"GEOGRAPH/TEXTURE.DAT":  screen(32, 32, 2),
+		"GEOGRAPH/GRAPHS.SPK":   graphNavigation(),
 		"UFOGRAPH/SPICONS.DAT":  screen(32, 48, 11),
 		"UFOGRAPH/MEDIBITS.DAT": screen(52, 58, 9),
 		"UFOGRAPH/DETBLOB.DAT":  screen(16, 16, 4),
