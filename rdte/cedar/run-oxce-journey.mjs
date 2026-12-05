@@ -15,6 +15,9 @@ const observations = `
   assert.equal(cedar.job, 'oxce.' + mode);
   assert.equal(cedar.profile, 'oxce.' + variant + '.' + mode);
   assert.equal(cedar.hostReferencesMatch, true);
+  assert.ok(cedar.requires.includes('oxce.es-factory.prepared-files.v1'));
+  assert.equal(cedar.verification.exactWasmValidated, true);
+  assert.equal(cedar.verification.wasmSha256, cedar.receipt.engine.wasmSha256);
   assert.ok(cedar.artifactCount > 800);
   assert.equal(cedar.receipt.mode, mode);
   assert.equal(cedar.receipt.engine.variant, variant);

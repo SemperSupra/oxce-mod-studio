@@ -93,6 +93,7 @@ jobs:
           cp "$RUNNER_TEMP/progressive-workshop/release.json" "$RUNNER_TEMP/progressive-workshop/precache.json" "$RUNNER_TEMP/workshop-evidence/"
       - name: Resolve actual OXCE metadata and install Cedar preparation guards
         run: |
+          python3 rdte/cedar/test-describe-emscripten.py "$RUNNER_TEMP/progressive-workshop/engines"
           node rdte/cedar/install-oxce.mjs "$RUNNER_TEMP/progressive-workshop" "$RUNNER_TEMP/workshop-evidence/cedar"
           cp "$RUNNER_TEMP/progressive-workshop/precache.json" "$RUNNER_TEMP/progressive-workshop/cedar-policy.json" "$RUNNER_TEMP/progressive-workshop/cedar-stock.json" "$RUNNER_TEMP/progressive-workshop/cedar-modlab.json" "$RUNNER_TEMP/workshop-evidence/cedar/"
       - name: Interrupt the actual required stock WASM then retry and reopen offline
@@ -143,7 +144,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .out/cedar-evo-proof
-          node --test rdte/cedar/core.test.mjs rdte/cedar/adapters/oxce.test.mjs | tee .out/cedar-evo-proof/contracts.log
+          node --test rdte/cedar/core.test.mjs rdte/cedar/emscripten-contract.test.mjs rdte/cedar/adapters/oxce.test.mjs | tee .out/cedar-evo-proof/contracts.log
       - name: Build actual public EvoForge and split its existing WebGPU backend
         working-directory: .out/evoforge
         shell: bash

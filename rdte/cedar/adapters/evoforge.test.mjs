@@ -18,7 +18,7 @@ const digest = data => createHash("sha256").update(data).digest("hex");
 const gitBlob = data => createHash("sha1").update(`blob ${data.length}\0`).update(data).digest("hex");
 
 function fixture() {
-  const paths = ["index.html", "assets/main.js", "assets/app.js", "assets/shared.js", "assets/app.css",
+  const paths = ["LICENSE", "index.html", "assets/main.js", "assets/app.js", "assets/shared.js", "assets/app.css",
     "assets/unselected.js", "experiences/alife/index.html", "experiences/alife/webgpu-backend.js", "experiences/alife/compiled.wasm"];
   return {
     release: "evoforge:adapter-fixture:1",
@@ -51,9 +51,32 @@ test("shared static imports are retained once and unselected dynamic imports rem
   const manifest = projectEvoForge(input);
   const plan = resolve(manifest, { ...fixtureAdmission, job: "evoforge:mosaic", host: ["evoforge:admission:cpu-canvas2d"] });
   assert.deepEqual(plan.artifacts.map(row => row.url).sort(),
-    ["index.html", "assets/main.js", "assets/app.js", "assets/shared.js", "assets/app.css"].sort());
+    ["LICENSE", "index.html", "assets/main.js", "assets/app.js", "assets/shared.js", "assets/app.css"].sort());
   assert.equal(plan.artifacts.filter(row => row.url === "assets/shared.js").length, 1);
   assert.equal(JSON.stringify(input), before, "projection must not rewrite source build metadata");
+});
+
+test("every profile retains emitted license notices without acquiring unrelated launcher resources", () => {
+  const input = fixture();
+  input.catalog.experiences[1].backends.push("cpu-wasm-webgl2");
+  input.bindings["mosaic:cpu-canvas2d"].files.push("LICENSE");
+  const manifest = projectEvoForge(input);
+  for (const profile of manifest.profiles) {
+    const plan = resolve(manifest, {
+      admittedRelease: input.release,
+      admittedProfiles: manifest.profiles.map(row => row.id),
+      job: profile.job, profile: profile.id, host: profile.requires,
+    });
+    assert.equal(plan.artifacts.filter(row => row.url === "LICENSE").length, 1,
+      `${profile.id} must retain one copy of the emitted notices`);
+    if (profile.job === "evoforge:alife") {
+      assert.equal(plan.artifacts.some(row => row.url === "index.html" || row.url.startsWith("assets/")), false,
+        "notices must not pull the unrelated launcher or Mosaic runtime into Arena");
+    }
+  }
+  const missing = fixture();
+  missing.inventory = missing.inventory.filter(row => row.path !== "LICENSE");
+  assert.throws(() => projectEvoForge(missing), /required emitted artifact missing: LICENSE/);
 });
 
 test("planned WASM stays unavailable even if a binding and WASM artifact exist", () => {
@@ -191,6 +214,10 @@ test("actual public EvoForge build and original admission contract project witho
   assert.ok(arena.artifacts.some(row => row.url.endsWith("webgpu-backend.js")));
   assert.equal(arena.artifacts.some(row => row.url.endsWith("compiled.wasm")), false);
   assert.equal(arena.artifacts.some(row => row.url.startsWith("assets/")), false);
+  for (const plan of [mosaic, arena]) {
+    assert.equal(plan.artifacts.filter(row => row.url === "LICENSE").length, 1,
+      "every actual build plan retains the publisher's emitted notices");
+  }
   for (const plan of [mosaic, arena]) for (const row of plan.artifacts) {
     const bytes = await readFile(join(distRoot, row.url));
     assert.equal(digest(bytes), row.sha256);

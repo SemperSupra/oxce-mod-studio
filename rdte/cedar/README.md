@@ -127,7 +127,7 @@ strategic/toolchain execution is not complete-game acceptance.
 Local common/OXCE contract controls (no game engine):
 
 ```sh
-node --test rdte/cedar/core.test.mjs rdte/cedar/adapters/oxce.test.mjs
+node --test rdte/cedar/core.test.mjs rdte/cedar/emscripten-contract.test.mjs rdte/cedar/adapters/oxce.test.mjs
 ```
 
 The EvoForge adapter test requires actual source/build paths and separately supplied
@@ -144,3 +144,61 @@ save-format compatibility require separate implementation and observed evidence.
 This resolver does not implement those operations. Preserve the current engine
 for a running session and keep mutable source/saves outside immutable artifacts.
 Adoption into product mainlines and production release remain separate decisions.
+
+## Emscripten descriptor increment
+
+The OXCE adapter now requires an explicit `identity.emscriptenBuild` descriptor.
+`describe-emscripten.py ENGINE_DIRECTORY` derives it from the two exact retained
+stock/ModLab producer manifests and their matching executable bytes. This is a
+bounded migration of existing artifacts, not a general compiler inspector. A
+changed recipe, compiler, output mode or binary requires a newly reviewed producer
+path and qualification; there is no silent legacy fallback.
+
+The descriptor keeps three kinds of evidence separate:
+
+- Original producer/toolchain provenance and audited build settings, including
+  Emscripten 4.0.10, the ES factory, Asyncify and retained JavaScript host hooks.
+- Measured factory/Wasm identities and the binary's one unshared wasm32 memory:
+  4,096 initial and maximum pages, or 256 MiB declared linear memory. This says
+  nothing about resident memory, allocation readiness or whole-program features.
+- The existing host interface and the mandatory validation of complete, verified
+  Wasm bytes in the actual browser before importing the factory.
+
+The complete instruction-feature inventory stays **unknown**. Missing
+`target_features` does not establish MVP-only code. `WebAssembly.validate` checks
+the actual module without instantiation, and does not qualify subsequent memory
+allocation or gameplay. Unknown worker, shared-memory, memory64, dynamic-link,
+split-module and generated-data-loader profiles fail before import.
+
+The installer preserves the original producer manifest, compiler identity and
+compiled bytes. It adds the separately labeled descriptor derivation only to the
+host engine entry, then regenerates the entry reference, release reference,
+payload catalogs and final precache identity in dependency order. The existing
+host still owns verified acquisition, filesystem preparation, start/exit and
+saves. The common Cedar core is unchanged. The consumer validator depends on this
+verified package boundary; it is not an authenticator for arbitrary unsigned
+metadata.
+
+`oxce.es-factory.prepared-files.v1` is an explicit host implementation capability
+projected through the existing `profile.requires`. It is separate from the
+WebAssembly prerequisite probe, exact release admission and actual module
+validation. Runtime observations record the exact validated Wasm digest.
+
+Reproduce the producer checks using the retained or newly assembled engine
+directories containing the unchanged `source-manifest.json`, `openxcom.mjs` and
+`openxcom.wasm`:
+
+```sh
+python3 rdte/cedar/describe-emscripten.py ASSEMBLY/engines/stock
+python3 rdte/cedar/test-describe-emscripten.py ASSEMBLY/engines
+```
+
+The cloud workflow runs these actual-artifact checks before the unchanged
+stock/ModLab journey. Synthetic fixture tests remain contract controls rather
+than engine qualification. The new validation and metadata add some delivery and
+startup work; no footprint or latency reduction is claimed by this increment.
+
+EvoForge profiles now share a required notices component containing the emitted
+root `LICENSE`. Every independently materialized plan retains it once, and a
+missing file rejects projection. Arena does not acquire unrelated launcher or
+Mosaic files merely to retain the notices.

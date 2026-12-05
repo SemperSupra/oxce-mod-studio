@@ -1,5 +1,6 @@
 // Project the existing OXCE workshop manifests; the host retains loading and saves.
 import { resolve } from '../core.mjs';
+import { emscriptenPrerequisites } from '../emscripten-contract.mjs';
 
 const MODES = Object.freeze({ play: 'stock', debug: 'modlab', validate: 'modlab' });
 const fail = message => { throw Object.assign(new Error(message), { code: 'OXCE_CONTRACT' }); };
@@ -41,12 +42,13 @@ export function projectOXCE({ releaseId, release, index, source, build, engines,
     const manifestID = reference(published.manifest), parent = published.manifest.url, engine = engines[published.id];
     requireValue(engine?.identity?.variant === published.id && Array.isArray(engine.resources), 'Engine identity differs from selected OXCE runtime');
     requireValue(engine.factory?.sha256 === engine.identity.factorySha256 && engine.wasm?.sha256 === engine.identity.wasmSha256, 'Engine/glue identities disagree');
+    const prerequisites = emscriptenPrerequisites(engine);
     const id = `oxce.engine.${published.id}`;
     components.push({ id, requires: [], artifacts: [manifestID, reference(engine.factory, parent), reference(engine.wasm, parent),
       ...engine.resources.map(file => reference(file, parent))] });
     for (const [mode, variant] of Object.entries(MODES)) {
       if (variant === published.id) profiles.push({ id: `oxce.${variant}.${mode}`, job: `oxce.${mode}`,
-        requires: ['browser', 'wasm'], roots: ['oxce.shell', 'oxce.game', id] });
+        requires: prerequisites, roots: ['oxce.shell', 'oxce.game', id] });
     }
   }
   // Qualification/admission is intentionally not inferred from release labels.
@@ -79,6 +81,9 @@ export function assertOXCEBindings(plan, { release, source, build, engineId, mod
   requireValue(published, 'Engine is not selected by this plan');
   const parent = reference(published.manifest);
   if (engine) {
+    const prerequisites = emscriptenPrerequisites(engine);
+    requireValue(plan.requires.length === prerequisites.length && prerequisites.every(item => plan.requires.includes(item)),
+      'Loaded engine prerequisites differ from the resolved Cedar profile');
     requireValue(engine.identity?.variant === engineId && engine.factory?.sha256 === engine.identity.factorySha256 &&
       engine.wasm?.sha256 === engine.identity.wasmSha256, 'Loaded engine/glue identity differs');
     reference(engine.factory, parent); reference(engine.wasm, parent);

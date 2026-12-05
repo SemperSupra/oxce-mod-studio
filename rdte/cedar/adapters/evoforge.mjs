@@ -50,6 +50,7 @@ function relativePath(value) {
  * @param {object} input.catalog The actual emitted experiences.json.
  * @param {object} input.viteManifest The actual emitted .vite/manifest.json.
  * @param {Array<{path:string,sha256:string,size:number,mediaType?:string}>} input.inventory
+ *   Must include the emitted root LICENSE notices for every materialized profile.
  * @param {Object<string,{viteEntries:string[],files:string[]}>} input.bindings
  *   Keys are "experienceId:backendId". Vite entries follow their static imports;
  *   dynamic entries must be explicitly named. files covers existing runtime
@@ -112,6 +113,10 @@ export function projectEvoForge({ release, catalog, viteManifest, inventory, bin
     return id;
   }
 
+  // Every independently materialized experience retains the publisher's emitted
+  // notices, including Arena profiles that do not need the launcher resources.
+  const noticesId = "evoforge:notices";
+  components.set(noticesId, { id: noticesId, requires: [], artifacts: [artifact("LICENSE")] });
   const profiles = [];
   const experienceIds = new Set();
   for (const experience of catalog.experiences) {
@@ -132,7 +137,7 @@ export function projectEvoForge({ release, catalog, viteManifest, inventory, bin
       const componentId = `evoforge:provider:${key}`;
       components.set(componentId, {
         id: componentId,
-        requires: entries.map(viteEntry),
+        requires: [noticesId, ...entries.map(viteEntry)],
         artifacts: extraFiles.map(artifact),
       });
       profiles.push({

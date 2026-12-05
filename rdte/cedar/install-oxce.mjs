@@ -4,7 +4,9 @@ import { readFile, writeFile, mkdir, realpath, lstat } from 'node:fs/promises';
 import { resolve as resolvePath, dirname, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { projectOXCE, planOXCE } from './adapters/oxce.mjs';
+import { FACTORY_CAPABILITY, emscriptenPrerequisites } from './emscripten-contract.mjs';
 
 const [directory, evidenceDirectory] = process.argv.slice(2);
 if (!directory || !evidenceDirectory) throw new Error('usage: node install-oxce.mjs ASSEMBLED_WORKSHOP EVIDENCE_DIRECTORY');
@@ -26,11 +28,13 @@ for (const file of index.files) {
 }
 const app = (await bytes('app.mjs')).toString();
 function replaceOnce(text, before, after) { assert.equal(text.split(before).length, 2, before); return text.replace(before, after); }
-let patched = "import { initializeCedar, selectCedar, bindCedarEngine, preparedCedar, observedCedar } from './cedar/browser.mjs';\n" + app;
+let patched = "import { initializeCedar, selectCedar, bindCedarEngine, validateCedarWasm, preparedCedar, observedCedar } from './cedar/browser.mjs';\n" + app;
 patched = replaceOnce(patched, '    const entry = release.engines.find(item => item.id === engineId);',
   '    const cedarPlan = await selectCedar({ release, source: sourceManifest, build, engineId, mode });\n    const entry = release.engines.find(item => item.id === engineId);');
 patched = replaceOnce(patched, '    const engine = await checkedJSON(entry.manifest);',
   '    const engine = await checkedJSON(entry.manifest);\n    bindCedarEngine(cedarPlan, { release, source: sourceManifest, build, engineId, mode, engine });');
+patched = replaceOnce(patched, '    const factory = await loadEngineFactory({ bytes: factoryBytes, expectedSha256: engine.identity.factorySha256 });',
+  '    await validateCedarWasm(cedarPlan, { release, source: sourceManifest, build, engineId, mode, engine }, wasmBinary);\n    const factory = await loadEngineFactory({ bytes: factoryBytes, expectedSha256: engine.identity.factorySha256 });');
 patched = replaceOnce(patched, '    session = await createRuntimeSession({ factory, prepared: activePrepared, canvas:',
   '    preparedCedar(activePrepared.receipt);\n    session = await createRuntimeSession({ factory, prepared: activePrepared, canvas:');
 patched = replaceOnce(patched, '      onState: state => {', '      onState: state => {\n        observedCedar(state);');
@@ -45,10 +49,24 @@ async function emit(path, content) {
   inventory.set(path, { url: path, sha256: hash(data), size: data.length, offline: true });
 }
 await emit('app.mjs', patched);
-const modules = ['core.mjs', 'adapters/oxce.mjs', 'browser.mjs'];
+const modules = ['core.mjs', 'adapters/oxce.mjs', 'emscripten-contract.mjs', 'browser.mjs'];
 for (const name of modules) await emit(`cedar/${name}`, await readFile(resolvePath(own, name)));
 const source = await json(release.sourceSnapshot.url), build = await json(release.gameBuild.url), engines = {};
-for (const entry of release.engines) engines[entry.id] = await json(entry.manifest.url);
+const descriptors = {};
+for (const entry of release.engines) {
+  const engine = await json(entry.manifest.url);
+  const descriptor = JSON.parse(execFileSync('python3', [resolvePath(own, 'describe-emscripten.py'),
+    dirname(resolvePath(root, entry.manifest.url))], { encoding: 'utf8', maxBuffer: 1024 * 1024 }));
+  // Original producer manifest and compiled bytes remain untouched. Only this
+  // release's host projection gains the separately identified derivation.
+  engine.identity.emscriptenBuild = descriptor;
+  emscriptenPrerequisites(engine);
+  await emit(entry.manifest.url, JSON.stringify(engine, null, 2) + '\n');
+  const { offline, ...reference } = inventory.get(entry.manifest.url);
+  entry.manifest = reference;
+  engines[entry.id] = engine; descriptors[entry.id] = descriptor;
+}
+await emit('release.json', JSON.stringify(release, null, 2) + '\n');
 const shell = ['index.html', 'app.mjs', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'runtime-host.mjs', 'release.json',
   ...modules.map(name => `cedar/${name}`)];
 const sortedFiles = () => [...inventory.values()].sort((a, b) => a.url < b.url ? -1 : a.url > b.url ? 1 : 0);
@@ -63,7 +81,7 @@ for (const entry of release.engines) {
     index: payloadIndex, source, build, engines, shell });
   for (const profile of admittedProfiles.filter(id => id.startsWith(`oxce.${entry.id}.`))) {
     const [, engineId, mode] = profile.split('.');
-    plans.push(planOXCE(manifest, { mode, engineId, host: ['browser', 'wasm'], admittedProfiles, admittedRelease: payloadIndex.release }));
+    plans.push(planOXCE(manifest, { mode, engineId, host: ['browser', 'wasm', FACTORY_CAPABILITY], admittedProfiles, admittedRelease: payloadIndex.release }));
   }
   const path = `cedar-${entry.id}.json`;
   await emit(path, JSON.stringify(manifest) + '\n');
@@ -89,7 +107,7 @@ worker = replaceOnce(worker, '__BOOT_MANIFEST__', JSON.stringify(boot));
 await writeFile(resolvePath(root, 'sw.js'), worker);
 const result = { scope: 'CEDAR_OXCE_ASSEMBLY', originalRelease, payloadRelease: payloadIndex.release, finalRelease: finalIndex.release,
   coreBytes: inventory.get('cedar/core.mjs').size, policyBytes: inventory.get('cedar-policy.json').size,
-  deferredCatalogs: catalogs,
+  deferredCatalogs: catalogs, emscriptenDescriptors: descriptors,
   bootFiles: boot.length, sourceGate: build.pipeline.missionSourceGate, productionUpdater: 'NOT_IMPLEMENTED',
   plans: plans.map(({ artifacts, ...plan }) => ({ ...plan, artifactCount: artifacts.length, urls: artifacts.map(file => file.url) })) };
 await mkdir(evidenceDirectory, { recursive: true });
