@@ -28,26 +28,50 @@ async function index(manifest){
   return byURL;
 }
 async function verified(response,entry){
-  if(!response?.ok)return false;
-  const bytes=await response.clone().arrayBuffer();
-  return bytes.byteLength===entry.size&&await digest(bytes)===entry.sha256;
+  if(!response?.ok){await response?.body?.cancel().catch(()=>{});return null;}
+  const length=response.headers.get('content-length'),encoding=response.headers.get('content-encoding');
+  // Fetch exposes decoded bytes. Encoded Content-Length cannot bound that stream.
+  if((!encoding||encoding.toLowerCase()==='identity')&&length!==null&&
+     (!/^[0-9]+$/.test(length)||Number(length)!==entry.size)){
+    await response.body?.cancel().catch(()=>{});return null;
+  }
+  const bytes=new Uint8Array(entry.size);let used=0;
+  if(response.body){
+    const reader=response.body.getReader();
+    try{
+      while(true){
+        const {done,value}=await reader.read();if(done)break;
+        if(used+value.byteLength>bytes.byteLength){await reader.cancel();return null;}
+        bytes.set(value,used);used+=value.byteLength;
+      }
+    }catch(error){await reader.cancel().catch(()=>{});throw error;}
+    finally{reader.releaseLock();}
+  }
+  if(used!==entry.size||await digest(bytes)!==entry.sha256)return null;
+  // Consume the original stream, never an unread clone/tee. Reconstruct only
+  // verified bytes and normalize transport headers after possible decoding.
+  const headers=new Headers(response.headers);
+  headers.delete('content-encoding');headers.set('content-length',String(used));
+  return new Response(response.body?bytes:null,{status:response.status,statusText:response.statusText,headers});
 }
 async function getObject(cache,url,entry){
   const existing=await cache.match(url);
-  if(existing&&await verified(existing,entry))return existing;
+  const cached=existing&&await verified(existing,entry);
+  if(cached)return cached;
   if(existing)await cache.delete(url);
   const old=pending.get(url);
-  if(old){await old;const stored=await cache.match(url);if(!stored||!await verified(stored,entry))fail('Cache transaction lost');return stored;}
+  if(old){await old;const stored=await cache.match(url),checked=stored&&await verified(stored,entry);if(!checked)fail('Cache transaction lost');return checked;}
   const transfer=(async()=>{
     const r=await fetch(url,{credentials:'omit',redirect:'error',cache:'no-store'});
-    if(!await verified(r,entry))fail('Release object integrity failed: '+entry.url);
-    await cache.put(url,r);
+    const checked=await verified(r,entry);
+    if(!checked)fail('Release object integrity failed: '+entry.url);
+    await cache.put(url,checked);
   })();
   pending.set(url,transfer);
   try{await transfer;}finally{pending.delete(url);}
-  const stored=await cache.match(url);
-  if(!stored||!await verified(stored,entry))fail('Cache transaction lost');
-  return stored;
+  const stored=await cache.match(url),checked=stored&&await verified(stored,entry);
+  if(!checked)fail('Cache transaction lost');
+  return checked;
 }
 let indexPromise;
 async function loadIndex(cache){
