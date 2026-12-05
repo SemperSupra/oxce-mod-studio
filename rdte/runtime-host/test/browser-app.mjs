@@ -45,9 +45,9 @@ async function clickNative(x, y) {
   await page.waitForTimeout(1000); // native Asyncify SDL frame, not DOM text
 }
 async function screenshot(name) { await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true }); }
-async function prepare() {
+async function prepare(engine = 'stock') {
   await page.locator('#allow-diagnostic').check();
-  await page.locator('#prepare-stock').click();
+  await page.locator(engine === 'stock' ? '#prepare-stock' : '#prepare-debug').click();
   await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
   await page.locator('#start-runtime').click();
   await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
@@ -122,6 +122,38 @@ try {
   assert.equal(parse(offline.preferences.nativeOptions).options.soundVolume, selectedSoundVolume);
   observations.offlineReload = { actualGame: true, exactBasesAndFunds: true, nativeSaveSHA256: restored.sha256, soundVolume: selectedSoundVolume };
   await screenshot('13-offline-geoscape'); await quitCampaign();
+
+  // The actual instrumented engine is a second compiled executable. Validate
+  // and play it from the same offline project and native save namespace.
+  await page.locator('#prepare-validate').click();
+  await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
+  await page.locator('#start-runtime').click();
+  await expect(page.locator('#status')).toContainText('Validation complete.', { timeout: 60000 });
+  const validation = await diagnostics('14-modlab-validation');
+  assert.equal(validation.exitCode, 0); assert.equal(validation.error, null); assert.equal(validation.traceError, undefined);
+  assert.equal(validation.receipt.engine.variant, 'modlab'); assert.equal(validation.receipt.mode, 'validate');
+  assert.equal(validation.traceInspection.completeLoaderTrace, true);
+  const events = validation.trace.trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(events.length, validation.traceInspection.events);
+  assert.ok(events.every((event, i) => event.correlation_id === validation.receipt.runId && event.sequence === i + 1));
+  assert.ok(events.some(event => event.phase === 'validate-rulesets' && event.kind === 'snapshot' &&
+    event.identity === 'STR_SF_SURVEY_TOOL' && event.operation === 'effective-rule'));
+  assert.deepEqual(validation.receipt.source, offline.receipt.source);
+  await screenshot('15-modlab-validation');
+  await prepare('modlab'); await clickNative(220, 256); await clickNative(200, 92);
+  await page.keyboard.press('F5'); await page.waitForTimeout(2500);
+  const debugSave = await exportedSave('16-modlab-shared-save');
+  assert.deepEqual(debugSave.game.bases, restored.game.bases); assert.deepEqual(debugSave.game.funds, restored.game.funds);
+  await screenshot('17-modlab-shared-campaign'); await quitCampaign();
+  const debug = await diagnostics('18-modlab-normal-exit');
+  assert.equal(debug.exitCode, 0); assert.equal(debug.error, null); assert.equal(debug.traceError, undefined);
+  assert.equal(debug.receipt.mode, 'debug'); assert.equal(debug.traceInspection.completeLoaderTrace, true);
+  assert.equal(parse(debug.preferences.nativeOptions).options.soundVolume, 84);
+  assert.deepEqual(debug.receipt.source, offline.receipt.source);
+  observations.modlab = { offlineValidation: true, actualTraceEvents: events.length,
+    validationRunId: validation.receipt.runId, sharedStockSaveLoaded: true, exactBasesAndFunds: true,
+    nativeSaveSHA256: debugSave.sha256, independentSoundVolume: 84, normalExit: 0,
+    debugTraceEvents: debug.traceInspection.events };
   await context.setOffline(false);
   await page.evaluate(async () => {
     const { openIndexedStore } = await import('./workspace/indexeddb.mjs');
@@ -135,7 +167,7 @@ try {
   await page.locator('#prepare-stock').click();
   await page.locator('#error').filter({ hasText: 'Source has changed since this game artifact was built' }).waitFor({ timeout: 30000 });
   observations.editedSourceRejectsOldBuild = true;
-  await screenshot('14-edited-source-refused');
+  await screenshot('19-edited-source-refused');
   assert.deepEqual(errors, []); observations.result = 'PASS';
 } catch (error) {
   observations.result = 'FAIL'; observations.error = String(error); process.exitCode = 1;

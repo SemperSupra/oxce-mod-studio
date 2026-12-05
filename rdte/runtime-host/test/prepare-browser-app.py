@@ -13,9 +13,14 @@ import urllib.request
 import zipfile
 
 REPO = 'SemperSupra/oxce-mod-studio'
-ENGINE_ARTIFACT = 15936353594
-ENGINE_ARCHIVE_SHA = '4dc732114b7c00ef77dd75dcb74eb05091fe2f06c1859956a828513d571fb2c9'
-ENGINE_MANIFEST_SHA = 'ca3355276f82c20ad90503b1a2b36800d69e624fa9bd4c135e5cfdb5639d3dea'
+ENGINE_PACKAGES = [
+    {'id': 'stock', 'artifact': 15936353594,
+     'archiveSHA256': '4dc732114b7c00ef77dd75dcb74eb05091fe2f06c1859956a828513d571fb2c9',
+     'manifestSHA256': 'ca3355276f82c20ad90503b1a2b36800d69e624fa9bd4c135e5cfdb5639d3dea'},
+    {'id': 'modlab', 'artifact': 15937617933,
+     'archiveSHA256': '21f7331ce02a38910601e43433a8d6ab7b5d42fbb2a1e0a622eca606dbc85f71',
+     'manifestSHA256': 'd536bc783918aca4f61eb5cd49321211bcf04622ff546062f4d8140e2b558b7c'},
+]
 ADAPTER_COMMIT = '0c83a0d199aeb46c89c832f983ee1c57a054e15a'
 ADAPTER_BLOBS = {
     'index.mjs': '6ad61a5db9341e68558b8727c0ced4a7ac117d29',
@@ -69,13 +74,17 @@ def extract(package, destination):
 
 def main(content, output):
     output.mkdir()
-    raw = get(f'https://api.github.com/repos/{REPO}/actions/artifacts/{ENGINE_ARTIFACT}/zip')
-    if hashlib.sha256(raw).hexdigest() != ENGINE_ARCHIVE_SHA:
-        raise ValueError('Compiled engine artifact digest mismatch')
-    engine = output / 'engine'
-    extract(raw, engine)
-    if hashlib.sha256((engine / 'runtime-engine.json').read_bytes()).hexdigest() != ENGINE_MANIFEST_SHA:
-        raise ValueError('Engine manifest differs from the measured compiled package')
+    engines = []
+    for package in ENGINE_PACKAGES:
+        raw = get(f"https://api.github.com/repos/{REPO}/actions/artifacts/{package['artifact']}/zip")
+        if hashlib.sha256(raw).hexdigest() != package['archiveSHA256']:
+            raise ValueError('Compiled engine artifact digest mismatch: ' + package['id'])
+        engine = output / ('engine-' + package['id'])
+        extract(raw, engine)
+        manifest = (engine / 'runtime-engine.json').read_bytes()
+        if hashlib.sha256(manifest).hexdigest() != package['manifestSHA256'] or json.loads(manifest)['variant'] != package['id']:
+            raise ValueError('Engine manifest differs from the measured compiled package')
+        engines.append(str(engine.resolve()))
     adapter = output / 'workspace-adapter'
     adapter.mkdir()
     for name, blob in ADAPTER_BLOBS.items():
@@ -85,13 +94,12 @@ def main(content, output):
             raise ValueError('Workspace adapter Git blob mismatch')
         (adapter / name).write_bytes(data)
     config = {'contentDirectory': str(content.resolve()), 'workspaceAdapterDirectory': str(adapter.resolve()),
-              'engineDirectories': [str(engine.resolve())], 'outputDirectory': str((output / 'site').resolve()),
+              'engineDirectories': engines, 'outputDirectory': str((output / 'site').resolve()),
               'allowDiagnostic': True}
     (output / 'package-config.json').write_text(json.dumps(config, indent=2) + '\n')
     source = Path(__file__).resolve().parents[1]
     subprocess.run(['node', str(source / 'package-app.mjs'), str(output / 'package-config.json')], check=True)
-    receipt = {'engineArtifact': ENGINE_ARTIFACT, 'engineArtifactSHA256': ENGINE_ARCHIVE_SHA,
-               'engineManifestSHA256': ENGINE_MANIFEST_SHA, 'adapterCommit': ADAPTER_COMMIT, 'adapterBlobs': ADAPTER_BLOBS}
+    receipt = {'enginePackages': ENGINE_PACKAGES, 'adapterCommit': ADAPTER_COMMIT, 'adapterBlobs': ADAPTER_BLOBS}
     (output / 'assembly-inputs.json').write_text(json.dumps(receipt, indent=2) + '\n')
 
 

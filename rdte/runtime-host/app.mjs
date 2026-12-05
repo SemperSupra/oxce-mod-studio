@@ -153,6 +153,7 @@ async function prepare(engineId, requestedMode) {
   clearError(); preparing = true; mode = requestedMode; controls();
   try {
     selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
+    output.length = 0; $('log').textContent = '';
     preferenceNamespace = `settings.${engineId}.${selectedSaveId}`; preferenceConflict = false;
     const preferencesFile = await workspace.readSave(preferenceNamespace, 'options.cfg');
     preferenceHash = preferencesFile?.sha256 ?? null;
