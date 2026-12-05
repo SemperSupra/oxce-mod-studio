@@ -26,7 +26,9 @@ try{
     await click(220,200);await page.screenshot({path:`${evidence}/engine-difficulty.png`});
     await click(320,82);await click(238,344);await page.screenshot({path:`${evidence}/engine-first-site.png`});
     await click(320,205);await page.screenshot({path:`${evidence}/engine-base-name.png`});
-    await page.keyboard.type('Browser Outpost',{delay:50});await page.keyboard.press('Enter');await page.waitForTimeout(1500);
+    // Stock BaseNameState has a 127-pixel big-font input; longer test names
+    // are intentionally refused by TextEdit::exceedsMaxWidth.
+    await page.keyboard.type('Web Base',{delay:50});await page.keyboard.press('Enter');await page.waitForTimeout(1500);
     await page.keyboard.press('F5');
     await page.waitForFunction(()=>{try{return __runtime.FS.stat('/runtime/user/signal-frontier/_quick_.asav').size>0}catch{return false}},undefined,{timeout:20000});
     const save=await page.evaluate(()=>__runtime.FS.readFile('/runtime/user/signal-frontier/_quick_.asav',{encoding:'utf8'}));
@@ -34,7 +36,7 @@ try{
     const documents=parseAllDocuments(save);for(const d of documents)if(d.errors.length)throw d.errors[0];
     const games=documents.map(d=>d.toJSON()).filter(d=>d&&Array.isArray(d.bases));if(games.length!==1)throw Error('Missing native campaign state');
     const g=games[0],b=g.bases[0];
-    if(g.bases.length!==1||b.name!=='Browser Outpost'||b.facilities?.length!==5||b.soldiers?.length!==4||b.scientists!==4||b.crafts?.length!==1)throw Error('Native saved campaign does not match the observed UI journey');
+    if(g.bases.length!==1||b.name!=='Web Base'||b.facilities?.length!==5||b.soldiers?.length!==4||b.scientists!==4||b.crafts?.length!==1)throw Error('Native saved campaign does not match the observed UI journey');
     campaign={source:'native-generated save after actual pointer/keyboard input',base:b.name,facilities:b.facilities.length,soldiers:b.soldiers.length,scientists:b.scientists,crafts:b.crafts.length,funds:g.funds};
     await page.waitForTimeout(4000);audio=await saveCapturedAudio(page,`${evidence}/engine-campaign-audio.wav`);
     if(audio.recording!=='NATIVE_ENGINE_OUTPUT'||!audio.nonzero)throw Error('Native campaign audio did not reach the browser output graph');
