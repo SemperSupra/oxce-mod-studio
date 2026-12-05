@@ -13,9 +13,12 @@ if(mode==='source'){
   const trigger='    const resources = await hydrate(engine.resources, engineBase);';
   assert.equal(src.split(eager).length,2);assert.equal(src.split(trigger).length,2);
   let patched=src.replace(eager,'').replace(trigger,'    if (!gameFiles) gameFiles = await hydrate(build.files, new URL(\'./\', localURL(release.gameBuild.url)));\n'+trigger);
-  const ready="'Offline ready'";assert.equal(patched.split(ready).length,2);
-  patched=patched.replace(ready,"'Launcher cached · prepare a game for offline use'");
   await writeFile(join(dir,name),patched);
+  // Current host owns readiness presentation in runtime-host.mjs. A controlled
+  // shell does not establish that either separately selected engine is cached.
+  const runtime=await text('runtime-host.mjs'),ready="'Offline ready'";
+  assert.equal(runtime.split(ready).length,2);
+  await writeFile(join(dir,'runtime-host.mjs'),runtime.replace(ready,"'Launcher cached · prepare a game for offline use'"));
   await writeFile(join(dir,'sw.js'),await readFile(new URL('./shell-worker.js',import.meta.url)));
 }else if(mode==='package'){
   const manifest=JSON.parse(await text('precache.json')),release=JSON.parse(await text('release.json'));
@@ -40,3 +43,4 @@ if(mode==='source'){
   const sum=names=>[...names].reduce((n,name)=>n+files.get(name).size,0);
   console.log(JSON.stringify({release:manifest.release,files:files.size,totalBytes:sum(files.keys()),bootFiles:boot.size,bootBytes:sum(boot),deferredStageFiles:deferredStage.length,deferredStageBytes:sum(deferredStage)},null,2));
 }else throw Error('Expected source or package mode');
+

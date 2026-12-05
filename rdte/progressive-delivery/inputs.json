@@ -1,0 +1,22 @@
+{
+  "hostCommit": "f5960c2eb21d0655ff6c919a16f7a435ab3ce5a5",
+  "gameCommit": "d9f00356aa0e1e18935ca246ac3aa05babf3206b",
+  "gameArchiveSHA256": "ee79622513430605c5d4ee7575d60caf6300877eee43f7d2e93ff4ad67a4dd32",
+  "enginePlatformCommit": "6af5a0122602d2ed2816d5b5c05a5111494977a2",
+  "enginePackages": [
+    {
+      "id": "stock",
+      "artifact": 15938662995,
+      "archiveSHA256": "111163a5578a2e76308f0515c350083bfec39750fda52669cd900f5a3f0fdf93",
+      "manifestSHA256": "802b6d685e4802ab6ee5f5b3dc32db011b5d050cc1286247b222b49452ab64a7"
+    },
+    {
+      "id": "modlab",
+      "artifact": 15938904253,
+      "archiveSHA256": "a4155caf3581084542bf606a88877cef5a6ee9deb7276d2e7c0807d6b7e2bfdd",
+      "manifestSHA256": "bf080c8286b1357507beae3a735390d47e3ba9960ad45f2f59db966fb1bf2fc3"
+    }
+  ],
+  "workerBaselineCommit": "6af0d2d791d979ecbbd77ab8140bd562ff06bd25",
+  "workerBaselineBlob": "96c1471baefb4c85a029ee3c8c4c2f867b7e8064"
+}
