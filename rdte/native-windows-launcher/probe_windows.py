@@ -176,11 +176,17 @@ def run_engine(variant, launcher, home, evidence, filename, expected_state, lock
             if attempted.returncode == 0 or "already open" not in failure.get("error", ""):
                 raise RuntimeError("concurrent selected-save writer was not rejected")
         log = profile / "user/openxcom.log"
-        wait_for(lambda: log.exists() and "Loading ended." in log.read_text(encoding="utf-8", errors="replace"), 60, "native resources loaded")
+        def healthy_loaded():
+            text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+            fatal = [line for line in text.splitlines() if "[FATAL]" in line]
+            if fatal:
+                raise RuntimeError("actual native engine failure: " + fatal[0])
+            return "Loading ended." in text
+        wait_for(healthy_loaded, 60, "native resources loaded")
         # Source contracts: Options.cpp F12 screenshot / F5 quicksave;
         # Screen.cpp writes getMasterUserFolder()/screenNNN.png.
-        time.sleep(2); capture_window(hwnd, evidence / (variant + "-desktop-before.png")); key(hwnd, 0x7B)
-        shot = wait_for(lambda: next(iter(sorted(saves.glob("screen*.png"))), None), 15, "engine-generated screenshot")
+        time.sleep(2); capture_window(hwnd, evidence / (variant + "-desktop-before.png")); healthy_loaded(); key(hwnd, 0x7B)
+        shot = wait_for(lambda: healthy_loaded() and next(iter(sorted(saves.glob("screen*.png"))), None), 15, "engine-generated screenshot")
         image = Image.open(shot); image.load()
         if len(image.convert("RGB").getcolors(image.width * image.height) or []) < 20:
             raise RuntimeError("native screenshot is blank")
@@ -188,7 +194,7 @@ def run_engine(variant, launcher, home, evidence, filename, expected_state, lock
         quick = saves / "_quick_.asav"
         before = quick.stat().st_mtime_ns if quick.exists() else None
         key(hwnd, 0x74)
-        wait_for(lambda: quick.exists() and quick.stat().st_mtime_ns != before, 20, "native F5 quicksave")
+        wait_for(lambda: healthy_loaded() and quick.exists() and quick.stat().st_mtime_ns != before, 20, "native F5 quicksave")
         state = native_state(quick)
         if state != expected_state:
             raise RuntimeError("base or funds changed across native save/load parity probe")

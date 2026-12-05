@@ -19,17 +19,17 @@
     }
   },
   "game": {
-    "run_id": 47525621415,
-    "artifact_id": 15934103735,
+    "run_id": 47531202314,
+    "artifact_id": 15936804882,
     "artifact_name": "sf-source-stage",
-    "archive_sha256": "57a5eb2fb8f69817afc8393c12e030063d2695f941319e464ffa7e6be3f2c81b",
+    "archive_sha256": "26455006b7d283b9abace42f6522fc4df049d94f68a4eaa7f201dd9f528d4789",
     "files": 96,
     "source_gate": "BLOCKED",
     "source": {
       "repository": "SemperSupra/oxce-mod-studio",
-      "commit": "af3f9ec846c5745f756ae6041ba5977e4116411d",
+      "commit": "ee8d1970a765e7fef6656dca490685a58c7d8fa2",
       "sourcePrefix": "rdte/portfolio-snapshot/signal-frontier/",
-      "archiveSha256": "86c994ae7bff0ff476e3da68de51bedc8df1b2cbaf560699441b8fac6b26c7ce",
+      "archiveSha256": "a022229d658f0b8cb8a2b6d1bfa1bd7a8cec87d78c50fe42855c97b9a70e4bc4",
       "files": {
         "cmd/native-stage/main.go": "f254a6f7402cc672cfb57c7ebf36a9d9a4394ac5",
         "cmd/native-stage/mission_coherence.go": "95ba8f9a15a030869da8ef9fb39fb9acfb355cb7",
@@ -72,9 +72,9 @@
         "tests/test_shared_asset_provenance.py": "e7d6a3260795207b4dc2608012bbced099cfbb50",
         "tools/frontier-archive/generate.py": "5dd71124fb5324e6541e26fb136a40204c97b602",
         "tools/planet-layout/generate.mjs": "49e045662404245f4378459ca6d859067428cdcb",
-        "user/mods/signal-frontier/Language/en-US.yml": "b1ec6ee6f9cba7d9290c357b9ec3d9d59c6f18d6",
+        "user/mods/signal-frontier/Language/en-US.yml": "784ee2790d85c0e99d445ead31f37dc8046af35a",
         "user/mods/signal-frontier/Ruleset/10-core.rul": "0dde0a922aee8dcc4e79791a06cec9ceaab4d0f6",
-        "user/mods/signal-frontier/Ruleset/11-display.rul": "ee314f852ce01bcd3280c76708c16d9644ba7ad3",
+        "user/mods/signal-frontier/Ruleset/11-display.rul": "7c2f6d81b7367202bfb9a2e72f79ca1dfb56922c",
         "user/mods/signal-frontier/Ruleset/20-personnel.rul": "7cbf8b4a2e140d950bed5beba457402acbe80b2e",
         "user/mods/signal-frontier/Ruleset/30-strategy.rul": "0e38637f299c0b57605a2b2d314c7cebcb63a0c5",
         "user/mods/signal-frontier/Ruleset/40-archive.rul": "9766aac6842347d0510a6c452f4b68d8a1c2b43d",
@@ -82,7 +82,7 @@
         "user/mods/signal-frontier/metadata.yml": "b31e86e01dfcbf8b0ea94a6bfacbee5b8d00bbb8"
       }
     },
-    "pipeline_receipt_sha256": "d0e2a09aaa879270a197bccfb2c94ec163be582b4dfe1c9d12afa120f7d2d565"
+    "pipeline_receipt_sha256": "83fb4487d4a81814b1b938d360dbb6eb29759bc411cd6acec8df954f45998f21"
   },
   "native_save_probe": {
     "run_id": 47525621415,

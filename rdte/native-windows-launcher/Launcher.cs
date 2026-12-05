@@ -33,7 +33,7 @@ namespace OxceNativeSuite
     {
         public static readonly string Install = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
         public static string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SemperSupra", "OXCE");
-        public const string GameHash = "57a5eb2fb8f69817afc8393c12e030063d2695f941319e464ffa7e6be3f2c81b";
+        public const string GameHash = "26455006b7d283b9abace42f6522fc4df049d94f68a4eaa7f201dd9f528d4789";
         public const string Status = "Strategic preview — the first mission is unavailable in this build.";
         public static string LastRun;
 
@@ -212,6 +212,7 @@ namespace OxceNativeSuite
                 if (!String.IsNullOrEmpty(load) && !File.Exists(Path.Combine(saves, load))) throw new FileNotFoundException("Selected save is not present in this save set.");
                 string config = Path.Combine(profile, "config"); Directory.CreateDirectory(config);
                 string settings = Path.Combine(Home, "settings", variant, slot, "options.cfg");
+                NoLink(settings);
                 if (File.Exists(settings)) File.Copy(settings, Path.Combine(config, "options.cfg"));
                 else File.WriteAllText(Path.Combine(config, "options.cfg"), "mods:\n  - id: signal-frontier\n    active: true\noptions:\n  playIntro: false\n  displayWidth: 960\n  displayHeight: 600\n  fullscreen: false\n  borderless: false\n  lazyLoadResources: false\n  language: en-US\n", new UTF8Encoding(false));
                 foreach (string dir in new[] { "temp", "appdata", "localappdata" }) Directory.CreateDirectory(Path.Combine(profile, dir));
@@ -248,6 +249,7 @@ namespace OxceNativeSuite
                 if (exit == 0 && mode == "play")
                 {
                     receipt["save_version"] = Commit(slot, saves, parent, correlation, variant);
+                    NoLink(settings);
                     Directory.CreateDirectory(Path.GetDirectoryName(settings)); File.Copy(Path.Combine(config, "options.cfg"), settings, true);
                 }
                 if (exit == 0 && mode == "validate")
