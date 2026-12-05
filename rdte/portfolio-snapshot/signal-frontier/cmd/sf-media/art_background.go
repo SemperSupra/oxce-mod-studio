@@ -93,3 +93,27 @@ func baseBackdrop(role int) []byte {
 	}
 	return b
 }
+
+// quietPanel keeps decoration outside the main content area, instead of
+// letting the diagnostic radar reticle compete with stock text and controls.
+// Role marks sit on the frame; no color-dependent player state is encoded.
+func quietPanel(role int) []byte {
+	const w, h = 320, 200
+	b := make([]byte, w*h)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			c := byte(0xE9)
+			if x < 2 || x >= w-2 || y < 2 || y >= h-2 {
+				c = 0xB3
+			} else if x == 2 || x == w-3 || y == 2 || y == h-3 {
+				c = 0xD6
+			}
+			// Small, subdued edge registration only, not a content divider.
+			if y == 1 && x >= 12 && x < 12+8*(role+1) {
+				c = 0xD5
+			}
+			b[y*w+x] = c
+		}
+	}
+	return b
+}

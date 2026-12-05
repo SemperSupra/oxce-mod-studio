@@ -409,7 +409,11 @@ jobs:
           test -s "$evidence/capture.pcm"
           date -u +%FT%T.%NZ > "$evidence/capture-ready-utc.txt"
           set +e
-          timeout --kill-after=5s 90s xvfb-run -a -s '-screen 0 640x400x24' bash rdte/portfolio-snapshot/strategic-smoke.sh "$engine/openxcom" "$profile" "$evidence" &
+          cp rdte/portfolio-snapshot/strategic-smoke.sh "$RUNNER_TEMP/avqa-driver.sh"
+          if [ "$MODE" != original ]; then
+            cat rdte/portfolio-snapshot/music-menu-smoke-tail.sh >> "$RUNNER_TEMP/avqa-driver.sh"
+          fi
+          timeout --kill-after=5s 180s xvfb-run -a -s '-screen 0 640x400x24' bash "$RUNNER_TEMP/avqa-driver.sh" "$engine/openxcom" "$profile" "$evidence" &
           trial=$!
           while kill -0 "$trial" 2>/dev/null; do
             date -u +%FT%T.%NZ
@@ -822,7 +826,7 @@ jobs:
           git rev-parse HEAD > "$evidence/public-head.txt"
           export XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp" SDL_AUDIODRIVER=dummy
           unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
-          cat rdte/portfolio-snapshot/strategic-smoke.sh rdte/portfolio-snapshot/primary-menus-smoke-tail.sh > "$RUNNER_TEMP/menus.sh"
+          cat rdte/portfolio-snapshot/strategic-smoke.sh rdte/portfolio-snapshot/primary-menus-smoke-tail.sh rdte/portfolio-snapshot/monthly-smoke-tail.sh > "$RUNNER_TEMP/menus.sh"
           timeout --kill-after=5s 240s xvfb-run -a -s '-screen 0 640x400x24' bash "$RUNNER_TEMP/menus.sh" "$engine/openxcom" "$profile" "$evidence"
           test -s "$evidence/strategic-engine.log"
           if grep -E '\[(ERROR|FATAL)\]|\[WARN\].*STR_' "$evidence/strategic-engine.log"; then
