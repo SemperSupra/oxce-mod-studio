@@ -21,6 +21,11 @@ jobs:
           run-id: 47532183239
           github-token: ${{ github.token }}
           path: evidence
+      - name: Install explicit image analysis dependency
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil
+          /usr/bin/python3 -c 'import PIL; print(PIL.__version__)'
       - name: Analyze immutable public evidence without modifying the game
         env:
           ARTIFACT: ${{ matrix.artifact }}
