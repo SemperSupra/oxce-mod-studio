@@ -1,0 +1,158 @@
+name: Cedar Cabin distribution real consumers
+on:
+  pull_request:
+    paths:
+      - 'rdte/cabin-distribution/**'
+      - '.github/workflows/cedar-cabin-distribution.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  oxce-cabin:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: f5960c2eb21d0655ff6c919a16f7a435ab3ce5a5
+          path: .out/host
+          sparse-checkout: rdte/runtime-host
+      - name: Recover actual qualified CDRE Cabin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .out/oxce-evidence
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15950620141/zip > "$RUNNER_TEMP/cabin.zip"
+          python3 rdte/cabin-distribution/prepare-oxce.py "$RUNNER_TEMP/cabin.zip" "$RUNNER_TEMP/original" | tee .out/oxce-evidence/input.json
+      - name: Pack, repeat, restore and test actual digest-key distribution
+        run: |
+          set -euo pipefail
+          node rdte/cabin-distribution/rehearse.mjs "$RUNNER_TEMP/original" "$RUNNER_TEMP/repetition" | tee .out/oxce-evidence/materialization.log
+      - name: Verify the restored runtime boundary
+        run: |
+          set -euo pipefail
+          node --experimental-vm-modules rdte/cedar/check-cdre-boundary.mjs "$RUNNER_TEMP/repetition/http" | tee .out/oxce-evidence/cdre-boundary.json
+      - name: Execute actual restored OXCE and ModLab with native saves and offline validation
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          export CHROME="$(command -v google-chrome || command -v chromium)"
+          export PWA_DIRECTORY="$RUNNER_TEMP/repetition/http"
+          export EVIDENCE_DIR="$GITHUB_WORKSPACE/.out/oxce-evidence/journey"
+          export RUNTIME_HOST_DIRECTORY=".out/host/rdte/runtime-host"
+          node rdte/cedar/run-oxce-journey.mjs
+      - name: Preserve exact Blueprint and distribution evidence
+        if: always()
+        run: |
+          mkdir -p .out/oxce-evidence
+          for name in blueprint.json repeat-blueprint.json receipt.json; do
+            if test -f "$RUNNER_TEMP/repetition/$name"; then cp "$RUNNER_TEMP/repetition/$name" .out/oxce-evidence/; fi
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-oxce-distribution-evidence
+          path: .out/oxce-evidence/
+          retention-days: 30
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: cedar-oxce-object-store
+          path: |
+            ${{ runner.temp }}/repetition/store/
+            ${{ runner.temp }}/repetition/blueprint.json
+          retention-days: 30
+          if-no-files-found: error
+  evoforge-cabin:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: node:22-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6
+    steps:
+      - name: Prepare prescribed tooling container and real browser
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates chromium fonts-liberation
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: SemperSupra/EvoForge
+          persist-credentials: false
+          ref: d7921292749802f470f2c4452b3c24690e3ed08b
+          path: .out/evoforge
+      - name: Build exact existing EvoForge and verify the final inventory
+        shell: bash
+        working-directory: .out/evoforge
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          VITE_ARENA_DUAL_BACKEND=0 node node_modules/vite/bin/vite.js build --manifest
+          node scripts/split-arena-backend.mjs dist
+          actual="$(node "$GITHUB_WORKSPACE/rdte/cedar/inventory-evoforge.mjs" dist)"
+          test "$actual" = evoforge:sha256:014b008a046f578539ce29496fe0d7f316ab0cad636ceee7c95a5f9e84d9ce3a
+      - name: Pack and re-materialize real EvoForge using the same tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .out/evoforge-evidence
+          node rdte/cabin-distribution/rehearse.mjs .out/evoforge/dist .out/evoforge-repetition | tee .out/evoforge-evidence/materialization.log
+      - name: Requalify exact restored metadata and admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          export EVOFORGE_SOURCE="$GITHUB_WORKSPACE/.out/evoforge"
+          export EVOFORGE_DIST="$GITHUB_WORKSPACE/.out/evoforge-repetition/http"
+          export EVOFORGE_REPORT_DIR="$GITHUB_WORKSPACE/.out/evoforge-evidence"
+          export EVOFORGE_PROJECTION_RELEASE=evoforge:sha256:014b008a046f578539ce29496fe0d7f316ab0cad636ceee7c95a5f9e84d9ce3a
+          export EVOFORGE_ADMITTED_RELEASE="$EVOFORGE_PROJECTION_RELEASE"
+          test "$(node rdte/cedar/inventory-evoforge.mjs "$EVOFORGE_DIST")" = "$EVOFORGE_PROJECTION_RELEASE"
+          node --test rdte/cedar/adapters/evoforge.test.mjs | tee "$EVOFORGE_REPORT_DIR/contracts.log"
+      - name: Execute the existing production browser smoke from restored files
+        shell: bash
+        working-directory: .out/evoforge
+        run: |
+          set -euo pipefail
+          export EVOFORGE_SCREENSHOT_DIR="$GITHUB_WORKSPACE/.out/evoforge-evidence/screenshots"
+          # Preserve the product oracle; adapt only executable selection to the container browser.
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const p='scripts/production-smoke.mjs',s=readFileSync(p,'utf8'),anchor='chromium.launch()';
+          assert.equal(s.split(anchor).length,2);
+          writeFileSync(p,s.replace(anchor,'chromium.launch({executablePath:"/usr/bin/chromium",args:["--no-sandbox","--disable-dev-shm-usage"]})'));
+          JS
+          cp scripts/production-smoke.mjs "$GITHUB_WORKSPACE/.out/evoforge-evidence/production-smoke.mjs"
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5174 --strictPort --outDir "$GITHUB_WORKSPACE/.out/evoforge-repetition/http" > "$GITHUB_WORKSPACE/.out/evoforge-evidence/server.log" 2>&1 &
+          pid=$!; trap 'kill "$pid" 2>/dev/null || true' EXIT
+          node scripts/wait-for-server.mjs http://127.0.0.1:5174/ 60000
+          node scripts/production-smoke.mjs | tee "$GITHUB_WORKSPACE/.out/evoforge-evidence/browser.log"
+      - name: Preserve Blueprint and evidence
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p .out/evoforge-evidence
+          for name in blueprint.json repeat-blueprint.json receipt.json; do
+            if test -f ".out/evoforge-repetition/$name"; then cp ".out/evoforge-repetition/$name" .out/evoforge-evidence/; fi
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-evoforge-distribution-evidence
+          path: .out/evoforge-evidence/
+          retention-days: 30
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: cedar-evoforge-object-store
+          path: |
+            .out/evoforge-repetition/store/
+            .out/evoforge-repetition/blueprint.json
+          retention-days: 30
+          if-no-files-found: error
