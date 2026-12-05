@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"image"
 	"image/png"
-	"os"
 	"testing"
 )
 
@@ -30,7 +29,7 @@ func TestLossPanelStockFormat(t *testing.T) {
 			t.Fatal("slide background must be opaque")
 		}
 	}
-	if err := os.WriteFile("../../loss-panel-preview.png", data, 0600); err != nil {
-		t.Fatal(err)
+	if !bytes.Equal(outputs()["multiplayer/sf-expedition-ended.png"], data) {
+		t.Fatal("loss scene is not emitted by the existing media pipeline")
 	}
 }

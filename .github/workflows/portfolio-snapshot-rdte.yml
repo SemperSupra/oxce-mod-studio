@@ -805,7 +805,7 @@ jobs:
       - name: Browse primary stock interfaces and preserve campaign state
         shell: bash
         env:
-          MONTHLY_EXPECT_LOSS: "1"
+          MONTHLY_EXPECT_LOSS: "0"
         run: |
           set -euo pipefail
           engine="$RUNNER_TEMP/menus-engine"
@@ -828,7 +828,7 @@ jobs:
           git rev-parse HEAD > "$evidence/public-head.txt"
           export XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp" SDL_AUDIODRIVER=dummy
           unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
-          cat rdte/portfolio-snapshot/strategic-smoke.sh rdte/portfolio-snapshot/primary-menus-smoke-tail.sh rdte/portfolio-snapshot/monthly-smoke-tail.sh > "$RUNNER_TEMP/menus.sh"
+          cat rdte/portfolio-snapshot/strategic-smoke.sh rdte/portfolio-snapshot/primary-menus-smoke-tail.sh rdte/portfolio-snapshot/monthly-smoke-tail.sh rdte/portfolio-snapshot/research-smoke-tail.sh > "$RUNNER_TEMP/menus.sh"
           timeout --kill-after=5s 240s xvfb-run -a -s '-screen 0 640x400x24' bash "$RUNNER_TEMP/menus.sh" "$engine/openxcom" "$profile" "$evidence"
           test -s "$evidence/strategic-engine.log"
           if grep -E '\[(ERROR|FATAL)\]|\[WARN\].*STR_' "$evidence/strategic-engine.log"; then
