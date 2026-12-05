@@ -30,5 +30,10 @@ func supplemental() map[string][]byte {
 	for role, name := range []string{"BACK02", "BACK05", "BACK07", "BACK14"} {
 		r["GEOGRAPH/"+name+".SCR"] = baseBackdrop(role + 1)
 	}
+	// Dense text-bearing screens use a quiet role-specific panel. Keep the
+	// other backgrounds, stock hit areas, palettes and game rules intact.
+	for role, name := range []string{"BACK01", "BACK13", "BACK17"} {
+		r["GEOGRAPH/"+name+".SCR"] = quietPanel(role)
+	}
 	return r
 }
