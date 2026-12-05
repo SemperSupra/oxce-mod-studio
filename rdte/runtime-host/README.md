@@ -17,7 +17,10 @@ display rules from an older artifact.
 `build-content.mjs` runs the existing project pipeline only in an explicitly
 trusted executor. Supply a repository-relative source-file list from the
 actual checkout, exact origin and commit, and a new output directory outside
-source. It snapshots source before and after generation and refuses a changed
+source. For edited working copies, also supply `--snapshot-identity` with the
+exported Studio snapshot metadata; its generation, dirty flag and exact source
+tree are preserved and checked against the actual input. An immutable checkout
+starts at generation zero. It snapshots source before and after generation and refuses a changed
 working copy. `package-stage.py` verifies the pipeline's archive hash, member
 CRC, member count, paths and mappings before exposing immutable objects for
 browser fetches. The web manifests bind the actual snapshot, descriptor,
@@ -36,8 +39,10 @@ operations need their own real host connection and acceptance evidence.
 ## Engine interface
 
 The engine factory exports `FS`, `ENV` and `callMain`, uses `noInitialRun`, and
-supports `preRun`, `onExit` and `onAbort`. The host mounts the complete staged
-game plus the selected engine's `data/common` and `data/standard` before startup.
+supports `preRun`, `onExit` and `onAbort`. `loadEngineFactory` hashes and imports
+the actual standalone factory module. An unverified function cannot supply a
+measured factory identity. The host mounts the complete staged game plus the
+selected engine's `data/common` and `data/standard` before startup.
 ModLab observer environment variables are set before its first observer lookup.
 The initial `callMain` return under Asyncify is not program completion; only
 the actual exit/abort callback ends a session. Call `start()` from a user

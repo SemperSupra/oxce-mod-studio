@@ -62,8 +62,14 @@ const descriptor = before.files.find(file => file.path === 'modstudio.project.js
 const project = readProject(descriptor.bytes);
 relativePath(project.build.pipeline);
 if (!paths.includes(project.build.pipeline)) throw new Error('The build pipeline is outside the declared source snapshot');
+const exported = options['snapshot-identity'] ? JSON.parse(await readFile(options['snapshot-identity'], 'utf8')) : null;
+if (exported && (exported.repository !== repo.href.replace(/\/$/, '') || exported.commit !== options.commit ||
+  exported.projectId !== project.id || exported.treeSha256 !== before.treeSha256 ||
+  !Number.isSafeInteger(exported.generation) || exported.generation < 0 || typeof exported.dirty !== 'boolean')) {
+  throw new Error('The exported Studio snapshot identity differs from the actual source input');
+}
 const identity = { repository: repo.href.replace(/\/$/, ''), commit: options.commit,
-  generation: 0, treeSha256: before.treeSha256 };
+  generation: exported?.generation ?? 0, treeSha256: before.treeSha256 };
 await writeFile(resolve(out, 'source-before.json'), JSON.stringify({ ...identity,
   files: before.files.map(({ path, sha256 }) => ({ path, sha256 })) }, null, 2) + '\n');
 const stage = resolve(out, 'pipeline');
@@ -89,7 +95,7 @@ for (const file of before.files) {
   sourceFiles.push({ path: file.path, sha256: file.sha256, size: file.bytes.length, url });
 }
 const snapshotManifest = { schema: 1, projectId: project.id, ...identity,
-  origin: 'trusted-source-build', gitOperations: 'NOT_PROVIDED', dirty: false, files: sourceFiles };
+  origin: exported?.origin ?? 'trusted-source-build', gitOperations: 'NOT_PROVIDED', dirty: exported?.dirty ?? false, files: sourceFiles };
 const build = { format: 'oxce-mod-studio/runtime-content/v0.1', projectId: project.id,
   source: identity, projectSha256: descriptor.sha256, archive: packed.archive,
   pipeline: { exitCode, receiptSha256: packed.pipelineReceipt.sha256, missionSourceGate: packed.missionSourceGate },

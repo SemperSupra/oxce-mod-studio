@@ -8,6 +8,7 @@ const COMMIT = /^[a-f0-9]{40}$/;
 const ID = /^[a-z0-9][a-z0-9._-]{0,127}$/;
 const MAX_FILES = 16384;
 const MAX_BYTES = 512 * 1024 * 1024;
+const verifiedFactories = new WeakMap();
 
 export class RuntimeInputError extends Error {
   constructor(code, message) { super(message); this.name = 'RuntimeInputError'; this.code = code; }
@@ -38,6 +39,22 @@ function repository(value) {
 }
 export async function sha256(bytes) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), x => x.toString(16).padStart(2, '0')).join('');
+}
+
+/** Hash the actual standalone ES-module bytes before importing executable code. */
+export async function loadEngineFactory({ bytes, expectedSha256 }) {
+  const source = bytesOf(bytes), measured = await sha256(source);
+  requireValue(HASH.test(expectedSha256) && measured === expectedSha256, 'HASH', 'Engine factory digest mismatch');
+  const node = typeof process !== 'undefined' && process.versions?.node;
+  const url = node ? `data:text/javascript;base64,${Buffer.from(source).toString('base64')}` :
+    URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+  try {
+    const module = await import(url);
+    const factory = module.default;
+    requireValue(typeof factory === 'function', 'ENGINE', 'The standalone engine module must export a default factory');
+    verifiedFactories.set(factory, measured);
+    return factory;
+  } finally { if (!node) URL.revokeObjectURL(url); }
 }
 function bytesOf(value) {
   requireValue(value instanceof Uint8Array && value.byteLength <= MAX_BYTES,
@@ -198,7 +215,9 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
   };
 }
 
-export function inspectCompileTrace(bytes, correlationId) {
+export function inspectCompileTrace(bytes, correlationId, mode = 'debug') {
+  requireValue(['debug', 'validate'].includes(mode), 'TRACE', 'Trace inspection requires the actual run mode');
+  const requiredPhase = mode === 'validate' ? 'validate-rulesets' : 'Game::loadMods';
   const text = decoder.decode(bytes);
   requireValue(text.endsWith('\n'), 'TRACE', 'The compile trace is empty or truncated');
   const events = text.trimEnd().split('\n').map(line => JSON.parse(line));
@@ -211,11 +230,12 @@ export function inspectCompileTrace(bytes, correlationId) {
     if (event.kind === 'phase-begin') stack.push(event.phase);
     if (event.kind === 'phase-end') {
       requireValue(stack.pop() === event.phase && event.outcome === 'success', 'TRACE', 'A compile phase failed or its boundaries are incomplete');
-      if (event.phase === 'Game::loadMods') completedLoader = true;
+      if (event.phase === requiredPhase) completedLoader = true;
     }
   }
   requireValue(completedLoader && stack.length === 0, 'TRACE', 'No complete successful engine load was observed');
-  return { format: 'oxce-mod-studio/trace-inspection/v0.1', correlationId, events: events.length, completeLoaderTrace: true };
+  return { format: 'oxce-mod-studio/trace-inspection/v0.1', correlationId, mode, requiredPhase,
+    events: events.length, completeLoaderTrace: true };
 }
 
 function writeFile(FS, path, bytes) {
@@ -233,6 +253,8 @@ function optionalRead(FS, path) {
 export async function createRuntimeSession({ factory, prepared, canvas, wasmBinary, locateFile,
   onState = () => {}, onOutput = () => {} }) {
   requireValue(typeof factory === 'function', 'ENGINE', 'A compiled engine factory is required');
+  requireValue(verifiedFactories.get(factory) === prepared.receipt.engine.factorySha256,
+    'HASH', 'Load and verify the actual engine factory bytes before creating a session');
   requireValue(await sha256(wasmBinary) === prepared.receipt.engine.wasmSha256, 'HASH', 'WASM binary digest mismatch');
   let state = 'loading', runtime, settle, settled = false;
   const finished = new Promise(resolve => { settle = resolve; });
@@ -269,7 +291,7 @@ export async function createRuntimeSession({ factory, prepared, canvas, wasmBina
         if (prepared.receipt.mode !== 'play') {
           try {
             requireValue(result.trace !== null, 'TRACE', 'The observer did not produce a readable trace');
-            result.traceInspection = inspectCompileTrace(result.trace, prepared.receipt.runId);
+            result.traceInspection = inspectCompileTrace(result.trace, prepared.receipt.runId, prepared.receipt.mode);
           } catch (traceError) { result.traceError = String(traceError); }
         }
         setState(error || exitCode !== 0 || result.traceError ? 'failed' : 'exited'); settle(result);

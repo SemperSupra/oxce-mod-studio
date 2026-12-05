@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sha256, fileTreeHash, prepareRuntime, relativePath, verifyFiles,
-  inspectCompileTrace, createRuntimeSession } from '../runtime-host.mjs';
+  inspectCompileTrace, createRuntimeSession, loadEngineFactory } from '../runtime-host.mjs';
 
 const encode = value => new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value));
 async function file(path, value) { const bytes = encode(value); return { path, bytes, sha256: await sha256(bytes) }; }
@@ -59,6 +59,15 @@ test('unbuilt edits cannot launch an old generated artifact', async () => {
   await assert.rejects(prepareRuntime(input), hasCode('STALE_BUILD'));
 });
 
+test('a fresh build of an edited generation can launch without resetting its identity', async () => {
+  const input = await fixture();
+  input.snapshot.files[1] = await file(input.snapshot.files[1].path, 'placeholder: edited-and-rebuilt');
+  input.snapshot.treeSha256 = await fileTreeHash(input.snapshot.files); input.snapshot.generation = 7;
+  input.build.source.treeSha256 = input.snapshot.treeSha256; input.build.source.generation = 7;
+  const prepared = await prepareRuntime(input);
+  assert.equal(prepared.receipt.source.generation, 7);
+});
+
 test('an incomplete source gate remains a diagnostic boundary', async () => {
   const input = await fixture(); input.allowDiagnostic = false;
   await assert.rejects(prepareRuntime(input), hasCode('INCOMPLETE_GAME'));
@@ -112,9 +121,9 @@ test('stock cannot claim ModLab mode and an old engine is refused', async () => 
   input.engine.version = '8.5.99'; await assert.rejects(prepareRuntime(input), hasCode('ENGINE'));
 });
 
-function traceRows(correlation = 'run-one') {
-  return [{ schema: 1, sequence: 1, correlation_id: correlation, kind: 'phase-begin', phase: 'Game::loadMods' },
-    { schema: 1, sequence: 2, correlation_id: correlation, kind: 'phase-end', phase: 'Game::loadMods', outcome: 'success' }];
+function traceRows(correlation = 'run-one', phase = 'Game::loadMods') {
+  return [{ schema: 1, sequence: 1, correlation_id: correlation, kind: 'phase-begin', phase },
+    { schema: 1, sequence: 2, correlation_id: correlation, kind: 'phase-end', phase, outcome: 'success' }];
 }
 function traceBytes(rows) { return encode(rows.map(row => JSON.stringify(row)).join('\n') + '\n'); }
 test('a readable complete matching trace is distinct from loader exit status', () => {
@@ -124,6 +133,8 @@ test('a readable complete matching trace is distinct from loader exit status', (
   const rows = traceRows(); rows[1].sequence = 3;
   assert.throws(() => inspectCompileTrace(traceBytes(rows), 'run-one'));
   assert.throws(() => inspectCompileTrace(encode(''), 'run-one'));
+  assert.throws(() => inspectCompileTrace(traceBytes(traceRows()), 'run-one', 'validate'));
+  assert.equal(inspectCompileTrace(traceBytes(traceRows('run-one', 'validate-rulesets')), 'run-one', 'validate').requiredPhase, 'validate-rulesets');
 });
 
 function memoryFilesystemDouble() {
@@ -136,9 +147,23 @@ function memoryFilesystemDouble() {
     stat() { return { mode: 0o100644 }; }, isFile() { return true; },
   };
 }
+let doubleNumber = 0;
+async function verifiedDouble(input, factory) {
+  const name = `__oxceRuntimeContractDouble${++doubleNumber}`;
+  globalThis[name] = factory;
+  const bytes = encode(`export default globalThis[${JSON.stringify(name)}];`);
+  input.engine.factorySha256 = await sha256(bytes);
+  try { return await loadEngineFactory({ bytes, expectedSha256: input.engine.factorySha256 }); }
+  finally { delete globalThis[name]; }
+}
+test('factory bytes are measured before import and an unverified function is refused', async () => {
+  const input = await fixture(), prepared = await prepareRuntime(input);
+  await assert.rejects(loadEngineFactory({ bytes: encode('throw new Error("must not execute")'), expectedSha256: '0'.repeat(64) }), hasCode('HASH'));
+  await assert.rejects(createRuntimeSession({ factory: async () => ({}), prepared, wasmBinary: input.wasmBinary }), hasCode('HASH'));
+});
 test('Asyncify initial return is not completion; preRun precedes main and only onExit settles', async () => {
   const input = await fixture(); input.engine.variant = 'modlab'; input.mode = 'validate';
-  const prepared = await prepareRuntime(input), FS = memoryFilesystemDouble();
+  const FS = memoryFilesystemDouble();
   let hooks, called = 0;
   const factoryDouble = async options => {
     hooks = options;
@@ -150,14 +175,15 @@ test('Asyncify initial return is not completion; preRun precedes main and only o
     for (const hook of options.preRun) hook(module);
     return module;
   };
-  const session = await createRuntimeSession({ factory: factoryDouble, prepared, wasmBinary: input.wasmBinary });
+  const factory = await verifiedDouble(input, factoryDouble), prepared = await prepareRuntime(input);
+  const session = await createRuntimeSession({ factory, prepared, wasmBinary: input.wasmBinary });
   assert.equal(session.state, 'ready'); session.start();
   assert.equal(session.state, 'running'); assert.equal(called, 1);
   assert.throws(() => session.start());
   let done = false; session.finished.then(() => { done = true; });
   await new Promise(resolve => setImmediate(resolve)); assert.equal(done, false);
   FS.writeFile('/runtime/user/fixture/_quick_.asav', encode('native-save-fixture'));
-  FS.writeFile('/runtime/diagnostics/compile.jsonl', traceBytes(traceRows()));
+  FS.writeFile('/runtime/diagnostics/compile.jsonl', traceBytes(traceRows('run-one', 'validate-rulesets')));
   hooks.onExit(0);
   const result = await session.finished;
   assert.equal(session.state, 'exited'); assert.equal(result.exitCode, 0);
@@ -166,11 +192,12 @@ test('Asyncify initial return is not completion; preRun precedes main and only o
 
 test('a zero exit with missing observer output is not successful debugging evidence', async () => {
   const input = await fixture(); input.engine.variant = 'modlab'; input.mode = 'validate';
-  const prepared = await prepareRuntime(input), FS = memoryFilesystemDouble();
+  const FS = memoryFilesystemDouble();
   let hooks;
-  const session = await createRuntimeSession({ prepared, wasmBinary: input.wasmBinary,
-    factory: async options => { hooks = options; const module = { FS, ENV: {}, callMain() {} };
-      options.preRun.forEach(hook => hook(module)); return module; } });
+  const factory = await verifiedDouble(input, async options => { hooks = options; const module = { FS, ENV: {}, callMain() {} };
+    options.preRun.forEach(hook => hook(module)); return module; });
+  const prepared = await prepareRuntime(input);
+  const session = await createRuntimeSession({ prepared, wasmBinary: input.wasmBinary, factory });
   session.start(); hooks.onExit(0);
   const result = await session.finished;
   assert.equal(session.state, 'failed'); assert.match(result.traceError, /readable trace/);
