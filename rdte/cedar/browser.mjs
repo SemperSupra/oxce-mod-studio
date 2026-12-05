@@ -1,5 +1,6 @@
 // OXCE host adapter for the bounded Cedar experiment. No downloader or save owner.
 import { planOXCE, assertOXCEBindings } from './adapters/oxce.mjs';
+import { FACTORY_CAPABILITY, validateEmscriptenBytes } from './emscripten-contract.mjs';
 
 let policy;
 const catalogs = new Map();
@@ -43,7 +44,7 @@ export async function selectCedar({ release, source, build, engineId, mode }) {
   let wasm = false;
   try { wasm = WebAssembly.validate(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0)); } catch {}
   const manifest = await catalogFor(engineId);
-  const plan = planOXCE(manifest, { engineId, mode, host: wasm ? ['browser', 'wasm'] : ['browser'],
+  const plan = planOXCE(manifest, { engineId, mode, host: wasm ? ['browser', 'wasm', FACTORY_CAPABILITY] : ['browser', FACTORY_CAPABILITY],
     admittedProfiles: policy.admittedProfiles, admittedRelease: policy.release });
   assertOXCEBindings(plan, { release, source, build, engineId, mode });
   observation = { state: 'resolved', requested: { engineId, mode }, release: plan.release, profile: plan.profile, job: plan.job,
@@ -53,6 +54,12 @@ export async function selectCedar({ release, source, build, engineId, mode }) {
 }
 
 export function bindCedarEngine(plan, inputs) { return assertOXCEBindings(plan, inputs); }
+export async function validateCedarWasm(plan, inputs, bytes) {
+  assertOXCEBindings(plan, inputs);
+  const verification = await validateEmscriptenBytes(inputs.engine, bytes);
+  observation = { ...observation, verification };
+  return verification;
+}
 export function preparedCedar(receipt) {
   if (observation.job !== `oxce.${receipt.mode}` || observation.profile !== `oxce.${receipt.engine.variant}.${receipt.mode}`) {
     throw new Error('Prepared host receipt differs from the resolved Cedar job');
