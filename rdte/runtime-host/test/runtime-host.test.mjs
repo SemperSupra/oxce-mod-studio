@@ -167,6 +167,7 @@ test('Asyncify initial return is not completion; preRun precedes main and only o
   let hooks, called = 0;
   const factoryDouble = async options => {
     hooks = options;
+    assert.equal(options.locateFile('openxcom.wasm'), 'openxcom.wasm');
     const module = { FS, ENV: { OXCE_VALIDATE_RULESETS: 'old' }, callMain(args) {
       called++; assert.deepEqual(args, prepared.args);
       assert.equal(module.ENV.OXCE_CORRELATION_ID, 'run-one');

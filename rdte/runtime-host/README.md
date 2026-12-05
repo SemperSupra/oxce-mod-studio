@@ -21,7 +21,9 @@ source. For edited working copies, also supply `--snapshot-identity` with the
 exported Studio snapshot metadata; its generation, dirty flag and exact source
 tree are preserved and checked against the actual input. An immutable checkout
 starts at generation zero. It snapshots source before and after generation and refuses a changed
-working copy. `package-stage.py` verifies the pipeline's archive hash, member
+working copy. Execution uses a fresh materialization of exactly those verified
+source files, so an unlisted file in the caller's checkout cannot enter a
+globbing generator without entering the source identity. `package-stage.py` verifies the pipeline's archive hash, member
 CRC, member count, paths and mappings before exposing immutable objects for
 browser fetches. The web manifests bind the actual snapshot, descriptor,
 pipeline receipt, original staged archive and projected file tree.
@@ -67,6 +69,32 @@ doubles are explicitly **not engine evidence**. The public content job runs
 the real existing game generator and verifies its actual generated data.
 Browser engine execution, audio, input, saves across reload, PWA installation
 and desktop/browser parity must be qualified on their real targets.
+
+## Static application assembly
+
+`package-app.mjs CONFIG_JSON` assembles an actual engine artifact, the bound
+content directory and the qualified repository workspace adapter into the
+browser application. It refuses to create a release without a real engine
+manifest and executable. Its JSON configuration names `contentDirectory`,
+`workspaceAdapterDirectory` (containing `index.mjs` and `indexeddb.mjs`),
+`engineDirectories`, and a new `outputDirectory`. Diagnostic content additionally
+requires `allowDiagnostic: true`. An optional `studioDirectory` must be a
+redistributable, separately qualified browser Studio build; Microsoft test
+distributions are not repackaged here.
+
+The app loads actual WASM bytes after a source/build integrity check and starts
+the engine from a separate user gesture. Native save files are kept in the
+shared IndexedDB store with atomic stale-write refusal, and can be imported or
+exported without rewriting their contents. An active session keeps its frozen
+source revision while Studio edits the working copy. A later launch requires
+the corresponding rebuilt artifact.
+
+The service worker caches only the exact static release allowlist and verifies
+every entry's size and digest. Its installed release identity is compiled into
+the worker, so activation cannot accidentally select a newer, uninstalled
+release. It does not cache authentication/API requests or force an update over
+an active game. An app package or successful cache installation is not itself
+gameplay, audio, authenticated Git, or full PWA acceptance evidence.
 
 Emscripten interface references:
 

@@ -49,7 +49,7 @@ async function run(command, args, label) {
   const stderr = createWriteStream(resolve(out, `${label}.stderr.log`));
   try {
     return await new Promise((ok, no) => {
-      const child = spawn(command, args, { cwd: root, shell: false,
+      const child = spawn(command, args, { cwd: executionRoot, shell: false,
         env: { ...process.env, GOPROXY: 'off', GOSUMDB: 'off', GOTOOLCHAIN: 'local', GOWORK: 'off', GOENV: 'off', GOFLAGS: '' } });
       child.stdout.pipe(stdout); child.stderr.pipe(stderr);
       child.on('error', no);
@@ -58,6 +58,15 @@ async function run(command, args, label) {
   } finally { stdout.end(); stderr.end(); }
 }
 const before = await snapshot();
+// Execute exactly the exported snapshot. Unlisted/untracked files in the caller's
+// checkout must not influence globbing generators without entering its identity.
+const executionRoot = resolve(out, 'source-execution');
+await mkdir(executionRoot);
+for (const file of before.files) {
+  const target = resolve(executionRoot, file.path);
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, file.bytes, { flag: 'wx' });
+}
 const descriptor = before.files.find(file => file.path === 'modstudio.project.json');
 const project = readProject(descriptor.bytes);
 relativePath(project.build.pipeline);
@@ -73,16 +82,20 @@ const identity = { repository: repo.href.replace(/\/$/, ''), commit: options.com
 await writeFile(resolve(out, 'source-before.json'), JSON.stringify({ ...identity,
   files: before.files.map(({ path, sha256 }) => ({ path, sha256 })) }, null, 2) + '\n');
 const stage = resolve(out, 'pipeline');
-const exitCode = await run(options.python || 'python3', [resolve(root, project.build.pipeline), '--out', stage], 'source-pipeline');
+const exitCode = await run(options.python || 'python3', [resolve(executionRoot, project.build.pipeline), '--out', stage], 'source-pipeline');
 await writeFile(resolve(out, 'build-execution.json'), JSON.stringify({ ...identity, exitCode,
   sourcePipeline: project.build.pipeline }, null, 2) + '\n');
 if (![0, 3].includes(exitCode)) throw new Error(`Source build failed with exit ${exitCode}; raw evidence is preserved`);
 const after = await snapshot();
 if (after.treeSha256 !== before.treeSha256) throw new Error('Source changed during the build; the artifact is not bound to a stable snapshot');
+for (const file of before.files) {
+  const executedBytes = new Uint8Array(await readFile(resolve(executionRoot, file.path)));
+  if (await sha256(executedBytes) !== file.sha256) throw new Error(`The build altered an input source file: ${file.path}`);
+}
 const content = resolve(out, 'content');
 await mkdir(content);
 const packer = fileURLToPath(new URL('./package-stage.py', import.meta.url));
-const packExit = await run(options.python || 'python3', [packer, stage, content, resolve(root, 'modstudio.project.json')], 'package-stage');
+const packExit = await run(options.python || 'python3', [packer, stage, content, resolve(executionRoot, 'modstudio.project.json')], 'package-stage');
 if (packExit !== 0) throw new Error(`Staged artifact verification failed with exit ${packExit}`);
 const packed = JSON.parse(await readFile(resolve(content, 'stage-files.json'), 'utf8'));
 const sourceFiles = [];

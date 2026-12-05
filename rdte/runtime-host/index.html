@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101d22">
+  <meta name="description" content="Play, inspect and create original OXCE games from one Mod Studio project.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>OXCE Workshop</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><img src="./icon.svg" width="34" height="34" alt=""><span>OXCE <strong>Workshop</strong></span></a>
+    <span id="offline-state" class="connection">Connecting</span>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="project-name">
+      <div><p class="eyebrow">ONE PROJECT · PLAY / INSPECT / CREATE</p>
+        <h1 id="project-name">Your game workshop</h1>
+        <p id="project-description" class="lede">Opening the project and its saved games…</p>
+      </div>
+      <div class="revision"><span>Project revision</span><code id="revision">—</code></div>
+    </section>
+    <section id="diagnostic-notice" class="notice" hidden aria-labelledby="development-title">
+      <div><h2 id="development-title">Development build</h2><p id="development-detail">The first tactical mission is unavailable. This build supports strategic play and tool testing.</p></div>
+      <label class="check"><input type="checkbox" id="allow-diagnostic"> Open this development build</label>
+    </section>
+    <div class="workspace">
+      <aside class="tools" aria-label="Workshop tools">
+        <section class="tool-card selected"><h2>OXCE</h2><p>Play your game with the stock engine.</p><button id="prepare-stock" disabled>Load game</button></section>
+        <section class="tool-card"><h2>ModLab</h2><p>Run the same game with load and resource diagnostics.</p><div class="button-row"><button id="prepare-debug" class="secondary" disabled>Play &amp; inspect</button><button id="prepare-validate" class="text-button" disabled>Validate</button></div></section>
+        <section class="tool-card"><h2>Mod Studio</h2><p>Edit the project, build your changes, then test them here.</p><a id="open-studio" class="button secondary" hidden target="_blank" rel="noopener">Open Studio</a><p id="studio-status" class="subtle">Studio connection is not included in this build.</p></section>
+        <section class="save-settings"><label for="save-id">Campaign</label><input id="save-id" value="campaign-1" maxlength="64" pattern="[a-z0-9][a-z0-9._-]*" spellcheck="false" autocomplete="off"><p class="subtle">OXCE and ModLab share the selected campaign’s saved games.</p><button id="export-saves" class="text-button" disabled>Export saved games</button><label class="button text-button import-label" for="import-save">Import a save</label><input id="import-save" type="file" accept=".sav,.asav" hidden disabled></section>
+      </aside>
+      <section class="runtime-panel" aria-labelledby="runtime-title">
+        <div class="runtime-heading"><div><p class="eyebrow">WORKBENCH</p><h2 id="runtime-title">Ready when you are</h2></div><button id="fullscreen" class="text-button" hidden>Full screen</button></div>
+        <p id="status" role="status" aria-live="polite">Verifying project files…</p>
+        <div id="empty-stage" class="empty-stage"><div class="orbit" aria-hidden="true"><span></span></div><h3>Make something worth exploring.</h3><p>One set of game files. A place to play, understand, and change them.</p></div>
+        <div id="game-stage" class="game-stage" hidden><canvas id="game" width="640" height="400" tabindex="0" aria-label="OXCE game canvas">This game needs a browser with WebAssembly and canvas support.</canvas></div>
+        <div class="session-controls"><button id="start-runtime" hidden>Start game &amp; audio</button><span id="save-status" class="subtle"></span></div>
+        <div id="error" class="error" role="alert" hidden></div>
+        <details class="diagnostics"><summary>Run details and troubleshooting</summary><p id="session-detail" class="subtle">No engine has been started.</p><div class="button-row"><button id="export-diagnostics" class="text-button" disabled>Download diagnostics</button></div><pre id="log" aria-label="Engine output"></pre></details>
+      </section>
+    </div>
+    <footer><span>Engine resources + original project assets.</span><span id="native-downloads"></span></footer>
+  </main>
+</body>
+</html>

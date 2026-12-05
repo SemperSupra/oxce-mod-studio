@@ -301,7 +301,9 @@ export async function createRuntimeSession({ factory, prepared, canvas, wasmBina
   setState('loading');
   try {
     runtime = await factory({
-      canvas, wasmBinary, locateFile, noInitialRun: true,
+      // Emscripten resolves its WASM filename even when wasmBinary is supplied.
+      // A standalone Blob/data module cannot use import.meta.url as a URL base.
+      canvas, wasmBinary, locateFile: locateFile ?? (name => name), noInitialRun: true,
       print: message => log('stdout', message), printErr: message => log('stderr', message),
       preRun: [module => {
         requireValue(module.FS && module.ENV, 'ENGINE', 'The engine must export FS and ENV before preRun');

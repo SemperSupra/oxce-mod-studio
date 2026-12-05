@@ -28,6 +28,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 rdte/runtime-host/prepare-example.py "$RUNNER_TEMP/example-source"
+      - name: Add an unlisted checkout file to exercise source materialization
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP']) / 'example-source/project'
+          (root / 'user/mods/signal-frontier/unlisted-build-input.txt').write_text('Must not enter the declared source snapshot or generated game.\n')
+          PY
       - name: Build the unchanged example and preserve its diagnostic gate
         run: |
           set +e
@@ -41,6 +49,7 @@ jobs:
           set -e
           test "$result" = 3
           test ! -e "$RUNNER_TEMP/web-content/pipeline/signal-frontier-mission-source.zip"
+          test ! -e "$RUNNER_TEMP/web-content/source-execution/user/mods/signal-frontier/unlisted-build-input.txt"
           node rdte/runtime-host/test/verify-built-content.mjs "$RUNNER_TEMP/web-content/content"
       - name: Retain source binding, raw pipeline evidence and immutable content
         if: always()
