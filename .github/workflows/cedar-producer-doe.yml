@@ -1,0 +1,184 @@
+name: Cedar producer DOE
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cedar-producer-doe.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  retained-control:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Recover exact publicly qualified candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-control
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15945609251/zip > "$RUNNER_TEMP/r1.zip"
+          echo "e34a418c9dd4258774c9c671030ebca4406ae8d268ba86624e621404c8a048d0  $RUNNER_TEMP/r1.zip" | sha256sum -c
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,stat,zipfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'r1'
+          def sha(b): return hashlib.sha256(b).hexdigest()
+          with zipfile.ZipFile(pathlib.Path(os.environ['RUNNER_TEMP'])/'r1.zip') as z:
+              assert z.testzip() is None
+              names=z.namelist()
+              assert len(names)==len(set(names))==1873
+              for info in z.infolist():
+                  p=pathlib.PurePosixPath(info.filename)
+                  assert not p.is_absolute() and '..' not in p.parts and '\\' not in info.filename
+                  assert not stat.S_ISLNK(info.external_attr>>16)
+              idx=json.loads(z.read('precache.json'))
+              assert idx['release']=='edf9f5f1b1c0d599bd5c425a1390f783155b0bf2000a6fbce3dd779b01095215'
+              assert len(idx['files'])==1871
+              assert len({f['url'] for f in idx['files']})==1871
+              by_digest={}
+              for f in idx['files']:
+                  b=z.read(f['url'])
+                  assert len(b)==f['size'] and sha(b)==f['sha256'],f['url']
+                  by_digest.setdefault(f['sha256'],[]).append(f)
+              z.extractall(root)
+          total=sum(f['size'] for f in idx['files'])
+          unique=sum(fs[0]['size'] for fs in by_digest.values())
+          # A static upper bound, not observed browser storage or transport.
+          report={'release':idx['release'],'indexedFiles':len(idx['files']),'uniqueDigests':len(by_digest),
+                  'declaredPathBytes':total,'uniqueDigestBytes':unique,'theoreticalDuplicateBytes':total-unique,
+                  'browserStorageMeasured':False,'runtimeUpdateQualified':False,'archiveVerified':True}
+          pathlib.Path('.out/cedar-control/inventory-analysis.json').write_text(json.dumps(report,indent=2)+'\n')
+          print(json.dumps(report))
+          PY
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const index=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/r1/precache.json'));
+          assert.equal(createHash('sha256').update(JSON.stringify(index.files)).digest('hex'),index.release);
+          JS
+      - name: Requalify exact retained producer descriptor
+        run: |
+          set -euo pipefail
+          python3 rdte/cedar/test-describe-emscripten.py "$RUNNER_TEMP/r1/engines" 2>&1 | tee .out/cedar-control/descriptor.log
+          for variant in stock modlab; do
+            python3 rdte/cedar/describe-emscripten.py "$RUNNER_TEMP/r1/engines/$variant" > ".out/cedar-control/$variant.json"
+          done
+          node --test rdte/cedar/core.test.mjs rdte/cedar/emscripten-contract.test.mjs rdte/cedar/adapters/oxce.test.mjs | tee .out/cedar-control/contracts.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-r2-retained-control
+          path: .out/cedar-control/
+          retention-days: 30
+          if-no-files-found: warn
+  actual-vite-doe:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: node:22-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: SemperSupra/EvoForge
+          persist-credentials: false
+          ref: d7921292749802f470f2c4452b3c24690e3ed08b
+          path: .out/evoforge
+      - name: Exact toolchain and paired repeated actual builds
+        shell: bash
+        working-directory: .out/evoforge
+        run: |
+          set -euo pipefail
+          export PROOF="$GITHUB_WORKSPACE/.out/cedar-vite-doe"
+          export CEDAR_MODULE="$GITHUB_WORKSPACE/rdte/cedar/inventory-evoforge.mjs"
+          export VITE_ARENA_DUAL_BACKEND=0
+          mkdir -p "$PROOF"
+          npm ci --no-audit --no-fund
+          node --version > "$PROOF/node-version.txt"
+          node node_modules/vite/bin/vite.js --version > "$PROOF/vite-version.txt"
+          sha256sum package-lock.json > "$PROOF/lockfile.sha256"
+          git rev-parse HEAD > "$PROOF/source.txt"
+          # Counterbalanced screening: three CLI and three programmatic-hook trials.
+          # Rebuilds are deliberate DOE repeats, not incremental-build claims.
+          for trial in 1-control 2-hook 3-hook 4-control 5-control 6-hook; do
+            export TRIAL="$trial"
+            rm -rf dist
+            start=$(date +%s%N)
+            if [[ "$trial" == *-control ]]; then
+              node node_modules/vite/bin/vite.js build --manifest > "$PROOF/$trial-build.log" 2>&1
+            else
+              node --input-type=module > "$PROOF/$trial-build.log" 2>&1 <<'JS'
+          import {build} from 'vite';
+          import {pathToFileURL} from 'node:url';
+          import {writeFile} from 'node:fs/promises';
+          const {inventoryEvoForge}=await import(pathToFileURL(process.env.CEDAR_MODULE));
+          await build({build:{manifest:true},plugins:[{name:'cedar-doe-observe-only',
+            async closeBundle(){
+              const inventory=await inventoryEvoForge('dist');
+              await writeFile(process.env.PROOF+'/'+process.env.TRIAL+'-hook.json',JSON.stringify(inventory,null,2)+'\n');
+            }}]});
+          JS
+            fi
+            built=$(date +%s%N)
+            node "$CEDAR_MODULE" dist --inventory "$PROOF/$trial-pre.json"
+            node scripts/split-arena-backend.mjs dist > "$PROOF/$trial-split.log"
+            split=$(date +%s%N)
+            node "$CEDAR_MODULE" dist --inventory "$PROOF/$trial-final.json"
+            done_at=$(date +%s%N)
+            printf '%s,%s,%s,%s\n' "$trial" "$(( (built-start)/1000000 ))" "$(( (split-built)/1000000 ))" "$(( (done_at-split)/1000000 ))" >> "$PROOF/timing-ms.csv"
+          done
+          # Never treat a pre-split hook as an authenticated final inventory.
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const root=process.env.PROOF;
+          const read=name=>JSON.parse(readFileSync(root+'/'+name+'.json'));
+          const trials=['1-control','2-hook','3-hook','4-control','5-control','6-hook'];
+          const rows=trials.map(trial=>{
+            const pre=read(trial+'-pre'),final=read(trial+'-final');
+            const prior=new Map(pre.inventory.map(f=>[f.path,f.sha256]));
+            const changed=final.inventory.filter(f=>prior.get(f.path)!==f.sha256).map(f=>f.path);
+            const hook=trial.endsWith('-hook')?read(trial+'-hook'):null;
+            return {trial,pre:pre.release,final:final.release,changedAfterVite:changed,
+              hookEqualsPre:hook?JSON.stringify(hook)===JSON.stringify(pre.inventory):null,
+              hookEqualsFinal:hook?JSON.stringify(hook)===JSON.stringify(final.inventory):null,
+              finalFiles:final.inventory.length};
+          });
+          const result={rows,allFinalIdentical:new Set(rows.map(r=>r.final)).size===1,
+            expectedR1:'evoforge:sha256:014b008a046f578539ce29496fe0d7f316ab0cad636ceee7c95a5f9e84d9ce3a',
+            scope:'actual producer repeatability and hook timing; not browser/runtime acceptance'};
+          writeFileSync(root+'/summary.json',JSON.stringify(result,null,2)+'\n');
+          console.log(JSON.stringify(result));
+          assert.ok(result.allFinalIdentical,'repeat or integration changed output; retain evidence');
+          assert.equal(rows[0].final,result.expectedR1,'R1 inventory identity drift');
+          assert.ok(rows.every(r=>r.changedAfterVite.includes('experiences/alife/webgpu-backend.js')&&r.changedAfterVite.includes('experiences/alife/index.html')));
+          assert.ok(rows.filter(r=>r.hookEqualsFinal!==null).every(r=>!r.hookEqualsFinal),'unexpected final closure observation');
+          JS
+      - name: Requalify final emitted closure and original admission semantics
+        shell: bash
+        run: |
+          set -euo pipefail
+          export EVOFORGE_SOURCE="$GITHUB_WORKSPACE/.out/evoforge"
+          export EVOFORGE_DIST="$EVOFORGE_SOURCE/dist"
+          export EVOFORGE_REPORT_DIR="$GITHUB_WORKSPACE/.out/cedar-vite-doe"
+          export EVOFORGE_PROJECTION_RELEASE="$(node rdte/cedar/inventory-evoforge.mjs "$EVOFORGE_DIST")"
+          export EVOFORGE_ADMITTED_RELEASE="$EVOFORGE_PROJECTION_RELEASE"
+          node --test rdte/cedar/adapters/evoforge.test.mjs | tee "$EVOFORGE_REPORT_DIR/evoforge-tests.log"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-r2-vite-doe
+          path: .out/cedar-vite-doe/
+          retention-days: 30
+          if-no-files-found: warn
