@@ -337,7 +337,7 @@ en-US:
   STR_SF_ARCHIVE_SERVICE: "Signal Service"
   STR_SF_ARCHIVE_SERVICE_TEXT: "The Aster Vale Council funds four surveyors and four scientists. Choose land for the outpost and name it. Open Bases to review staff, equipment, stores and funds. Send the Responder to a waypoint; watch its fuel and return it to base."
   STR_SF_ARCHIVE_INSTRUMENT: "Survey instrument"
-  STR_SF_ARCHIVE_INSTRUMENT_TEXT: "Standard field equipment includes the signal survey instrument, its power cell and a recovery shell. Use the instrument to investigate anomalies and retain recoverable evidence. The responder carries the four-person field team."
+  STR_SF_ARCHIVE_INSTRUMENT_TEXT: "Field gear includes the survey instrument, power cell and recovery shell. In Equip Craft, left arrows move items to stores; right arrows load the craft. The two quantities are stores and craft."
   STR_SF_ARCHIVE_RELAY: "Relay investigation"
   STR_SF_ARCHIVE_RELAY_TEXT: "Initial signal analysis is complete. A structured pattern is evidence, not a translation. The source and purpose of the signal remain unresolved. Record repeatable observations before drawing conclusions about the Quiet Array. The image is a probe component reference."
 
