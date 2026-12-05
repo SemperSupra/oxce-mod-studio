@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "repository": "SemperSupra/oxce-mod-studio",
+  "sourceCommit": "b20106cd7adabf934db047ef61e903dbe32c308f",
+  "run": 47525621415,
+  "artifact": 15934659517,
+  "artifactSha256": "1356b264c9945228c7214f651d7b1d88188c981831bd08ab1a379a0755433499",
+  "artifactFile": "strategic-new-game.asav",
+  "fixtureFile": "native-strategic-save.asav",
+  "sha256": "9dc3cf426176ceb86185a37b118b810c75da9cf0dfbf2af812d6b8c009a61824",
+  "size": 15188,
+  "scope": "Actual stock native save created with authored example assets and engine-distributed common/standard resources. Import unchanged and compare parsed bases/funds after a real browser load and native quicksave."
+}

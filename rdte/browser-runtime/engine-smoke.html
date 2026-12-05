@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><title>Stock OXCE browser qualification</title>
+<style>body{margin:8px;font:14px system-ui}canvas{display:block;width:640px;height:400px;image-rendering:pixelated;background:black}pre{max-height:180px;overflow:auto}</style>
+<button id="start" disabled>Start real engine</button><canvas id="canvas" width="640" height="400" tabindex="0"></canvas><pre id="log"></pre>
+<script type="module">
+globalThis.__output=[];globalThis.__failure=null;globalThis.__exit=null;
+const log=(s)=>{__output.push(String(s));document.querySelector('#log').textContent=__output.join('\n')};
+const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
+try{
+ const params=new URL(location.href).searchParams,mode=params.get('mode')||'game',variant=params.get('variant')||'stock';
+ if(!['stock','modlab'].includes(variant)||!['help','game','load','menu-load','quit','validate','invalid'].includes(mode))throw Error('Unknown experiment');
+ if(['validate','invalid'].includes(mode)&&variant!=='modlab')throw Error('Validation requires ModLab');
+ const identity=await (await fetch(`./${variant}/runtime-engine.json`)).json();
+ const wasm=new Uint8Array(await (await fetch(`./${variant}/openxcom.wasm`)).arrayBuffer());
+ if(await hash(wasm)!==identity.wasmSha256)throw Error('WASM digest differs');
+ const factoryBytes=await (await fetch(`./${variant}/openxcom.mjs`)).arrayBuffer();
+ if(await hash(factoryBytes)!==identity.factorySha256)throw Error('Factory digest differs');
+ const factoryURL=URL.createObjectURL(new Blob([factoryBytes],{type:'text/javascript'}));
+ const {default:createOpenXcom}=await import(factoryURL);
+ URL.revokeObjectURL(factoryURL);
+ globalThis.__verifiedBlobImport=true;
+ const files=[];
+ if(mode!=='help'){
+  globalThis.__input=await (await fetch('./smoke-input.json')).json();
+  for(let i=0;i<__input.files.length;i+=16){
+   const chunk=await Promise.all(__input.files.slice(i,i+16).map(async f=>{const bytes=new Uint8Array(await (await fetch('./'+f.url)).arrayBuffer());if(bytes.length!==f.size||await hash(bytes)!==f.sha256)throw Error('Input digest differs: '+f.path);return {...f,bytes}}));files.push(...chunk);
+  }
+  if(['load','menu-load'].includes(mode)){
+   const fixture=__input.nativeSave,bytes=new Uint8Array(await (await fetch('./'+fixture.url)).arrayBuffer());
+   if(bytes.length!==fixture.size||await hash(bytes)!==fixture.sha256)throw Error('Native save fixture differs');
+   files.push({path:'user/signal-frontier/incoming.asav',bytes});
+   globalThis.__nativeFixture={...fixture,importedPath:'/runtime/user/signal-frontier/incoming.asav'};
+  }
+ }
+ globalThis.__runtime=await createOpenXcom({canvas:document.querySelector('#canvas'),noInitialRun:true,wasmBinary:wasm,
+  locateFile:p=>new URL('./'+variant+'/'+p,location.href).href,print:log,printErr:s=>log('stderr: '+s),
+  preRun:[m=>{if(!m.FS||!m.ENV)throw Error('FS/ENV unavailable before native main');globalThis.__preRunExports=true;
+   for(const p of ['/runtime/data','/runtime/user/mods','/runtime/user/signal-frontier','/runtime/config','/runtime/diagnostics'])m.FS.mkdirTree(p);
+   for(const f of files){const path='/runtime/'+f.path;m.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));m.FS.writeFile(path,f.bytes)}
+   m.FS.writeFile('/runtime/config/options.cfg','mods:\n  - id: signal-frontier\n    active: true\noptions:\n  mute: false\n  playIntro: false\n  lazyLoadResources: true\n  displayWidth: 640\n  displayHeight: 400\n  fullscreen: false\n  geoscapeScale: 0\n  customInitialBase: false\n');m.ENV.LANG='en_US.UTF-8';
+   if(variant==='modlab'&&mode!=='help'){m.ENV.OXCE_COMPILE_TRACE='/runtime/diagnostics/compile.jsonl';m.ENV.OXCE_CORRELATION_ID='browser-modlab-'+mode}
+   if(['validate','invalid'].includes(mode))m.ENV.OXCE_VALIDATE_RULESETS='1';
+   if(mode==='invalid'){const path='/runtime/user/mods/signal-frontier/Ruleset/10-core.rul';m.FS.writeFile(path,m.FS.readFile(path,{encoding:'utf8'})+'\nitems: [\n');globalThis.__negativeFixture={path,scope:'Runtime-copy-only invalid YAML; original source bytes unchanged'}}
+  }],
+  onExit:code=>{globalThis.__exit=code},onAbort:e=>{globalThis.__failure=String(e)} });
+ globalThis.__identity=identity;document.querySelector('#start').disabled=false;
+ document.querySelector('#start').onclick=()=>{document.querySelector('#start').disabled=true;document.querySelector('#canvas').focus();try{const args=mode==='help'?['-help']:['-data','/runtime/data/','-user','/runtime/user/','-config','/runtime/config/'];if(mode==='load')args.push('-load','incoming.asav');__runtime.callMain(args);}catch(e){if(__exit===null)__failure=String(e)}};
+}catch(e){__failure=String(e);log(__failure)}
+</script>
