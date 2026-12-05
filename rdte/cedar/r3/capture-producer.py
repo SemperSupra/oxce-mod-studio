@@ -3,6 +3,7 @@
 import hashlib
 import json
 import pathlib
+import re
 import shlex
 import subprocess
 import sys
@@ -19,7 +20,7 @@ assert len(links)==1, "Expected one generated real OXCE link command"
 line,args=links[0]
 settings={}
 for a in args:
-    if a.startswith("-s") and "=" in a:
+    if re.fullmatch(r"-s[A-Z][A-Z0-9_]*=.*", a):
         key,value=a[2:].split("=",1)
         if key in settings: assert settings[key]==value,key
         settings[key]=value
