@@ -1,0 +1,170 @@
+name: Original project browser edit to native gameplay
+on:
+  pull_request:
+    paths:
+      - 'rdte/runtime-host/test/edit-project-in-browser.mjs'
+      - 'rdte/runtime-host/test/verify-edit-rebuild.mjs'
+      - '.github/workflows/project-edit-roundtrip.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: project-edit-roundtrip-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  browser-edit-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: a5c41bff9cf2db8bc349ce7913d6d93d0b81528d
+          path: .out/studio-adapter
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: runtime-host-content-evidence
+          run-id: 47529392369
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/baseline
+      - name: Edit actual example through Chromium's real IndexedDB working copy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/roundtrip"
+          python3 rdte/runtime-host/prepare-example.py "$RUNNER_TEMP/example-source"
+          studio="$PWD/.out/studio-adapter/rdte/studio-workspace/packages"
+          (cd "$studio/weapon-editor"; npm ci --ignore-scripts --no-audit --no-fund)
+          export STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          node rdte/runtime-host/test/edit-project-in-browser.mjs \
+            "$RUNNER_TEMP/example-source/project" "$RUNNER_TEMP/example-source/source-list.json" \
+            "$studio/repository-workspace/src" "$studio/weapon-editor" "$RUNNER_TEMP/roundtrip/browser"
+      - name: Execute the existing generator on the exact browser-edited snapshot
+        run: |
+          set -euo pipefail
+          r="$RUNNER_TEMP/roundtrip"
+          set +e
+          node rdte/runtime-host/build-content.mjs \
+            --project-root "$r/browser/project" --source-list "$r/browser/source-list.json" \
+            --snapshot-identity "$r/browser/snapshot-identity.json" \
+            --repository https://github.com/SemperSupra/oxce-mod-studio \
+            --commit af3f9ec846c5745f756ae6041ba5977e4116411d \
+            --out "$r/edited" --trust-project yes
+          code=$?
+          set -e
+          test "$code" = 3
+          test ! -e "$r/edited/pipeline/signal-frontier-mission-source.zip"
+          # The prior content evidence upload preserves its content/ directory.
+          mapfile -t manifest < <(find "$RUNNER_TEMP/baseline" -name game-build.json -type f)
+          test "${#manifest[@]}" = 1
+          node rdte/runtime-host/test/verify-edit-rebuild.mjs \
+            "$(dirname "${manifest[0]}")" "$r/edited/content" "$r/browser/browser-receipt.json" "$r/rebuild-result.json"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: sf-edit-build
+          path: |
+            ${{ runner.temp }}/roundtrip/browser/browser-receipt.json
+            ${{ runner.temp }}/roundtrip/browser/source-list.json
+            ${{ runner.temp }}/roundtrip/browser/snapshot-identity.json
+            ${{ runner.temp }}/roundtrip/edited/pipeline/signal-frontier-source.zip
+            ${{ runner.temp }}/roundtrip/edited/pipeline/pipeline-receipt.json
+            ${{ runner.temp }}/roundtrip/edited/pipeline/logs/
+            ${{ runner.temp }}/roundtrip/edited/content/game-build.json
+            ${{ runner.temp }}/roundtrip/edited/content/source-snapshot.json
+            ${{ runner.temp }}/roundtrip/edited/build-execution.json
+            ${{ runner.temp }}/roundtrip/rebuild-result.json
+          retention-days: 30
+  native:
+    needs: browser-edit-build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [baseline, edited]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: af3f9ec846c5745f756ae6041ba5977e4116411d
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-stock
+          run-id: 47526456858
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/engine-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 47526456858
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/baseline-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-edit-build
+          path: ${{ runner.temp }}/edit-download
+      - name: Prepare existing native runtime dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev xvfb xauth imagemagick unzip xdotool python3-yaml
+      - name: Run stock New Game and verify the actual funding outcome
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/engine"
+          profile="$RUNNER_TEMP/profile"
+          evidence="$RUNNER_TEMP/evidence"
+          mkdir -p "$engine" "$profile" "$evidence"
+          (cd "$RUNNER_TEMP/engine-download"; sha256sum -c engine-bundle.sha256)
+          tar -xzf "$RUNNER_TEMP/engine-download/engine-bundle.tar.gz" -C "$engine"
+          (cd "$engine"; sha256sum -c binary-source.sha256)
+          baseline="$RUNNER_TEMP/baseline-download/signal-frontier-source.zip"
+          echo "57a5eb2fb8f69817afc8393c12e030063d2695f941319e464ffa7e6be3f2c81b  $baseline" | sha256sum -c -
+          mapfile -t zip < <(find "$RUNNER_TEMP/edit-download" -name signal-frontier-source.zip -type f)
+          test "${#zip[@]}" = 1
+          mapfile -t result < <(find "$RUNNER_TEMP/edit-download" -name rebuild-result.json -type f)
+          test "${#result[@]}" = 1
+          expected=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["editedArchive"])' "${result[0]}")
+          echo "$expected  ${zip[0]}" | sha256sum -c -
+          game="$baseline"; funds=2000000
+          if [ "$VERSION" = edited ]; then game="${zip[0]}"; funds=2300000; fi
+          unzip -q "$game" -d "$profile"
+          test ! -e "$profile/data/UFO"
+          test ! -e "$profile/data/TFTD"
+          cp -a "$engine/data/common" "$engine/data/standard" "$profile/data/"
+          mkdir -p "$profile/config" "$profile/home" "$profile/tmp"
+          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' > "$profile/config/options.cfg"
+          cp "$engine/binary-source.sha256" "$engine/build-provenance.txt" "$evidence/"
+          sha256sum "$game" > "$evidence/game-archive.sha256"
+          export HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp" SDL_AUDIODRIVER=dummy
+          unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
+          timeout --kill-after=5s 90s xvfb-run -a -s '-screen 0 640x400x24' bash rdte/portfolio-snapshot/strategic-smoke.sh "$engine/openxcom" "$profile" "$evidence"
+          python3 - "$evidence/strategic-state.json" "$funds" "$VERSION" <<'PY'
+          import json,sys,pathlib
+          p=pathlib.Path(sys.argv[1])
+          data=json.loads(p.read_text())
+          assert data['funds']==int(sys.argv[2]), (data['funds'],sys.argv[2])
+          assert data['facilities']==5 and data['soldiers']==4 and data['scientists']==4 and data['crafts']==1
+          (p.parent/'native-edit-result.json').write_text(json.dumps({'variant':sys.argv[3],'expectedFunds':int(sys.argv[2]),'observedFunds':data['funds'],'stockStrategic':'PASS','tacticalGameplay':'NOT_RUN','audio':'DUMMY_NOT_QUALIFIED'},indent=2)+'\n')
+          print(data)
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: sf-edit-native-${{ matrix.version }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 30
