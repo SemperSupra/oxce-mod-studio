@@ -154,12 +154,24 @@ jobs:
           unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
           timeout --kill-after=5s 90s xvfb-run -a -s '-screen 0 640x400x24' bash rdte/portfolio-snapshot/strategic-smoke.sh "$engine/openxcom" "$profile" "$evidence"
           python3 - "$evidence/strategic-state.json" "$funds" "$VERSION" <<'PY'
-          import json,sys,pathlib
+          import json,sys,pathlib,yaml
           p=pathlib.Path(sys.argv[1])
           data=json.loads(p.read_text())
-          assert data['funds']==int(sys.argv[2]), (data['funds'],sys.argv[2])
+          raw=[d for d in yaml.safe_load_all((p.parent/'strategic-new-game.asav').read_bytes()) if isinstance(d,dict) and 'bases' in d]
+          assert len(raw)==1
+          save=raw[0]
+          initial=int(sys.argv[2])
+          # Pinned stock Mod.cpp:3841 initializes country income; GeoscapeState.cpp:747-754
+          # charges first-month non-personnel base maintenance once after naming the base.
+          # The unchanged reference starting facilities incur 48,020.
+          charge=48020
+          balance=initial-charge
+          assert save['monthsPassed']==0
+          assert save['funds']==[balance] and data['funds']==[balance], (save['funds'],balance)
+          assert save['incomes']==[initial] and save['expenditures']==[charge]
+          assert len(save['countries'])==1 and save['countries'][0]['funding']==[initial]
           assert data['facilities']==5 and data['soldiers']==4 and data['scientists']==4 and data['crafts']==1
-          (p.parent/'native-edit-result.json').write_text(json.dumps({'variant':sys.argv[3],'expectedFunds':int(sys.argv[2]),'observedFunds':data['funds'],'stockStrategic':'PASS','tacticalGameplay':'NOT_RUN','audio':'DUMMY_NOT_QUALIFIED'},indent=2)+'\n')
+          (p.parent/'native-edit-result.json').write_text(json.dumps({'variant':sys.argv[3],'initialFunding':initial,'startupCharge':charge,'expectedFunds':balance,'observedFunds':save['funds'][-1],'incomeHistory':save['incomes'],'expenditureHistory':save['expenditures'],'stockStrategic':'PASS','tacticalGameplay':'NOT_RUN','audio':'DUMMY_NOT_QUALIFIED'},indent=2)+'\n')
           print(data)
           PY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
