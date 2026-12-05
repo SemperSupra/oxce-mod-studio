@@ -17,7 +17,17 @@ async function load(root){
   assert.equal(await fileTreeHash(staged),build.contentTreeSha256);
   assert.deepEqual(build.source,{repository:source.repository,commit:source.commit,generation:source.generation,treeSha256:source.treeSha256});
   assert.equal(build.pipeline.exitCode,3);assert.equal(build.pipeline.missionSourceGate,'BLOCKED');
-  const [receipt]=await hydrate([build.pipelineReceipt]);assert.equal(receipt.sha256,build.pipeline.receiptSha256);
+  // A receipt is a content-addressed object, not an engine-mountable path.
+  const entry=build.pipelineReceipt;
+  assert.equal(entry.url,'objects/'+entry.sha256);
+  const bytes=new Uint8Array(await readFile(resolve(root,entry.url)));
+  assert.equal(bytes.length,entry.size);
+  assert.equal(await sha256(bytes),entry.sha256);
+  assert.equal(entry.sha256,build.pipeline.receiptSha256);
+  const receipt=JSON.parse(new TextDecoder().decode(bytes));
+  assert.equal(receipt.sourceArchiveSHA256,build.archive.sha256);
+  assert.equal(receipt.sourceArchiveBytes,build.archive.size);
+  assert.equal(receipt.missionSourceGate,'BLOCKED');
   return {source,build,files,staged};
 }
 const a=await load(baseline),b=await load(edited);
