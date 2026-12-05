@@ -12,7 +12,7 @@ import (
 
 func TestOriginalMediaDeterministicAndReadable(t *testing.T) {
 	a, b := outputs(), outputs()
-	if len(a) != 75 || len(a) != len(b) {
+	if len(a) != 76 || len(a) != len(b) {
 		t.Fatal("asset count")
 	}
 	for p, content := range a {
@@ -44,7 +44,8 @@ func TestOriginalMediaDeterministicAndReadable(t *testing.T) {
 			if string(content[:4]) != "RIFF" || string(content[8:12]) != "WAVE" || binary.LittleEndian.Uint32(content[24:]) != 22050 {
 				t.Fatal("not PCM WAV", p)
 			}
-			if len(content) != 44+22050*2*2 {
+			seconds, ok := map[string]int{"SOUND/gmgeo1.wav": 32, "SOUND/gminter.wav": 24, "SOUND/gmtactic1.wav": 32, "SOUND/gmenbase.wav": 32}[p]
+			if !ok || len(content) != 44+22050*seconds*2 {
 				t.Fatal("wrong WAV length", p)
 			}
 		}
@@ -56,7 +57,7 @@ func TestNoClobberOutputAndHashReceipt(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if r.NativeMedia != "NOT_RUN" || len(r.Files) != 75 {
+	if r.NativeMedia != "NOT_RUN" || len(r.Files) != 76 {
 		t.Fatal("false qualification or count")
 	}
 	if _, e := writeAll(p, outputs()); e == nil {

@@ -3,6 +3,9 @@
 # a full independently loadable or playable game.
 # Keep the initial economy consistent with the existing 2,000k funding council.
 initialFunding: 2000
+# Provisional opening policy: neutral scores must not end the first month.
+# Stock still applies its consecutive poor-score and financial loss checks.
+defeatScore: -1000
 costEngineer: 25000
 costScientist: 30000
 timePersonnel: 72

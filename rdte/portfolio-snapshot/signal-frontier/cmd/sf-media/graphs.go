@@ -1,12 +1,15 @@
-// Original graph navigation artwork for the pinned stock GraphsState.
-// The engine draws graph lines, scales and titles; only its seven top-row
-// hit areas receive pixels here. No game state or engine behavior changes.
+// Original graph navigation and quiet grid for the pinned stock GraphsState.
+// The engine draws data lines, scales and titles after the background. Keep
+// its exact plot coordinates while replacing the beveled decorative cells.
 package main
 
 func graphNavigation() []byte {
 	const width = 320
-	const height = 24
+	const height = 200
 	p := make([]byte, width*height)
+	for i := range p {
+		p[i] = 0xE9
+	}
 	rect := func(x0, y0, x1, y1 int, c byte) {
 		for y := y0; y <= y1; y++ {
 			for x := x0; x <= x1; x++ {
@@ -53,8 +56,17 @@ func graphNavigation() []byte {
 			}
 		}
 	}
-	// Surface::loadSpk: 3840 literal words followed by 28160 transparent
-	// words. Transparent space preserves the graph grid drawn by the engine.
-	out := append([]byte{254, 255, 0, 15}, p...)
-	return append(out, 255, 255, 0, 110)
+	// GraphsState plots x=312-17*n, y=175-(value-lowerLimit)/units.
+	// Native major divisions are 14 pixels. The stock background is blitted
+	// over its beveled grid before the independent live data surfaces render.
+	for x := 125; x <= 312; x += 17 {
+		rect(x, 49, x, 175, 0xB4)
+	}
+	for y := 49; y <= 175; y += 14 {
+		rect(125, y, 312, y, 0xB4)
+	}
+	rect(125, 49, 125, 175, 0xD6)
+	rect(125, 175, 312, 175, 0xD6)
+	// Surface::loadSpk: exactly 32000 literal words (one 320x200 frame).
+	return append([]byte{254, 255, 0, 125}, p...)
 }
