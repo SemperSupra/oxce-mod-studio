@@ -272,6 +272,7 @@ async function offlineSetup() {
   // A queued last-progress event may arrive after controllerchange.
   serviceWorker.addEventListener('controllerchange', show);
   serviceWorker.addEventListener('message', event => {
+    if (event.source?.scriptURL !== new URL('./sw.js', base).href) return;
     if (event.data?.type === 'offline-progress') {
       progress = { complete: event.data.complete, total: event.data.total };
       show();
@@ -279,7 +280,7 @@ async function offlineSetup() {
       failure = true;
       show();
       console.error(event.data.error);
-    }
+    } else if (event.data?.type === 'offline-ready') show();
   });
   try {
     registration = await serviceWorker.register('./sw.js');

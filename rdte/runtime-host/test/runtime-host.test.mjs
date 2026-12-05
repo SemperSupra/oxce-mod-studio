@@ -239,7 +239,6 @@ test('engine producer manifest order and runtime canonical order are separately 
   await assert.rejects(engineResourceTreeIdentity({ ...manifest, schema: 2 }, measured), hasCode('ENGINE'));
 });
 
-
 test('offline readiness requires a controlling activated worker; late progress cannot regress ready', () => {
   const progress = { complete: 994, total: 994 };
   assert.equal(offlineStatus({ progress }), 'Preparing offline access · 994/994');
@@ -250,3 +249,4 @@ test('offline readiness requires a controlling activated worker; late progress c
   assert.equal(offlineStatus({ failure: true, progress }), 'Online · offline setup incomplete');
   assert.equal(offlineStatus({ progress: { complete: 2, total: 1 } }), 'Preparing offline access');
 });
+

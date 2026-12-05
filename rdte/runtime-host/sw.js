@@ -4,7 +4,8 @@ const RELEASE_ID = '__RELEASE_ID__'; // replaced by the release packager
 const activeCache = PREFIX + RELEASE_ID;
 async function report(type, detail) {
   const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  clients.forEach(client => client.postMessage({ type, release: RELEASE_ID, ...detail }));
+  clients.filter(client => client.url.startsWith(self.registration.scope))
+    .forEach(client => client.postMessage({ type, release: RELEASE_ID, ...detail }));
 }
 async function digest(bytes) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(x => x.toString(16).padStart(2, '0')).join(''); }
 function localURL(path) {
@@ -42,8 +43,12 @@ self.addEventListener('install', event => event.waitUntil((async () => {
 })()));
 self.addEventListener('activate', event => event.waitUntil((async () => {
   if (!await caches.has(activeCache)) throw new Error('Release was not completely cached');
+  const cache = await caches.open(activeCache);
+  const complete = await cache.match(new URL('__release_identity__', self.registration.scope));
+  if (!complete || await complete.text() !== activeCache) throw new Error('Release cache has no verified completion marker');
   for (const name of await caches.keys()) if (name.startsWith(PREFIX) && name !== activeCache) await caches.delete(name);
   await self.clients.claim();
+  await report('offline-ready', {});
 })()));
 self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url);

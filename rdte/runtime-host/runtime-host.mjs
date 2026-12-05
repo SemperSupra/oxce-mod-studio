@@ -377,8 +377,6 @@ export async function createRuntimeSession({ factory, prepared, canvas, wasmBina
     },
   };
 }
-
-
 /** Progress reports are not proof of offline control. Derive presentation
  * from the current registration/controller state, not message delivery order. */
 export function offlineStatus({ controlled = false, active = false, waiting = false, progress, failure = false } = {}) {
@@ -391,3 +389,4 @@ export function offlineStatus({ controlled = false, active = false, waiting = fa
   }
   return 'Preparing offline access';
 }
+

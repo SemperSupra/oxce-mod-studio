@@ -101,6 +101,18 @@ def run(site, evidence, chromium, native_reference):
                 receipt.update({"offlineReopen":True,"offlineRealEngineMenu":True,
                                 "offlineMenuSha256":sha(cached),"status":"PASS"})
             finally:
+                try:
+                    receipt["serviceWorker"] = page.evaluate("""async () => {
+                        const registration = await navigator.serviceWorker.getRegistration();
+                        return {controller:navigator.serviceWorker.controller?.state ?? null,
+                            active:registration?.active?.state ?? null,
+                            installing:registration?.installing?.state ?? null,
+                            waiting:registration?.waiting?.state ?? null,
+                            caches:await caches.keys(),
+                            visibleStatus:document.getElementById('offline-state').textContent};
+                    }""")
+                except Exception as error:
+                    receipt["serviceWorkerObservationError"] = str(error)
                 if receipt["status"]!="PASS":
                     try:
                         page.screenshot(path=str(evidence/"workshop-first-failure.png"))

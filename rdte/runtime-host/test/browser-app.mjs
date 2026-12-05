@@ -90,16 +90,24 @@ try {
   observations.nativeCampaign = { sha256: first.sha256, base: base.name, facilities: 5, soldiers: 4, scientists: 4, craft: 1, funds: first.game.funds };
   observations.audio = await saveCapturedAudio(page, `${evidence}/04-native-audio.wav`);
   assert.equal(observations.audio.recording, 'NATIVE_ENGINE_OUTPUT'); assert.ok(observations.audio.nonzero);
+  const initial = await diagnostics('04-native-preferences-before');
+  const initialSoundVolume = parse(initial.preferences.nativeOptions).options.soundVolume;
+  assert.equal(initial.receipt.preferences.origin, 'defaults');
   await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
   await screenshot('05-pause'); await clickNative(256, 262); await clickNative(96, 72);
-  await screenshot('06-audio-before'); // Stock slider clamps at the left endpoint (logical x=100, range starts at x=102).
+  await screenshot('06-audio-before');
+  // The source-backed native slider clamps at its left endpoint.
   await clickNative(200, 116); await screenshot('07-audio-after'); await clickNative(116, 368);
   await page.waitForTimeout(2500); const beforeQuit = await diagnostics('08-run-before-quit');
-  assert.equal(parse(beforeQuit.preferences.nativeOptions).options.soundVolume, 0);
+  // The endpoint avoids CSS/native integer quantization of an interior click.
+  // Preserve precisely the value written by the actual game.
+  const selectedSoundVolume = parse(beforeQuit.preferences.nativeOptions).options.soundVolume;
+  assert.equal(selectedSoundVolume, 0);
+  observations.nativePreferences = { initialStoredSoundVolume: initialSoundVolume ?? null, selectedSoundVolume };
   assert.equal(beforeQuit.receipt.preferences.origin, 'defaults');
   await quitCampaign(); const ended = await diagnostics('09-normal-exit');
   assert.equal(ended.exitCode, 0); assert.equal(ended.error, null);
-  assert.doesNotMatch(ended.log, /\[(?:ERROR|FATAL|WARNING)\]/);
+  assert.doesNotMatch(ended.log, /\[(?:ERROR|FATAL|WARN|WARNING)\]/);
   await expect(page.locator('#offline-state')).toHaveText('Offline ready', { timeout: 90000 });
   observations.offlineCacheReady = true;
   await page.close(); await context.setOffline(true);
@@ -111,8 +119,8 @@ try {
   assert.deepEqual(restored.game.bases, first.game.bases); assert.deepEqual(restored.game.funds, first.game.funds);
   const offline = await diagnostics('12-offline-restored-run');
   assert.equal(offline.receipt.preferences.origin, 'stored-native-options');
-  assert.equal(parse(offline.preferences.nativeOptions).options.soundVolume, 0);
-  observations.offlineReload = { actualGame: true, exactBasesAndFunds: true, nativeSaveSHA256: restored.sha256, soundVolume: 0 };
+  assert.equal(parse(offline.preferences.nativeOptions).options.soundVolume, selectedSoundVolume);
+  observations.offlineReload = { actualGame: true, exactBasesAndFunds: true, nativeSaveSHA256: restored.sha256, soundVolume: selectedSoundVolume };
   await screenshot('13-offline-geoscape'); await quitCampaign();
   await context.setOffline(false);
   await page.evaluate(async () => {
@@ -133,7 +141,16 @@ try {
   observations.result = 'FAIL'; observations.error = String(error); process.exitCode = 1;
 } finally {
   observations.pageErrors = errors;
-  if (page && !page.isClosed()) { await screenshot('final'); observations.visibleError = await page.locator('#error').textContent().catch(() => null); }
+  if (page && !page.isClosed()) {
+    await screenshot('final'); observations.visibleError = await page.locator('#error').textContent().catch(() => null);
+    observations.serviceWorker = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      return { controller: navigator.serviceWorker.controller?.state ?? null,
+        active: registration?.active?.state ?? null, installing: registration?.installing?.state ?? null,
+        waiting: registration?.waiting?.state ?? null, caches: await caches.keys(),
+        visibleStatus: document.getElementById('offline-state').textContent };
+    }).catch(error => ({ observationError: String(error) }));
+  }
   await writeFile(`${evidence}/pwa-observations.json`, JSON.stringify(observations, null, 2) + '\n');
   await browser.close(); await new Promise(resolve => server.close(resolve));
 }
