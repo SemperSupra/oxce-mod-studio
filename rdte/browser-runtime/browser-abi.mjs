@@ -13,7 +13,7 @@ try{
     const values=new Float32Array(2048);setInterval(()=>{a.getFloatTimeDomainData(values);__sound.polls++;for(const x of values){__sound.peak=Math.max(__sound.peak,Math.abs(x));if(Math.abs(x)>0.00001)__sound.nonzero++;}},20);return result;};
   });
   await page.goto(`http://127.0.0.1:8080/?target=${target}`);await page.locator('#start').waitFor({state:'visible'});
-  await page.waitForFunction(()=>!document.querySelector('#start').disabled||globalThis.__failure,{timeout:45000});
+  await page.waitForFunction(()=>!document.querySelector('#start').disabled||globalThis.__failure,undefined,{timeout:45000});
   if(await page.locator('#start').isEnabled())await page.locator('#start').click();
   await page.waitForTimeout(2000);await page.screenshot({path:`${evidence}/${target}.png`});
   const middle=await page.evaluate(()=>({ready:globalThis.__abiReady,output:globalThis.__output,failure:globalThis.__failure,sound:globalThis.__sound}));
