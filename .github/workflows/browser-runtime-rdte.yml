@@ -27,7 +27,7 @@ jobs:
         env:
           EVIDENCE_DIR: ${{ runner.temp }}/wasm/evidence
         run: |
-          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
           npx playwright install --with-deps chromium
           python3 -m http.server 8080 --bind 127.0.0.1 --directory "$RUNNER_TEMP/wasm/dist" > "$RUNNER_TEMP/wasm/evidence/server.log" 2>&1 &
           node rdte/browser-runtime/browser-abi.mjs
@@ -38,6 +38,13 @@ jobs:
         run: |
           set -o pipefail
           bash rdte/browser-runtime/build-engine.sh "$RUNNER_TEMP/wasm" 2>&1 | tee "$RUNNER_TEMP/wasm/evidence/engine-build.log"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && steps.stock-build.outcome == 'success'
+        with:
+          name: browser-stock-compiled-package
+          path: ${{ runner.temp }}/wasm/dist/stock/
+          retention-days: 1
+          if-no-files-found: error
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
         with:
           go-version: '1.23'
@@ -72,18 +79,6 @@ jobs:
         run: |
           set -o pipefail
           bash rdte/browser-runtime/build-modlab.sh "$RUNNER_TEMP/wasm" "$RUNNER_TEMP/example-source/rdte/portfolio-snapshot/modlab" 2>&1 | tee "$RUNNER_TEMP/wasm/evidence/modlab-build.log"
-      - name: Execute actual ModLab startup, valid rules and invalid-rule control
-        env:
-          EVIDENCE_DIR: ${{ runner.temp }}/wasm/evidence/modlab
-          ENGINE_VARIANT: modlab
-        run: node rdte/browser-runtime/browser-engine.mjs
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always() && steps.stock-build.outcome == 'success'
-        with:
-          name: browser-stock-compiled-package
-          path: ${{ runner.temp }}/wasm/dist/stock/
-          retention-days: 1
-          if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always() && steps.modlab-build.outcome == 'success'
         with:
@@ -91,6 +86,11 @@ jobs:
           path: ${{ runner.temp }}/wasm/dist/modlab/
           retention-days: 1
           if-no-files-found: error
+      - name: Execute actual ModLab startup, valid rules and invalid-rule control
+        env:
+          EVIDENCE_DIR: ${{ runner.temp }}/wasm/evidence/modlab
+          ENGINE_VARIANT: modlab
+        run: node rdte/browser-runtime/browser-engine.mjs
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:

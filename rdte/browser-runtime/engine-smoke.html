@@ -16,6 +16,7 @@ try{
  if(await hash(factoryBytes)!==identity.factorySha256)throw Error('Factory digest differs');
  const factoryURL=URL.createObjectURL(new Blob([factoryBytes],{type:'text/javascript'}));
  const {default:createOpenXcom}=await import(factoryURL);
+ URL.revokeObjectURL(factoryURL);
  globalThis.__verifiedBlobImport=true;
  const files=[];
  if(mode!=='help'){
@@ -35,7 +36,6 @@ try{
    if(mode==='invalid'){const path='/runtime/user/mods/signal-frontier/Ruleset/10-core.rul';m.FS.writeFile(path,m.FS.readFile(path,{encoding:'utf8'})+'\nitems: [\n');globalThis.__negativeFixture={path,scope:'Runtime-copy-only invalid YAML; original source bytes unchanged'}}
   }],
   onExit:code=>{globalThis.__exit=code},onAbort:e=>{globalThis.__failure=String(e)} });
- URL.revokeObjectURL(factoryURL);
  globalThis.__identity=identity;document.querySelector('#start').disabled=false;
  document.querySelector('#start').onclick=()=>{document.querySelector('#start').disabled=true;document.querySelector('#screen').focus();try{__runtime.callMain(mode==='help'?['-help']:['-data','/runtime/data/','-user','/runtime/user/','-config','/runtime/config/']);}catch(e){if(__exit===null)__failure=String(e)}};
 }catch(e){__failure=String(e);log(__failure)}
