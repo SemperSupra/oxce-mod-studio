@@ -92,9 +92,10 @@ try {
   assert.equal(observations.audio.recording, 'NATIVE_ENGINE_OUTPUT'); assert.ok(observations.audio.nonzero);
   await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
   await screenshot('05-pause'); await clickNative(256, 262); await clickNative(96, 72);
-  await screenshot('06-audio-before'); await clickNative(292, 116); await screenshot('07-audio-after'); await clickNative(116, 368);
+  await screenshot('06-audio-before'); // Stock slider clamps at the left endpoint (logical x=100, range starts at x=102).
+  await clickNative(200, 116); await screenshot('07-audio-after'); await clickNative(116, 368);
   await page.waitForTimeout(2500); const beforeQuit = await diagnostics('08-run-before-quit');
-  assert.equal(parse(beforeQuit.preferences.nativeOptions).options.soundVolume, 64);
+  assert.equal(parse(beforeQuit.preferences.nativeOptions).options.soundVolume, 0);
   assert.equal(beforeQuit.receipt.preferences.origin, 'defaults');
   await quitCampaign(); const ended = await diagnostics('09-normal-exit');
   assert.equal(ended.exitCode, 0); assert.equal(ended.error, null);
@@ -110,15 +111,15 @@ try {
   assert.deepEqual(restored.game.bases, first.game.bases); assert.deepEqual(restored.game.funds, first.game.funds);
   const offline = await diagnostics('12-offline-restored-run');
   assert.equal(offline.receipt.preferences.origin, 'stored-native-options');
-  assert.equal(parse(offline.preferences.nativeOptions).options.soundVolume, 64);
-  observations.offlineReload = { actualGame: true, exactBasesAndFunds: true, nativeSaveSHA256: restored.sha256, soundVolume: 64 };
+  assert.equal(parse(offline.preferences.nativeOptions).options.soundVolume, 0);
+  observations.offlineReload = { actualGame: true, exactBasesAndFunds: true, nativeSaveSHA256: restored.sha256, soundVolume: 0 };
   await screenshot('13-offline-geoscape'); await quitCampaign();
   await context.setOffline(false);
   await page.evaluate(async () => {
     const { openIndexedStore } = await import('./workspace/indexeddb.mjs');
     const { openStoredRepository } = await import('./workspace/index.mjs');
     const store = await openIndexedStore(), project = await openStoredRepository({ store, projectId: 'signal-frontier' });
-    const name = 'user/mods/signal-frontier/Ruleset/00-core.rul';
+    const name = 'user/mods/signal-frontier/Ruleset/10-core.rul';
     const file = (await project.snapshot()).files.find(file => file.path === name);
     const bytes = new TextEncoder().encode(new TextDecoder().decode(file.bytes) + '\n# Actual working-copy edit for stale-build refusal\n');
     await project.writeFile(name, bytes, { expectedSha256: file.sha256 }); store.close();

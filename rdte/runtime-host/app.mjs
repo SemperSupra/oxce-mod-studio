@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-import { prepareRuntime, createRuntimeSession, loadEngineFactory, sha256, relativePath } from './runtime-host.mjs';
+import { prepareRuntime, createRuntimeSession, loadEngineFactory, sha256, relativePath, offlineStatus } from './runtime-host.mjs';
 import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } from './workspace/index.mjs';
 import { openIndexedStore } from './workspace/indexeddb.mjs';
 
@@ -247,27 +247,56 @@ window.addEventListener('beforeunload', event => {
 });
 
 async function offlineSetup() {
+  const serviceWorker = navigator.serviceWorker;
   $('offline-state').textContent = navigator.onLine ? 'Online' : 'Offline';
-  if (!('serviceWorker' in navigator)) return;
+  if (!serviceWorker) return;
+  let registration, progress, failure = false;
+  const watched = new WeakSet();
+  const show = () => {
+    $('offline-state').textContent = offlineStatus({
+      controlled: !!serviceWorker.controller,
+      active: registration?.active?.state === 'activated',
+      waiting: !!registration?.waiting,
+      progress, failure,
+    });
+  };
+  const watch = worker => {
+    if (!worker || watched.has(worker)) return;
+    watched.add(worker);
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'redundant' && !serviceWorker.controller) failure = true;
+      show();
+    });
+  };
+  // Install progress is advisory, never the final authority for a controlled page.
+  // A queued last-progress event may arrive after controllerchange.
+  serviceWorker.addEventListener('controllerchange', show);
+  serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'offline-progress') {
+      progress = { complete: event.data.complete, total: event.data.total };
+      show();
+    } else if (event.data?.type === 'offline-failed') {
+      failure = true;
+      show();
+      console.error(event.data.error);
+    }
+  });
   try {
-    navigator.serviceWorker.addEventListener('message', event => {
-      if (event.data?.type === 'offline-progress') $('offline-state').textContent = `Preparing offline access · ${event.data.complete}/${event.data.total}`;
-      if (event.data?.type === 'offline-failed') {
-        $('offline-state').textContent = 'Online · offline setup incomplete';
-        console.error(event.data.error);
-      }
-    });
-    const registration = await navigator.serviceWorker.register('./sw.js');
-    const show = () => { $('offline-state').textContent = registration.waiting ? 'Update ready · reopen after playing' : navigator.serviceWorker.controller ? 'Offline ready' : 'Preparing offline access'; };
-    show(); navigator.serviceWorker.addEventListener('controllerchange', show);
-    const watch = worker => worker?.addEventListener('statechange', () => {
-      if (worker.state === 'redundant' && !navigator.serviceWorker.controller) $('offline-state').textContent = 'Online · offline setup incomplete';
-      else show();
-    });
+    registration = await serviceWorker.register('./sw.js');
     watch(registration.installing);
-    registration.addEventListener('updatefound', () => watch(registration.installing));
-    window.addEventListener('online', show); window.addEventListener('offline', show);
-  } catch { $('offline-state').textContent = 'Online · offline setup unavailable'; }
+    watch(registration.active);
+    watch(registration.waiting);
+    registration.addEventListener('updatefound', () => {
+      progress = undefined; failure = false;
+      watch(registration.installing); show();
+    });
+    serviceWorker.ready.then(() => { watch(registration.active); show(); }).catch(console.error);
+    window.addEventListener('online', show);
+    window.addEventListener('offline', show);
+    show();
+  } catch {
+    $('offline-state').textContent = 'Online · offline setup unavailable';
+  }
 }
 
 try {

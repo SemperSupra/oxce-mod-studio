@@ -377,3 +377,17 @@ export async function createRuntimeSession({ factory, prepared, canvas, wasmBina
     },
   };
 }
+
+
+/** Progress reports are not proof of offline control. Derive presentation
+ * from the current registration/controller state, not message delivery order. */
+export function offlineStatus({ controlled = false, active = false, waiting = false, progress, failure = false } = {}) {
+  if (waiting) return 'Update ready · reopen after playing';
+  if (controlled && active) return 'Offline ready';
+  if (failure) return 'Online · offline setup incomplete';
+  if (progress && Number.isSafeInteger(progress.complete) && Number.isSafeInteger(progress.total) &&
+      progress.total > 0 && progress.complete >= 0 && progress.complete <= progress.total) {
+    return 'Preparing offline access · ' + progress.complete + '/' + progress.total;
+  }
+  return 'Preparing offline access';
+}

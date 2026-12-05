@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sha256, fileTreeHash, prepareRuntime, relativePath, verifyFiles,
-  inspectCompileTrace, createRuntimeSession, loadEngineFactory, engineResourceTreeIdentity } from '../runtime-host.mjs';
+  inspectCompileTrace, createRuntimeSession, loadEngineFactory, engineResourceTreeIdentity, offlineStatus } from '../runtime-host.mjs';
 
 const encode = value => new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value));
 async function file(path, value) { const bytes = encode(value); return { path, bytes, sha256: await sha256(bytes) }; }
@@ -237,4 +237,16 @@ test('engine producer manifest order and runtime canonical order are separately 
   await assert.rejects(engineResourceTreeIdentity({ ...manifest, resourceTreeSha256: '0'.repeat(64) }, measured), hasCode('HASH'));
   await assert.rejects(engineResourceTreeIdentity({ ...manifest, files: declared.slice(1) }, measured), hasCode('HASH'));
   await assert.rejects(engineResourceTreeIdentity({ ...manifest, schema: 2 }, measured), hasCode('ENGINE'));
+});
+
+
+test('offline readiness requires a controlling activated worker; late progress cannot regress ready', () => {
+  const progress = { complete: 994, total: 994 };
+  assert.equal(offlineStatus({ progress }), 'Preparing offline access · 994/994');
+  assert.equal(offlineStatus({ controlled: true, active: false, progress }), 'Preparing offline access · 994/994');
+  assert.equal(offlineStatus({ controlled: true, active: true, progress }), 'Offline ready');
+  assert.equal(offlineStatus({ controlled: true, active: true, progress, failure: true }), 'Offline ready');
+  assert.equal(offlineStatus({ controlled: true, active: true, waiting: true, progress }), 'Update ready · reopen after playing');
+  assert.equal(offlineStatus({ failure: true, progress }), 'Online · offline setup incomplete');
+  assert.equal(offlineStatus({ progress: { complete: 2, total: 1 } }), 'Preparing offline access');
 });
