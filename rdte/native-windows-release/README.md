@@ -33,7 +33,10 @@ resources are not included. Install an authored standalone game package separate
 ## Runtime and evidence scope
 
 The workflow checks actual x64 PE files and launches the native executable with
-`-version`. For ModLab, a fixed existing Signal Frontier stage can additionally run
+`-version`, setting SDL1's supported `SDL_STDIO_REDIRECT=0` so native output is
+captured. Built candidate ZIPs are retained even if a subsequent runtime check
+fails; their qualification is reported separately in the evidence artifact.
+For ModLab, a fixed existing Signal Frontier stage can additionally run
 the real headless ruleset loader in a fresh writable profile; a complete JSONL
 trace and the engine's success marker are required independently of exit code.
 That stage is an integration probe and is not included in the engine ZIP.

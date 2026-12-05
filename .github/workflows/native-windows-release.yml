@@ -65,8 +65,8 @@ jobs:
           }
           python @argsForRecipe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Preserve package and exact GPL corresponding source
-        if: success()
+      - name: Preserve built candidate and exact GPL corresponding source
+        if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: engine-windows-x64-${{ matrix.variant }}
@@ -74,7 +74,7 @@ jobs:
             ${{ runner.temp }}/windows-${{ matrix.variant }}/oxce-${{ matrix.variant }}-windows-x64.zip
             ${{ runner.temp }}/windows-${{ matrix.variant }}/oxce-${{ matrix.variant }}-windows-x64.sha256
           retention-days: 30
-          if-no-files-found: error
+          if-no-files-found: warn
       - name: Preserve first failure and raw build/load evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

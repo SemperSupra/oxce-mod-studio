@@ -209,7 +209,7 @@ def validate_modlab(exe, runtime, stage, lock, work, evidence):
         "  playIntro: false\n  lazyLoadResources: true\n", encoding="utf-8")
     env = os.environ.copy()
     env.update(OXCE_VALIDATE_RULESETS="1", OXCE_COMPILE_TRACE=str(evidence / "compile-trace.jsonl"),
-               OXCE_CORRELATION_ID=CORRELATION, APPDATA=str(profile / "appdata"),
+               OXCE_CORRELATION_ID=CORRELATION, SDL_STDIO_REDIRECT="0", APPDATA=str(profile / "appdata"),
                LOCALAPPDATA=str(profile / "localappdata"), TEMP=str(profile / "temp"),
                TMP=str(profile / "temp"))
     command = [str(exe), "-data", str(profile / "data"), "-user", str(profile / "user"),
@@ -278,11 +278,6 @@ def main():
                     shutil.copyfile(p, dest)
         identities = [pe_identity(exe)] + [pe_identity(p) for p in sorted(runtime.glob("*.dll"))]
         json_write(evidence / "pe-identities.json", identities)
-        version = run_logged([str(exe), "-version"], runtime, evidence / "native-version.log", 30)
-        if "8.6.5" not in version:
-            raise RuntimeError("native engine version output did not identify 8.6.5")
-        if args.variant == "modlab" and args.game_stage:
-            validate_modlab(exe, runtime, args.game_stage.resolve(), lock, work, evidence)
         for name in ("corresponding-source.tar.gz", "source-provenance.json", "pe-identities.json"):
             shutil.copyfile(evidence / name, runtime / name)
         file_manifest = [{"path": p.relative_to(runtime).as_posix(), "sha256": digest(p),
@@ -293,6 +288,20 @@ def main():
             for p in sorted(runtime.rglob("*")):
                 if p.is_file():
                     archive.write(p, runtime.name + "/" + p.relative_to(runtime).as_posix())
+        (work / (runtime.name + ".sha256")).write_text(
+            digest(archive_path) + "  " + archive_path.name + "\n", encoding="utf-8")
+        json_write(evidence / "candidate-package.json", dict(
+            build="PASS", pe_architecture="AMD64", package_sha256=digest(archive_path),
+            native_acceptance="PENDING_SEPARATE_CHECKS"))
+        # SDL1 WinMain supports this switch; keep authoritative stdout in the
+        # captured subprocess stream instead of silently redirecting to stdout.txt.
+        native_env = os.environ.copy()
+        native_env["SDL_STDIO_REDIRECT"] = "0"
+        version = run_logged([str(exe), "-version"], runtime, evidence / "native-version.log", 30, native_env)
+        if "8.6.5" not in version:
+            raise RuntimeError("native engine version output did not identify 8.6.5")
+        if args.variant == "modlab" and args.game_stage:
+            validate_modlab(exe, runtime, args.game_stage.resolve(), lock, work, evidence)
         json_write(evidence / "package-result.json", dict(
             format="oxce/windows-package-result/v1", variant=args.variant,
             build="PASS", pe_architecture="AMD64", native_version_start="PASS",
@@ -303,8 +312,6 @@ def main():
             dependency_binaries="UNCHANGED_PINNED_UPSTREAM", dependency_rebuild="NOT_RUN",
             windows_11_gui="NOT_RUN", audio="NOT_RUN", gameplay="NOT_RUN",
             installer="NOT_PRODUCED", public_release="NOT_PUBLISHED"))
-        (work / (runtime.name + ".sha256")).write_text(
-            digest(archive_path) + "  " + archive_path.name + "\n", encoding="utf-8")
         event("completion", "package", "success", package_sha256=digest(archive_path))
     except Exception as error:
         json_write(evidence / "first-failure.json", {"error": str(error), "variant": args.variant})
