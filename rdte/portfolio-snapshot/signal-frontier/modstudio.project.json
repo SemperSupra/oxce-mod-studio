@@ -1,0 +1,51 @@
+{
+  "$schema": "./schemas/modstudio-project.schema.json",
+  "format": "oxce-mod-studio/project/v0.1",
+  "id": "signal-frontier",
+  "name": "Signal Frontier",
+  "repository": {
+    "origin": "workspace",
+    "projectRoot": "."
+  },
+  "source": {
+    "metadata": "user/mods/signal-frontier/metadata.yml",
+    "modRoots": ["user/mods/signal-frontier"],
+    "generatorRoots": ["cmd", "pkg/oxceasset", "tools/planet-layout", "tools/frontier-archive"]
+  },
+  "build": {
+    "pipeline": "scripts/qualify-signal-frontier-source.py",
+    "outputLocation": "workspace-cache-outside-project",
+    "artifacts": {
+      "standalone": {
+        "archive": "signal-frontier-source.zip",
+        "receipt": "pipeline-receipt.json",
+        "checksum": "candidate.sha256"
+      }
+    }
+  },
+  "runtime": {
+    "engineFamily": "oxce",
+    "minimumExtendedVersion": "8.6",
+    "content": {
+      "kind": "staged-artifact",
+      "artifact": "standalone",
+      "mappings": [
+        {"from": "data/SF_ORIGINAL", "to": "data/SF_ORIGINAL"},
+        {"from": "user/mods/signal-frontier", "to": "user/mods/signal-frontier"}
+      ]
+    },
+    "engineResourceRoots": ["data/common", "data/standard"],
+    "activeMaster": "signal-frontier"
+  },
+  "state": {
+    "saveNamespace": "signal-frontier",
+    "storage": "outside-source",
+    "saveSelection": "explicit-save-id",
+    "configNamespace": "per-runtime-profile",
+    "diagnosticNamespace": "per-run"
+  },
+  "resources": {
+    "retailGameDataRequired": false,
+    "allowedOrigins": ["engine-distribution", "project-authored"]
+  }
+}
