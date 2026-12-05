@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const {createHash} = require('node:crypto');
+const {execFileSync} = require('node:child_process');
 const {downloadAndUnzipVSCode,runTests,runVSCodeCommand} = require('@vscode/test-electron');
 const {chromium} = require('playwright');
 const evidence = path.resolve('.out/native-evidence'), fixture = path.resolve('.out/fixture');
@@ -76,11 +77,17 @@ async function main() {
   const listed=await runVSCodeCommand([...args,'--list-extensions','--show-versions'],{version:'1.148.0'});
   fs.writeFileSync(path.join(evidence,'native-extension-install.log'),install+'\n'+listed.stdout+listed.stderr);
   if(!listed.stdout.includes('sempersupra.oxce-mod-studio@0.0.1') || !listed.stdout.includes('redhat.vscode-yaml@2.0.0')) throw new Error('Native extension installation list differs');
-  const ui=controls();
-  const test=runTests({vscodeExecutablePath:executable,extensionDevelopmentPath:qa,
-    extensionTestsPath:path.join(qa,'native-test.js'),launchArgs:[repo,...args,'--disable-gpu','--skip-welcome',
-      '--skip-release-notes','--disable-workspace-trust','--remote-debugging-address=127.0.0.1','--remote-debugging-port=9223']});
-  await Promise.all([test,ui]);
+  // Exercise an ordinary SSH checkout through the real native Git extension.
+  // This changes only the disposable local remote spelling; no Git request runs.
+  const priorRemote=execFileSync('git',['-C',repo,'remote','get-url','origin'],{encoding:'utf8'}).trim();
+  try {
+    execFileSync('git',['-C',repo,'remote','set-url','origin','git@github.com:SemperSupra/oxce-mod-studio.git']);
+    const ui=controls();
+    const test=runTests({vscodeExecutablePath:executable,extensionDevelopmentPath:qa,
+      extensionTestsPath:path.join(qa,'native-test.js'),launchArgs:[repo,...args,'--disable-gpu','--skip-welcome',
+        '--skip-release-notes','--disable-workspace-trust','--remote-debugging-address=127.0.0.1','--remote-debugging-port=9223']});
+    await Promise.all([test,ui]);
+  } finally { execFileSync('git',['-C',repo,'remote','set-url','origin',priorRemote]); }
   const worker=JSON.parse(fs.readFileSync(path.join(fixture,'native-worker-receipt.json')));
   if(worker.status!=='pass'||worker.hostUiKind!=='desktop') throw new Error('Native worker receipt missing');
   fs.writeFileSync(path.join(evidence,'native-host-receipt.json'),JSON.stringify({status:'pass',scope:'ACTUAL_INSTALLED_NATIVE_VSCODE_WEB_EXTENSION',

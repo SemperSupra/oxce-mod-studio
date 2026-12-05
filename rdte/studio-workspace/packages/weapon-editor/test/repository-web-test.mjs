@@ -32,6 +32,7 @@ export async function run() {
       try { nativeIdentity=await api.nativeGitIdentity(hostRoot);break; } catch { await delay(100); }
     }
     check(nativeIdentity,'Native Git identity did not become available');
+    check(nativeIdentity.repository==='https://github.com/SemperSupra/oxce-mod-studio','SSH checkout did not produce the canonical shared repository identity');
   }
   const host = api.createRepositoryHost({rootUri:hostRoot,projectId:'public-fixture',sourceRoots:['10-core.rul'],
     getIdentity:async()=>nativeIdentity ?? ({repository:'https://github.com/SemperSupra/oxce-mod-studio',
@@ -123,6 +124,7 @@ export async function run() {
       line:d.range.start.line+1,column:d.range.start.character+1})),yamlDiagnosticsCleared:true,
     repositoryAdapter:repository.receipt,actualVscodeProviderWriteback:true,providerStaleWriteRefused:true,
     hostUiKind:desktop?'desktop':'web',hostGitIdentity:nativeIdentity??null,
+    nativeSshRepositoryIdentity:desktop?'canonical-https-identity-verified':'NOT_APPLICABLE',
     providerScheme:uri.scheme,nativeGameplay:'NOT_RUN',humanAcceptance:'NOT_RUN'};
   console.log(JSON.stringify(receipt));
   if(desktop) await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(hostRoot,'native-worker-receipt.json'),new TextEncoder().encode(JSON.stringify(receipt,null,2)+'\n'));

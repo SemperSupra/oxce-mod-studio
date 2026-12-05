@@ -3,17 +3,41 @@ import { sha256, sourcePath, WorkspaceConflict } from '../../repository-workspac
 const encoder = new TextEncoder();
 const sameUri = (a, b) => a.toString() === b.toString();
 
+// Repository identity is independent of the host's Git transport. Only the
+// documented GitHub SSH endpoints are mapped; credentials never become identity.
+export function repositoryIdentityFromGitRemote(value) {
+  if (typeof value !== 'string' || !value || value !== value.trim() || /[\u0000-\u0020\u007f]/.test(value)) {
+    throw new Error('Unsupported or unsafe Git repository remote');
+  }
+  const scp = /^git@github\.com:([^?#]+)$/.exec(value);
+  let url;
+  try { url = new URL(scp ? 'https://github.com/' + scp[1] : value); }
+  catch { throw new Error('Unsupported or unsafe Git repository remote'); }
+  if (url.password || url.search || url.hash) throw new Error('Git repository identity must not contain credentials, query or fragment');
+  const github = url.hostname === 'github.com';
+  const ssh = url.protocol === 'ssh:' && github && url.username === 'git' && (!url.port || url.port === '22');
+  const https = url.protocol === 'https:' && !url.username;
+  if (!ssh && !https) throw new Error('Use HTTPS or the standard GitHub SSH remote for repository identity');
+  if (github) {
+    if (!ssh && url.port) throw new Error('Unsupported GitHub repository port');
+    const path = url.pathname.replace(/\/$/, '').replace(/\.git$/, '');
+    if (!/^\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(path)) {
+      throw new Error('Expected an exact GitHub owner/repository identity');
+    }
+    return 'https://github.com' + path;
+  }
+  return url.href.replace(/\/$/, '');
+}
+
 export async function nativeGitIdentity(vscode, rootUri) {
   // The official Git command serializes its state across extension hosts; do not
   // assume a web-worker extension can call a Node extension's exported functions.
   const state = await vscode.commands.executeCommand('git.api.getRepositoryState', rootUri.toString());
   const commit = state?.HEAD?.commit;
-  const remote = state?.remotes.find(x => x.name === 'origin') ?? state?.remotes[0];
-  let origin = remote?.fetchUrl;
-  if (typeof origin === 'string' && /^git@[^:]+:/.test(origin)) origin = origin.replace(/^git@([^:]+):/, 'https://$1/');
+  const remote = state?.remotes?.find(x => x.name === 'origin') ?? state?.remotes?.[0];
+  const origin = remote?.fetchUrl;
   if (!origin || !/^[a-f0-9]{40}$/.test(commit ?? '')) throw new Error('The active Git repository lacks a pinned commit or origin');
-  const url = new URL(origin); url.username = ''; url.password = ''; url.search = ''; url.hash = '';
-  return { repository: url.href.replace(/\/$/, ''), commit, revisionEvidence: 'vscode.git.api.getRepositoryState' };
+  return { repository: repositoryIdentityFromGitRemote(origin), commit, revisionEvidence: 'vscode.git.api.getRepositoryState' };
 }
 
 // Uses the existing VS Code provider, including local files and remote virtual workspaces.
