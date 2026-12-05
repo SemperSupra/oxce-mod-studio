@@ -41,41 +41,41 @@ func draw(w, h int, kind string) []byte {
 			case "marker":
 				if x%3 == 1 || y == 1 {
 					c = 2
-				}
+			}
 			case "ranks":
 				if x%7 == 3 || y == 3 {
 					c = 1
-				}
+			}
 				if x%7 == 2 && y == 2 {
 					c = 3
-				}
+			}
 			case "touch":
 				if x%32 == 0 || x%32 == 31 || y == 0 || y == h-1 {
 					c = 2
-				}
+			}
 				if x%32 > 10 && x%32 < 22 && y > 7 && y < 17 {
 					c = 1
-				}
+			}
 			case "paperdoll":
 				dx, dy := x-160, y-100
 				if dx*dx+dy*dy < 45*45 {
 					c = 4
-				}
+			}
 				if dx*dx+(dy+58)*(dy+58) < 17*17 {
 					c = 1
-				}
+			}
 				if dx > -4 && dx < 4 && dy < 20 && dy > -20 {
 					c = 2
-				}
+			}
 			case "relay":
 				dx, dy := x-w/2, y-h/2
 				if dx*dx+dy*dy < (w/2-2)*(w/2-2) && (dx*dx+dy*dy) > (w/3)*(w/3) {
 					c = 2
-				}
+			}
 				if dx == 0 || dy == 0 {
 					c = 3
-				}
 			}
+		}
 			im.SetColorIndex(x, y, artPixelIndex(c))
 		}
 	}
@@ -124,10 +124,9 @@ func outputs() map[string][]byte {
 		"multiplayer/sf-touch-controls.png":   draw(320, 24, "touch"),
 		"multiplayer/sf-survey-paperdoll.png": draw(320, 200, "paperdoll"),
 		"multiplayer/sf-relay-indicator.png":  draw(32, 32, "relay"),
-		"SOUND/gmgeo1.wav":                    wave(196),
-		"SOUND/gminter.wav":                   wave(277),
-		"SOUND/gmtactic1.wav":                 wave(147),
-		"SOUND/gmenbase.wav":                  wave(220),
+								}
+	for p, b := range originalScoreTracks() {
+		out[p] = b
 	}
 	for p, b := range supplemental() {
 		out[p] = b
