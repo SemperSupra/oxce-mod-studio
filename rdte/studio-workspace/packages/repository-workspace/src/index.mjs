@@ -115,7 +115,8 @@ export class RepositoryWorkspace {
       const base = file ?? source.deleted.find(x => x.path === name);
       const files = source.files.filter(x => x.path !== name);
       files.push({ path: name, bytes, sha256: hash, baseSha256: base?.baseSha256 ?? null,
-        baseBlobSha1: base?.baseBlobSha1 ?? null, version: (file?.version ?? 0) + 1, modifiedAt: Date.now() });
+        baseBlobSha1: base?.baseBlobSha1 ?? null, version: (file?.version ?? 0) + 1,
+        modifiedAt: Math.max(Date.now(), (file?.modifiedAt ?? 0) + 1) });
       if (files.length > MAX_FILES || files.reduce((total, x) => total + x.bytes.byteLength, 0) > MAX_BYTES) throw new Error('Repository budget exceeded');
       checkPaths(files); files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
       return { ...source, files, generation: source.generation + 1, deleted: source.deleted.filter(x => x.path !== name) };

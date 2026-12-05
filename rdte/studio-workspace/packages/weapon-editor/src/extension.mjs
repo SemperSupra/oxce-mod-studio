@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { collectAuthoritativeRuleEvidence, parseCompileObserverJsonl } from './engine-evidence.mjs';
 import { editWeaponScalar, readWeaponDocument } from './source-editor.mjs';
 import { createVscodeWorkspaceAdapter, nativeGitIdentity, workingCopyFileSystem } from './repository-provider.mjs';
+import { storedProjectProvider } from './stored-project.mjs';
 
 let attachedEngineEvidenceText = null;
 let attachedEngineEvidenceLabel = null;
@@ -120,14 +121,14 @@ function collectBrowserEvidence(document, weapon = null) {
     providers: {
       rulesetTools: {
         id: 'openxcom.ruleset-tools',
-        installed: Boolean(rulesetTools),
-        active: Boolean(rulesetTools?.isActive),
+        installed: rulesetTools ? true : null,
+        active: rulesetTools ? Boolean(rulesetTools.isActive) : null,
         version: rulesetTools?.packageJSON?.version ?? null
       },
       yaml: {
         id: 'redhat.vscode-yaml',
-        installed: Boolean(yaml),
-        active: Boolean(yaml?.isActive),
+        installed: yaml ? true : null,
+        active: yaml ? Boolean(yaml.isActive) : null,
         version: yaml?.packageJSON?.version ?? null
       }
     },
@@ -220,7 +221,7 @@ function renderEngineEvidence(engine) {
 
 function renderDiagnostics(evidence) {
   const providerRows = [evidence.providers.rulesetTools, evidence.providers.yaml]
-    .map(provider => `<li><code>${escapeHtml(provider.id)}</code>: ${provider.installed ? `installed${provider.version ? ` ${escapeHtml(provider.version)}` : ''}${provider.active ? ', active' : ', not active'}` : 'not installed'}</li>`)
+    .map(provider => `<li><code>${escapeHtml(provider.id)}</code>: ${provider.installed ? `installed${provider.version ? ` ${escapeHtml(provider.version)}` : ''}${provider.active ? ', active' : ', not active'}` : 'not visible in this extension host'}</li>`)
     .join('');
 
   const diagnosticRows = evidence.diagnostics.length === 0
@@ -415,7 +416,23 @@ async function openWeaponEditor() {
 }
 
 export function activate(context) {
+  let storedProjects;
+  const persistentProjects = () => {
+    if (!storedProjects) {
+      storedProjects = storedProjectProvider(vscode);
+      context.subscriptions.push(storedProjects, vscode.workspace.registerFileSystemProvider('oxce-source', storedProjects.provider, { isCaseSensitive: true }));
+    }
+    return storedProjects;
+  };
+  if (vscode.workspace.workspaceFolders?.some(folder => folder.uri.scheme === 'oxce-source')) persistentProjects();
   context.subscriptions.push(
+    vscode.commands.registerCommand('oxceModStudio.openStoredProject', async projectId => {
+      projectId ??= await vscode.window.showInputBox({ title: 'Open stored Mod Studio project', prompt: 'Project id already imported by the Mod Studio web app' });
+      if (!projectId) return;
+      const uri = await persistentProjects().open(projectId);
+      await vscode.commands.executeCommand('vscode.openFolder', uri, { forceNewWindow: false });
+      return uri;
+    }),
     vscode.commands.registerCommand('oxceModStudio.openWeaponEditor', openWeaponEditor),
     vscode.commands.registerCommand('oxceModStudio.attachEngineEvidence', attachEngineEvidenceFile),
     vscode.commands.registerCommand('oxceModStudio._applyWeaponScalar', async (uri, weaponId, field, value) => {

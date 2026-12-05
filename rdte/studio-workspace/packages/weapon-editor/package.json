@@ -20,7 +20,9 @@
   "activationEvents": [
     "onCommand:oxceModStudio.openWeaponEditor",
     "onCommand:oxceModStudio.attachEngineEvidence",
-    "onCommand:oxceModStudio._applyWeaponScalar"
+    "onCommand:oxceModStudio._applyWeaponScalar",
+    "onFileSystem:oxce-source",
+    "onCommand:oxceModStudio.openStoredProject"
   ],
   "capabilities": {
     "virtualWorkspaces": true,
@@ -38,6 +40,11 @@
       {
         "command": "oxceModStudio.attachEngineEvidence",
         "title": "Attach OXCE Engine Evidence",
+        "category": "OXCE Mod Studio"
+      },
+      {
+        "command": "oxceModStudio.openStoredProject",
+        "title": "Open Stored Project",
         "category": "OXCE Mod Studio"
       }
     ]

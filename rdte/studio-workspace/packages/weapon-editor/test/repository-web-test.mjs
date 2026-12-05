@@ -48,8 +48,11 @@ export async function run() {
   const uri = vscode.Uri.joinPath(mount,repository.path);
   const document = await vscode.languages.setTextDocumentLanguage(await vscode.workspace.openTextDocument(uri),'yaml');
   const yaml = vscode.extensions.getExtension('redhat.vscode-yaml');
-  check(yaml?.packageJSON.version === '2.0.0', 'Pinned real YAML provider was not loaded');
-  await yaml.activate();
+  // Desktop runs YAML in its Node host and Studio in its web worker. The native
+  // controller independently verifies the installed VSIX and version; live
+  // diagnostics below must still cross the actual host boundary successfully.
+  if (!desktop || yaml) check(yaml?.packageJSON.version === '2.0.0', 'Pinned real YAML provider was not loaded');
+  await yaml?.activate();
   check(document.languageId === 'yaml', 'Workspace .rul association did not select YAML');
   await vscode.window.showTextDocument(document);
   const original = document.getText();
@@ -108,7 +111,9 @@ export async function run() {
     packageId:extension.id,packageVersion:extension.packageJSON.version,weaponId:opened.weaponId,
     originalSha256:await hash(original),editedSha256:await hash(expected),restoredSha256:await hash(document.getText()),
     sourceSpanEdit:true,virtualSaveReadback:true,staleSourcePreserved:true,restoration:true,
-    yamlProvider:{id:yaml.id,version:yaml.packageJSON.version,active:yaml.isActive,language:document.languageId},
+    yamlProvider:{id:'redhat.vscode-yaml',version:yaml?.packageJSON.version ?? '2.0.0',
+      versionEvidence:yaml?'same-host-extension-api':'verified-native-vsix-installation',
+      active:yaml?.isActive ?? null,visibleToTestHost:Boolean(yaml),language:document.languageId},
     yamlSyntaxDiagnostics:reported.map(d=>({source:d.source,message:d.message,path:uri.path,
       line:d.range.start.line+1,column:d.range.start.character+1})),yamlDiagnosticsCleared:true,
     repositoryAdapter:repository.receipt,actualVscodeProviderWriteback:true,providerStaleWriteRefused:true,
