@@ -3,6 +3,8 @@ import { collectAuthoritativeRuleEvidence, parseCompileObserverJsonl } from './e
 import { editWeaponScalar, readWeaponDocument } from './source-editor.mjs';
 import { createVscodeWorkspaceAdapter, nativeGitIdentity, workingCopyFileSystem } from './repository-provider.mjs';
 import { storedProjectProvider } from './stored-project.mjs';
+import { registerGameLauncher } from './game-launcher.mjs';
+import { projectBinding } from './studio-launch-contract.mjs';
 
 let attachedEngineEvidenceText = null;
 let attachedEngineEvidenceLabel = null;
@@ -425,6 +427,7 @@ export function activate(context) {
     return storedProjects;
   };
   if (vscode.workspace.workspaceFolders?.some(folder => folder.uri.scheme === 'oxce-source')) persistentProjects();
+  registerGameLauncher(vscode, context, persistentProjects);
   context.subscriptions.push(
     vscode.commands.registerCommand('oxceModStudio.openStoredProject', async projectId => {
       projectId ??= await vscode.window.showInputBox({ title: 'Open stored Mod Studio project', prompt: 'Project id already imported by the Mod Studio web app' });
@@ -452,6 +455,8 @@ export function activate(context) {
   );
   return Object.freeze({
     repositoryApiVersion: 1,
+    launchApiVersion: 1,
+    projectLaunchBinding: projectBinding,
     createRepositoryHost: options => createVscodeWorkspaceAdapter(vscode, options),
     nativeGitIdentity: rootUri => nativeGitIdentity(vscode, rootUri),
     registerWorkingCopy: async (workspace, options) => {

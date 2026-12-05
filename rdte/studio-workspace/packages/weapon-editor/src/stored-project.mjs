@@ -36,6 +36,11 @@ export function storedProjectProvider(vscode) {
   };
   return {
     provider,
+    async snapshot(projectId) {
+      await project(vscode.Uri.from({scheme:'oxce-source',authority:projectId,path:'/'}));
+      const workspace=await openStoredRepository({store:await storePromise,projectId});
+      return workspace.snapshot();
+    },
     async open(projectId) {
       const uri = vscode.Uri.from({ scheme: 'oxce-source', authority: projectId, path: '/' });
       await project(uri); return uri;

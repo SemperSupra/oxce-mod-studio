@@ -22,6 +22,9 @@ export async function run() {
   };
   const hostBytes = await vscode.workspace.fs.readFile(hostUri);
   const api = extension.exports;
+  check(api?.launchApiVersion === 1,'Studio game launch API not registered');
+  const gameCommands=await vscode.commands.getCommands(true);
+  for(const name of ['playEmbedded','debugEmbedded','validateEmbedded','openStandalone'])check(gameCommands.includes('oxceModStudio.'+name),'Missing game command: '+name);
   check(api?.repositoryApiVersion === 1, 'Packaged repository API is missing');
   let nativeIdentity;
   if(desktop) {
@@ -34,6 +37,7 @@ export async function run() {
     getIdentity:async()=>nativeIdentity ?? ({repository:'https://github.com/SemperSupra/oxce-mod-studio',
       commit:'1df4de768002db893b17845d65c8e0de5c08c9d8',revisionEvidence:'already-public-fixture-checkout'})});
   const hostBefore = await host.snapshot();
+  check(/^[a-f0-9]{64}$/.test(await api.projectLaunchBinding(hostBefore)),'Actual project launch binding missing');
   check(hostBefore.files.length === 1 && hostBefore.files[0].sha256 === await sha256(hostBytes), 'Actual VS Code provider snapshot differs');
   const hostChanged = new TextEncoder().encode(new TextDecoder().decode(hostBytes)+'# provider write-back control\n');
   const writeBack = await host.writeFile('10-core.rul',hostChanged,{expectedSha256:hostBefore.files[0].sha256});

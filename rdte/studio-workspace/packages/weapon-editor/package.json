@@ -22,7 +22,11 @@
     "onCommand:oxceModStudio.attachEngineEvidence",
     "onCommand:oxceModStudio._applyWeaponScalar",
     "onFileSystem:oxce-source",
-    "onCommand:oxceModStudio.openStoredProject"
+    "onCommand:oxceModStudio.openStoredProject",
+    "onCommand:oxceModStudio.playEmbedded",
+    "onCommand:oxceModStudio.debugEmbedded",
+    "onCommand:oxceModStudio.validateEmbedded",
+    "onCommand:oxceModStudio.openStandalone"
   ],
   "capabilities": {
     "virtualWorkspaces": true,
@@ -46,8 +50,39 @@
         "command": "oxceModStudio.openStoredProject",
         "title": "Open Stored Project",
         "category": "OXCE Mod Studio"
+      },
+      {
+        "command": "oxceModStudio.playEmbedded",
+        "title": "Play in Studio",
+        "category": "OXCE Mod Studio"
+      },
+      {
+        "command": "oxceModStudio.debugEmbedded",
+        "title": "Debug in Studio",
+        "category": "OXCE Mod Studio"
+      },
+      {
+        "command": "oxceModStudio.validateEmbedded",
+        "title": "Validate in Studio",
+        "category": "OXCE Mod Studio"
+      },
+      {
+        "command": "oxceModStudio.openStandalone",
+        "title": "Open Standalone Workshop",
+        "category": "OXCE Mod Studio"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "OXCE Mod Studio",
+      "properties": {
+        "oxceModStudio.workshopUrl": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Trusted HTTPS directory URL of a published OXCE workshop supporting bound Studio launches. Set in User Settings; workspace settings are ignored."
+        }
+      }
+    }
   },
   "dependencies": {
     "yaml": "2.9.0"
