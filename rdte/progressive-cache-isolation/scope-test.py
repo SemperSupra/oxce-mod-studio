@@ -42,12 +42,15 @@ fixed=original.replace(old,new)
 (out/'scope-key.patch').write_text('-'+old+'\n+'+new+'\n')
 results={}
 def run(browser,variant,worker):
-    requests=[];lock=threading.Lock()
+    requests=[];blocked=[];lock=threading.Lock();offline=threading.Event()
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*a):pass
         def do_GET(self):
             path=urlsplit(self.path).path
             with lock:requests.append(path)
+            if offline.is_set():
+                with lock:blocked.append(path)
+                self.send_error(503);return
             parts=path.strip('/').split('/')
             if parts[0] not in ('a','b'):
                 self.send_error(404);return
@@ -61,10 +64,8 @@ def run(browser,variant,worker):
             }.get(name,(None,None))
             if data is None:self.send_error(404);return
             # An independently mispublished app in sibling scope fails verification.
-            if scope=='b' and name=='app.js':data=b'// intentionally invalid release object'
             # Allow the initial page to register a worker while only the worker's
             # install fetch of index.html is invalid. Boot app uses intact JS.
-            if scope=='b' and name=='app.js':data=app
             if scope=='b' and name=='index.html' and self.headers.get('Sec-Fetch-Dest')!='document':
                 data=page+b'<!-- mismatch -->'
             self.send_response(200);self.send_header('Content-Type',ctype)
@@ -84,13 +85,22 @@ def run(browser,variant,worker):
         b=context.new_page();b.goto(url+'/b/')
         expect(b.locator('#status')).to_have_text('rejected',timeout=20000)
         record['siblingInstallRejected']=True
-        before=len(requests);context.set_offline(True)
+        # Inspect actual origin CacheStorage, then prevent ALL server payloads even if
+        # Chromium page-level offline emulation misses service-worker network fetches.
+        cached=a.evaluate("async () => { const url=new URL('./engine.wasm',location.href); return (await caches.match(url.href))!==undefined; }")
+        record['runtimeObjectStillCached']=cached
+        assert cached==(variant=='blue'),record
+        before=len(requests);offline.set();context.set_offline(True)
         a.locator('#load').click()
         wanted='runtime unavailable' if variant=='red' else 'verified runtime'
         expect(a.locator('#result')).to_have_text(wanted,timeout=10000)
         record['offlineAfterSiblingFailure']=a.locator('#result').inner_text()
-        with lock:assert len(requests)==before
-        record['offlineNetworkRequests']=0
+        with lock:
+            record['offlineNetworkAttempts']=requests[before:]
+            record['deniedByServer']=blocked[:]
+            assert requests[before:]==blocked
+            if variant=='blue':assert len(blocked)==0
+        record['offlineSuccessfulNetworkPayloads']=0
         record['status']='PASS'
     except Exception as e:
         record['firstFailure']=repr(e);raise
