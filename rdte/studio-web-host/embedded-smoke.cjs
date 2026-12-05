@@ -177,7 +177,7 @@ async function main() {
   // Configure the public application-scoped setting through the real Settings
   // editor. The actual launch command will reject a missing user-level value.
   await command('workbench.action.openSettings2',{query:'@id:oxceModStudio.workshopUrl'});
-  const setting=page.locator('.setting-item[data-key="oxceModStudio.workshopUrl"] input').first();
+  const setting=page.locator('.setting-item-contents[data-key="oxceModStudio.workshopUrl"] input').first();
   await setting.waitFor({state:'visible',timeout:30000});await setting.fill(workshopUrl);await setting.press('Tab');
   await expect(setting).toHaveValue(workshopUrl);await page.waitForTimeout(1000);
   await screenshot('00-trusted-user-workshop-setting');await command('workbench.action.closeActiveEditor');
