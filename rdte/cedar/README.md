@@ -1,9 +1,41 @@
 # Cedar: two-consumer delivery contract
 
-Cedar / CDRE resolves a requested job and observed host capabilities to an exact,
-explicitly admitted component/artifact configuration. This bounded experiment
+Within Cedar, CDRE is the lightweight runtime shim that resolves a requested
+job and observed host capabilities to an exact, explicitly admitted
+component/artifact configuration. This bounded experiment
 connects that common contract to existing OXCE and EvoForge implementations.
 It adds no general dependency solver, engine, package registry or save store.
+
+## Vocabulary: Cedar, CDRE, Cabin and Blueprint
+
+- **Cedar** is the overarching architecture and ecosystem for build integration,
+  composition, distribution, deployment and lifecycle management. Existing
+  producers and tools are composed rather than replaced.
+- **CDRE** is Cedar's lightweight runtime shim. It consumes an admitted Blueprint
+  and profile, resolves composition against observed host capabilities, and
+  coordinates verified acquisition, materialization and runtime lifecycle with
+  the existing host. Build-time producer adapters belong to the Cedar ecosystem;
+  they are not CDRE by definition.
+- A **Cabin** is a named deployable application or capability composition managed
+  by Cedar for an admitted runtime target. A Cabin may combine existing software
+  components, features and artifacts. A Cabin release/profile is not the same
+  thing as an active runtime instance; selection alone does not establish
+  deployment or qualification.
+- A **Blueprint** is the declarative manifest describing a Cabin's components,
+  dependencies, artifacts and profiles. The existing Cedar manifest is the
+  Blueprint representation in this experiment, not a second schema. Host
+  capability observations, trust/admission policy and mutable user data remain
+  separate.
+
+Use these terms in documentation and human, automation and agent-facing
+descriptions. For example, an OXCE Cabin or ModLab Cabin can use the existing
+stock play or diagnostic profile respectively. A named Cabin does not imply
+a new repository or a deployed/accepted product. EvoForge currently qualifies
+build metadata projection, not a deployed Cedar runtime.
+
+This naming convention introduces no API, JSON-field, file, digest or protocol
+rename. Other cedar-inspired names are provisional until an actual distinct
+capability needs them.
 
 ## Current implementation
 
