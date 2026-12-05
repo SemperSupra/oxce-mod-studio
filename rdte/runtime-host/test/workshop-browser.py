@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 from PIL import Image, ImageChops
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -57,7 +57,7 @@ def run(site, evidence, chromium):
             page.on("console", lambda message: console.append(message.text))
             try:
                 page.goto("http://127.0.0.1:8765/", wait_until="load")
-                page.wait_for_function("document.querySelector('#project-name').textContent === 'Signal Frontier'", timeout=60000)
+                expect(page.locator("#project-name")).to_have_text("Signal Frontier",timeout=60000)
                 assert page.locator("#prepare-stock").is_disabled(), "Incomplete game admitted without diagnostic opt-in"
                 page.locator("#allow-diagnostic").check()
                 page.locator("#prepare-stock").click(timeout=60000)
@@ -79,12 +79,12 @@ def run(site, evidence, chromium):
                 assert not any("target element for event handler registration does not exist" in line for line in console), "SDL event registration missed canvas target"
                 assert not errors, "Browser runtime raised a page error"
                 receipt["eventTargetErrors"]=0
-                page.wait_for_function("navigator.serviceWorker.controller !== null",timeout=180000)
+                expect(page.locator("#offline-state")).to_have_text("Offline ready",timeout=180000)
                 receipt["serviceWorkerControlled"]=True
                 context.set_offline(True)
                 offline=context.new_page()
                 offline.goto("http://127.0.0.1:8765/", wait_until="load")
-                offline.wait_for_function("document.querySelector('#project-name').textContent === 'Signal Frontier'",timeout=60000)
+                expect(offline.locator("#project-name")).to_have_text("Signal Frontier",timeout=60000)
                 offline.locator("#allow-diagnostic").check()
                 offline.locator("#prepare-stock").click(timeout=60000)
                 offline.locator("#start-runtime").wait_for(state="visible",timeout=120000)
