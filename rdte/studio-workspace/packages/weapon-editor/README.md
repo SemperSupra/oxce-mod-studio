@@ -66,3 +66,7 @@ The workflow retains logs, package/source archives and screenshots. Those checks
 6. raw YAML remains first-class;
 7. master/dependency inheritance is not flattened into duplicated local source;
 8. the web extension works in a virtual workspace rather than requiring a local desktop toolchain.
+
+## Run from the editor
+
+Play in Studio, Debug in Studio, Validate in Studio and Open Standalone Workshop are command-palette actions. Configure the trusted HTTPS `oxceModStudio.workshopUrl` in user settings. The embedded panel remains hidden until the actual workshop acknowledges the saved source identity and requested mode over a dedicated message port. Only one bound embedded session at a time; save and close it before changing mode or revision. No source bytes or credentials in the fragment. Browser storage may be partitioned. Native process launch, live build service, actual VS Code frame/audio/persistence acceptance and complete gameplay remain open.
