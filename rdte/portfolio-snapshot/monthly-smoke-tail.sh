@@ -53,7 +53,10 @@ python3 - "$evidence" <<'PYMONTH'
 import json,pathlib,sys,yaml
 p=pathlib.Path(sys.argv[1])
 def game(n):
-    return next(d for d in yaml.safe_load_all((p/n).read_text()) if isinstance(d,dict) and 'bases' in d)
+    docs=list(yaml.safe_load_all((p/n).read_text()))
+    state=next(d for d in docs if isinstance(d,dict) and 'bases' in d)
+    header=next(d for d in docs if isinstance(d,dict) and 'time' in d)
+    return dict(state, time=header['time'])
 a,b=game('monthly-before.asav'),game('monthly-after.asav')
 assert a['monthsPassed']==0 and b['monthsPassed']==1, 'expected exactly one natural month'
 assert a['time']['month']==1 and b['time']['month']==2 and b['time']['day']==1

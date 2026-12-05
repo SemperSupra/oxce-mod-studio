@@ -62,7 +62,10 @@ python3 - "$evidence" <<'PYRESEARCHASSIGNED'
 import json,pathlib,sys,yaml
 p=pathlib.Path(sys.argv[1])
 def game(n):
-    return next(d for d in yaml.safe_load_all((p/n).read_text()) if isinstance(d,dict) and 'bases' in d)
+    docs=list(yaml.safe_load_all((p/n).read_text()))
+    state=next(d for d in docs if isinstance(d,dict) and 'bases' in d)
+    header=next(d for d in docs if isinstance(d,dict) and 'time' in d)
+    return dict(state, time=header['time'])
 a,b=game('research-before.asav'),game('research-assigned.asav')
 x,y=a['bases'][0],b['bases'][0]
 assert y['scientists']==3
@@ -130,7 +133,10 @@ python3 - "$evidence" <<'PYRESEARCHDONE'
 import datetime,json,pathlib,subprocess,sys,yaml
 p=pathlib.Path(sys.argv[1])
 def game(n):
-    return next(d for d in yaml.safe_load_all((p/n).read_text()) if isinstance(d,dict) and 'bases' in d)
+    docs=list(yaml.safe_load_all((p/n).read_text()))
+    state=next(d for d in docs if isinstance(d,dict) and 'bases' in d)
+    header=next(d for d in docs if isinstance(d,dict) and 'time' in d)
+    return dict(state, time=header['time'])
 def day(g):
     t=g['time']; return datetime.date(t['year'],t['month'],t['day'])
 a,b=game('research-assigned.asav'),game('research-completed.asav')
@@ -151,9 +157,43 @@ assert sum(abs(v-w)<=4 for v,w in zip(x,y))/len(x)>.97, 'research did not return
 print('Natural completion, report view, science score and returned scientist PASS')
 PYRESEARCHDONE
 
-step research-native-quickload
-xdotool key --clearmodifiers F9
-sleep 2
+# Prove a real restore: clear the in-memory campaign through ordinary
+# Abandon Game, verify the main menu, then use its normal Load Game list.
+# Pinned Options.cpp defaults to SORT_DATE_DESC. The quicksave must be the
+# unique newest reserved slot; no save bytes or timestamps are modified.
+python3 - "$evidence" "${saves[0]}" <<'PYRESEARCHSLOT'
+import hashlib,json,pathlib,sys,yaml
+p,q=map(pathlib.Path,sys.argv[1:])
+assert q.name=='_quick_.asav'
+assert q.read_bytes()==(p/'research-completed.asav').read_bytes()
+checkpoint=next(d for d in yaml.safe_load_all(q.read_text()) if isinstance(d,dict) and 'bases' in d)
+assert checkpoint['options']['saveOrder']==3, 'native saved preference must be SORT_DATE_DESC'
+slots=[x for x in q.parent.iterdir() if x.suffix in ('.sav','.asav')]
+assert all(int(q.stat().st_mtime)>int(x.stat().st_mtime) for x in slots if x!=q), 'quicksave is not uniquely newest'
+(p/'research-load-input.json').write_text(json.dumps({'selection':'newest reserved save, default SORT_DATE_DESC',
+ 'checkpoint_sha256':hashlib.sha256(q.read_bytes()).hexdigest(),
+ 'native_save_order':checkpoint['options']['saveOrder'],
+ 'slots':[{'name':x.name,'mtime_seconds':int(x.stat().st_mtime)} for x in slots],
+ 'method':'native Abandon Game -> verified main menu -> Load Game -> newest checkpoint'},indent=2))
+PYRESEARCHSLOT
+menus_key Escape research-load-pause
+step research-abandon-confirmation
+click 256 210
+snap research-load-confirm
+menus_key Return research-load-main-menu
+python3 - "$evidence" <<'PYRESEARCHMAIN'
+import pathlib,subprocess,sys
+p=pathlib.Path(sys.argv[1])
+def pixels(n): return subprocess.check_output(['convert',str(p/n),'-depth','8','rgb:-'])
+a,b=pixels('strategic-01-menu.png'),pixels('research-load-main-menu.png')
+assert len(a)==len(b)==640*400*3
+assert sum(abs(x-y)>5 for x,y in zip(a,b))/len(a)<.03, 'campaign was not abandoned to actual main menu'
+PYRESEARCHMAIN
+step research-open-load-list
+click 220 256
+snap research-load-list
+step research-load-newest-checkpoint
+click 200 92
 alive
 snap research-11-reloaded
 menus_save research-reloaded
@@ -161,14 +201,18 @@ python3 - "$evidence" <<'PYRESEARCHRELOAD'
 import json,pathlib,sys,yaml
 p=pathlib.Path(sys.argv[1])
 def game(n):
-    return next(d for d in yaml.safe_load_all((p/n).read_text()) if isinstance(d,dict) and 'bases' in d)
+    docs=list(yaml.safe_load_all((p/n).read_text()))
+    state=next(d for d in docs if isinstance(d,dict) and 'bases' in d)
+    header=next(d for d in docs if isinstance(d,dict) and 'time' in d)
+    return dict(state, time=header['time'])
 a,b=game('research-completed.asav'),game('research-reloaded.asav')
 for key in ['bases','funds','discovered','researchScores','ufopediaRuleStatus']:
     assert a.get(key)==b.get(key), ('native reload changed checkpoint',key)
 (p/'research-result.json').write_text(json.dumps({'ordinary_ui_allocation':'PASS','natural_day_completion':'PASS',
- 'gated_report_view':'PASS','scientist_return':'PASS','native_quickload':'PASS',
+ 'gated_report_view':'PASS','scientist_return':'PASS','native_main_menu_restore':'PASS',
+ 'in_memory_campaign_discarded_before_restore':True,
  'save_mutation':False,'complete_research_tree':'NOT_QUALIFIED','complete_campaign':'NOT_QUALIFIED'},indent=2))
-print('Native quickload preserves full bases, funds, discovery, score and article-view state PASS')
+print('Native main-menu restore preserves full bases, funds, discovery, score and article-view state PASS')
 PYRESEARCHRELOAD
 
 step research-reopen-archive-after-reload
@@ -185,4 +229,4 @@ research_verify_report research-14-relay-after-reload.png
 for layer in article entries sections; do
   menus_key Escape "research-exit-$layer"
 done
-echo 'existing_research_report_and_native_reload=PASS' >> "$evidence/strategic-result.txt"
+echo 'existing_research_report_and_native_main_menu_restore=PASS' >> "$evidence/strategic-result.txt"
