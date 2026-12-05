@@ -42,12 +42,22 @@ capability needs them.
 | File | Responsibility |
 | --- | --- |
 | `core.mjs` | Pure finite-profile selection, dependency closure and exact artifact bindings |
-| `adapters/oxce.mjs` | Project verified workshop metadata; preserve stock versus diagnostic engine roles |
-| `browser.mjs` | Gate the existing OXCE preparation path; expose the latest attempt's actual host observations |
+| `adapters/oxce-producer.mjs` | Cedar build-side Blueprint projection from verified workshop metadata; not shipped to CDRE |
+| `adapters/oxce.mjs` | CDRE runtime planning and host-reference validation; preserve stock versus diagnostic engine roles |
+| `browser.mjs` | CDRE browser entrypoint: gate OXCE preparation and expose the latest attempt's actual host observations |
 | `install-oxce.mjs` | Install the experiment into a disposable, verified existing workshop assembly |
 | `adapters/evoforge.mjs` | Project actual experience catalog, Vite manifest, explicit resource bindings and existing admission results |
 | `inventory-evoforge.mjs` | Hash an emitted build and identify its exact payload inventory |
 | `run-oxce-journey.mjs` | Reuse the real stock/ModLab journey and inspect the added boundary observations |
+
+CDRE's OXCE browser module closure consists of `browser.mjs`, `core.mjs`,
+`adapters/oxce.mjs` and `emscripten-contract.mjs`. Build-time projection lives in
+`adapters/oxce-producer.mjs`, sharing validation helpers with the runtime
+adapter without adding another runtime module or request. The packaging test
+checks the actual emitted static import closure, file digests and selected
+Blueprints; it is not a general dynamic-code audit. Runtime entrypoint paths,
+Blueprint schema, profile IDs and host APIs are unchanged. The internal build-side
+import of `projectOXCE` moves to the new producer module.
 
 The common module is newly authored and has no imports. Existing OXCE acquisition,
 CacheStorage verification, engine factory, virtual filesystem, native saves,

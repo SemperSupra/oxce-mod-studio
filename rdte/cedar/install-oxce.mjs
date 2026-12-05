@@ -5,7 +5,8 @@ import { resolve as resolvePath, dirname, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { projectOXCE, planOXCE } from './adapters/oxce.mjs';
+import { projectOXCE } from './adapters/oxce-producer.mjs';
+import { planOXCE } from './adapters/oxce.mjs';
 import { FACTORY_CAPABILITY, emscriptenPrerequisites } from './emscripten-contract.mjs';
 
 const [directory, evidenceDirectory] = process.argv.slice(2);
@@ -49,6 +50,7 @@ async function emit(path, content) {
   inventory.set(path, { url: path, sha256: hash(data), size: data.length, offline: true });
 }
 await emit('app.mjs', patched);
+// Only the CDRE runtime closure is emitted; build-side Blueprint projection stays here.
 const modules = ['core.mjs', 'adapters/oxce.mjs', 'emscripten-contract.mjs', 'browser.mjs'];
 for (const name of modules) await emit(`cedar/${name}`, await readFile(resolvePath(own, name)));
 const source = await json(release.sourceSnapshot.url), build = await json(release.gameBuild.url), engines = {};
