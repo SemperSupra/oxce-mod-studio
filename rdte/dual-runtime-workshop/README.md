@@ -1,0 +1,3 @@
+# Dual-runtime browser workshop qualification
+
+This workcell exercises the existing actual workshop host and measured stock/ModLab WASM artifacts. It does not introduce another engine, runtime abstraction, or game. It proves stock → ModLab debug → ModLab validation → stock restoration through ordinary browser input and native engine saves, exact source/build identities, correlated real traces and captured PCM. Validation must leave the saved campaign unchanged. Source gate remains BLOCKED; this is strategic diagnostic preview qualification, not tactical play, complete game, human listening or deployment acceptance. Reuses existing assembly and browser audio helpers. The public workflow runs on a reviewed positive projection and no private hosted runner.
