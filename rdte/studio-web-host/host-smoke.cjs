@@ -63,6 +63,27 @@ async function editorReplace(text) {
   const editor=page.locator('.monaco-editor textarea.inputarea').first();
   await editor.focus();await page.keyboard.press('Control+A');await page.keyboard.insertText(text);await page.keyboard.press('Control+S');
 }
+async function collectWorkbenchLogs() {
+  if(!page)return;
+  const entries=await page.evaluate(async()=>{
+    if(!(await indexedDB.databases()).some(db=>db.name==='vscode-web-db'))return [];
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('vscode-web-db');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+    try {
+      if(!db.objectStoreNames.contains('vscode-logs-store'))return [];
+      return await new Promise((resolve,reject)=>{
+        const tx=db.transaction('vscode-logs-store','readonly'),store=tx.objectStore('vscode-logs-store');
+        const keys=store.getAllKeys(),values=store.getAll();
+        tx.oncomplete=()=>resolve(keys.result.map((key,index)=>{
+          const value=values.result[index];
+          const text=value instanceof Uint8Array?new TextDecoder().decode(value):value instanceof ArrayBuffer?new TextDecoder().decode(new Uint8Array(value)):String(value);
+          return {key,text:text.slice(-262144)};
+        }));
+        tx.onerror=()=>reject(tx.error);
+      });
+    } finally {db.close();}
+  });
+  fs.writeFileSync(path.join(evidence,'workbench-logs.json'),JSON.stringify(entries,null,2)+'\n');
+}
 async function main() {
   await serve(path.join(output,'site'),3298,true);await serve(path.join(output,'webview'),3299);
   browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM,headless:true,
@@ -89,6 +110,7 @@ async function main() {
   page=await context.newPage();page.on('console',message=>logs.push(message.type()+': '+message.text()));page.on('pageerror',error=>logs.push('pageerror: '+(error.stack??String(error))));
   await page.goto('http://localhost:3298/studio/?project='+projectId+'&file='+encodeURIComponent(sourceFile));
   await page.waitForFunction(async()=>{try{return Boolean(await (await import('/studio/main.mjs')).ready);}catch{return false;}},null,{timeout:90000});
+  await page.locator('.monaco-editor .view-lines').first().waitFor({state:'visible',timeout:30000});
   await command('oxceModStudio.openWeaponEditor');
   let input, frame;
   for(let n=0;n<300;n++) {
@@ -137,8 +159,9 @@ async function main() {
   console.log('CODE_OSS_SHARED_PROJECT_HOST_PASS');
 }
 const timeout=setTimeout(()=>{console.error('Code OSS host test timed out');process.exit(1);},240000);
-main().then(async()=>{clearTimeout(timeout);fs.writeFileSync(path.join(evidence,'browser.log'),logs.join('\n'));await browser.close();for(const s of servers)s.close();}).catch(async error=>{
+main().then(async()=>{clearTimeout(timeout);await collectWorkbenchLogs();fs.writeFileSync(path.join(evidence,'browser.log'),logs.join('\n'));await browser.close();for(const s of servers)s.close();}).catch(async error=>{
   clearTimeout(timeout);console.error(error);fs.writeFileSync(path.join(evidence,'failure.txt'),String(error)+'\n');fs.writeFileSync(path.join(evidence,'browser.log'),logs.join('\n'));
+  await collectWorkbenchLogs().catch(logError=>console.error('Cannot collect workbench logs: '+String(logError)));
   if(page)await page.screenshot({path:path.join(evidence,'failure.png')}).catch(()=>{});
   if(browser)await browser.close();for(const s of servers)s.close();process.exitCode=1;
 });
