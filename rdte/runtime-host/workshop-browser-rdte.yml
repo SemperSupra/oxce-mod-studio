@@ -29,7 +29,7 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           github-token: ${{ github.token }}
-          run-id: 47528612534
+          run-id: 47534334254
           name: browser-stock-compiled-package
           path: ${{ runner.temp }}/stock-wasm
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
@@ -83,7 +83,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/workshop-evidence"
           engine="$RUNNER_TEMP/stock-wasm"
           content="$RUNNER_TEMP/workshop-content/content"
-          printf '%s  %s\n' ca3355276f82c20ad90503b1a2b36800d69e624fa9bd4c135e5cfdb5639d3dea "$engine/runtime-engine.json" | sha256sum -c
+          printf '%s  %s\n' 802b6d685e4802ab6ee5f5b3dc32db011b5d050cc1286247b222b49452ab64a7 "$engine/runtime-engine.json" | sha256sum -c
           python3 - <<'PY'
           import json, os, pathlib
           tmp=pathlib.Path(os.environ["RUNNER_TEMP"])
