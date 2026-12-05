@@ -330,7 +330,7 @@ en-US:
   STR_SF_ARCHIVE_CAIRN: "Cairn"
   STR_SF_ARCHIVE_CAIRN_TEXT: "Rifted continents, deep oceans and six mapped land environments define our survey area. Establish the first outpost on land; water is not a valid surface base site. The map shows current planetary geometry, with texture samples from our field atlas."
   STR_SF_ARCHIVE_SERVICE: "Signal Service"
-  STR_SF_ARCHIVE_SERVICE_TEXT: "The Aster Vale Council funds the expedition. A connected access lift, crew quarters, laboratory, stores and responder bay form the initial outpost. Four surveyors and four scientists begin the investigation. Expand facilities as the evidence warrants."
+  STR_SF_ARCHIVE_SERVICE_TEXT: "The Aster Vale Council funds four surveyors and four scientists. Choose land for the outpost and name it. Open Bases to review staff, equipment, stores and funds. Send the Responder to a waypoint; watch its fuel and return it to base."
   STR_SF_ARCHIVE_INSTRUMENT: "Survey instrument"
   STR_SF_ARCHIVE_INSTRUMENT_TEXT: "Standard field equipment includes the signal survey instrument, its power cell and a recovery shell. Use the instrument to investigate anomalies and retain recoverable evidence. The responder carries the four-person field team."
   STR_SF_ARCHIVE_RELAY: "Relay investigation"
