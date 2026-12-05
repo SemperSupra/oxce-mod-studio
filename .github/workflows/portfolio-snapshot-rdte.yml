@@ -837,3 +837,64 @@ jobs:
           path: ${{ runner.temp }}/menus-evidence/
           retention-days: 30
           if-no-files-found: warn
+
+  options-menus:
+    needs: [game-source, engine]
+    if: needs.game-source.result == 'success' && needs.engine.result == 'success'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-stock
+          path: ${{ runner.temp }}/options-engine-download
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          path: ${{ runner.temp }}/options-game-download
+      - name: Install stock runtime and input dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-gfx1.2-dev libsdl-mixer1.2-dev libyaml-cpp-dev libboost-dev libgl1-mesa-dev xvfb xauth imagemagick unzip xdotool python3-yaml
+      - name: Browse actual stock settings without applying changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/options-engine"
+          profile="$RUNNER_TEMP/options-profile"
+          evidence="$RUNNER_TEMP/options-evidence"
+          mkdir -p "$engine" "$profile" "$evidence"
+          (cd "$RUNNER_TEMP/options-engine-download"; sha256sum -c engine-bundle.sha256)
+          tar -xzf "$RUNNER_TEMP/options-engine-download/engine-bundle.tar.gz" -C "$engine"
+          (cd "$engine"; sha256sum -c binary-source.sha256)
+          (cd "$RUNNER_TEMP/options-game-download"; sha256sum -c candidate.sha256)
+          unzip -q "$RUNNER_TEMP/options-game-download/signal-frontier-source.zip" -d "$profile"
+          test ! -e "$profile/data/UFO"
+          test ! -e "$profile/data/TFTD"
+          cp -a "$engine/data/common" "$engine/data/standard" "$profile/data/"
+          mkdir -p "$profile/config" "$profile/tmp"
+          printf '%s\n' 'mods:' '  - id: signal-frontier' '    active: true' 'options:' '  mute: false' '  playIntro: false' '  lazyLoadResources: true' '  displayWidth: 640' '  displayHeight: 400' '  fullscreen: false' '  geoscapeScale: 0' '  customInitialBase: false' > "$profile/config/options.cfg"
+          cp "$profile/config/options.cfg" "$evidence/initial-options.cfg"
+          cp "$engine/binary-source.sha256" "$engine/build-provenance.txt" "$evidence/"
+          cp "$RUNNER_TEMP/options-game-download/candidate.sha256" "$RUNNER_TEMP/options-game-download/pipeline-receipt.json" "$evidence/"
+          git rev-parse HEAD > "$evidence/public-head.txt"
+          export XDG_CONFIG_HOME="$profile/config" TMPDIR="$profile/tmp" SDL_AUDIODRIVER=dummy
+          unset OXCE_VALIDATE_RULESETS OXCE_COMPILE_TRACE
+          timeout --kill-after=5s 180s xvfb-run -a -s '-screen 0 640x400x24' bash rdte/portfolio-snapshot/options-menu-smoke.sh "$engine/openxcom" "$profile" "$evidence"
+          test -s "$evidence/options-engine.log"
+          if grep -E '\[(ERROR|FATAL)\]|\[WARN\].*STR_' "$evidence/options-engine.log"; then
+            echo 'Native settings tour logged an error or missing localization' >&2
+            exit 1
+          fi
+      - name: Preserve settings screenshots, logs and first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: stock-options-menus
+          path: ${{ runner.temp }}/options-evidence/
+          retention-days: 30
+          if-no-files-found: warn

@@ -37,6 +37,73 @@ extraSprites:
     height: 32
     files: {0: multiplayer/sf-relay-indicator.png}
 interfaces:
+  # Stock settings screens use engine-provided labels and original SF palette/background.
+  - type: optionsMenu
+    backgroundImage: BACK01.SCR
+    elements:
+      - id: palette
+        color: 0
+      - id: window
+        color: 133
+      - id: tooltip
+        color: 133
+        color2: 138
+      - id: button
+        color: 133
+      - id: confirmDefaults
+        color: 138
+      - id: confirmVideo
+        color: 133
+  - type: videoMenu
+    elements:
+      - id: text
+        color: 138
+      - id: resolution
+        color: 133
+      - id: button
+        color: 133
+  - type: audioMenu
+    elements:
+      - id: text
+        color: 138
+      - id: button
+        color: 133
+  - type: controlsMenu
+    elements:
+      - id: button
+        color: 133
+      - id: optionLists
+        color: 138
+        color2: 133
+        border: 48
+  - type: geoscapeMenu
+    elements:
+      - id: text
+        color: 138
+      - id: button
+        color: 133
+  - type: battlescapeMenu
+    elements:
+      - id: text
+        color: 138
+      - id: button
+        color: 133
+  - type: advancedMenu
+    elements:
+      - id: button
+        color: 133
+      - id: optionLists
+        color: 138
+        color2: 133
+        border: 48
+      - id: disabledUserOption
+        color: 48
+  - type: foldersMenu
+    elements:
+      - id: text1
+        color: 133
+      - id: text2
+        color: 138
   - type: saveMenus
     backgroundImage: BACK01.SCR
     palette: PAL_GEOSCAPE
@@ -499,6 +566,12 @@ interfaces:
   - type: battlescape
     palette: PAL_BATTLESCAPE
     elements:
+      - id: optionLists
+        color: 18
+        color2: 34
+        border: 68
+      - id: disabledUserOption
+        color: 68
       - id: icons
         size: [320, 56]
       - id: textTooltip
