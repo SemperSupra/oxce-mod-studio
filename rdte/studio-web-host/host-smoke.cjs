@@ -74,11 +74,23 @@ async function profileSettings() {
 async function command(name,...args) {
   return page.evaluate(async({name,args})=>{const host=await import('/studio/main.mjs');await host.ready;return host.workbenchCommands.executeCommand(name,...args);},{name,args});
 }
-async function editorReplace(text) {
-  await command('workbench.action.focusActiveEditorGroup');
-  // Monaco's native EditContext has no textarea. The workbench focus command
-  // targets the active editor even when its text layer is scrolled offscreen.
-  await page.waitForFunction(()=>Boolean(document.activeElement?.closest('.monaco-editor')));
+async function editorReplace(text,{modal=false}={}) {
+  if(modal) {
+    const dialog=page.getByRole('dialog',{name:/settings\.json/});
+    await dialog.waitFor({state:'visible'});
+    // Code OSS's modal header click focuses that modal's own editor group.
+    // Never redirect this edit to the underlying source editor group.
+    await dialog.locator('.modal-editor-title').click();
+    await page.waitForFunction(()=>{
+      const editor=document.activeElement?.closest('.monaco-editor');
+      const dialog=editor?.closest('.modal-editor-part[role="dialog"]');
+      return Boolean(dialog?.querySelector('.modal-editor-title')?.textContent?.includes('settings.json'));
+    });
+  } else {
+    await command('workbench.action.focusActiveEditorGroup');
+    // Native EditContext has no textarea; use the actual focused editor.
+    await page.waitForFunction(()=>Boolean(document.activeElement?.closest('.monaco-editor')));
+  }
   // Multiline source replacement is a paste operation. Synthetic insertText
   // takes Monaco's typing path and adds indentation to each line of YAML.
   // Use the browser clipboard and actual paste/save shortcuts; persisted bytes
@@ -182,9 +194,9 @@ async function main() {
   // Change a user preference through the actual editor, then prove startup does
   // not reapply the initial profile template over an existing user's settings.
   await command('workbench.action.openSettingsJson');
-  await page.getByRole('tab',{name:/settings\.json/}).first().waitFor({state:'visible'});
+  await page.getByRole('dialog',{name:/settings\.json/}).waitFor({state:'visible'});
   const customized={...configured.settings,'editor.fontSize':16};
-  await editorReplace(JSON.stringify(customized,null,2)+'\n');
+  await editorReplace(JSON.stringify(customized,null,2)+'\n',{modal:true});
   let customSaved=false;
   for(let n=0;n<200;n++){if((await profileSettings()).some(entry=>entry.path===configured.path && entry.settings['editor.fontSize']===16)){customSaved=true;break;}await new Promise(r=>setTimeout(r,100));}
   if(!customSaved)throw new Error('Actual user profile edit did not save');
