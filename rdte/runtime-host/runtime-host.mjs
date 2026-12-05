@@ -96,6 +96,37 @@ export async function fileTreeHash(files) {
   const pairs = files.map(file => [file.path, file.sha256]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
   return sha256(encoder.encode(JSON.stringify(pairs)));
 }
+
+/** Verify the measured schema-1 producer's ordered resource digest, then derive
+ * the runtime's canonical sorted-path identity from the same verified bytes.
+ * Never reinterpret an unverified producer digest as the canonical digest.
+ */
+export async function engineResourceTreeIdentity(manifest, verifiedFiles) {
+  requireValue(manifest?.schema === 1 && Array.isArray(manifest.files),
+    'ENGINE', 'Unsupported engine package manifest schema');
+  const measured = verifiedFiles.filter(file => file.path.startsWith('data/'));
+  const byPath = new Map(measured.map(file => [file.path, file.sha256]));
+  const declared = manifest.files.filter(file => file.path.startsWith('data/'));
+  const seen = new Set();
+  requireValue(measured.length === declared.length && measured.length > 0 && byPath.size === measured.length,
+    'HASH', 'Engine resource declaration does not cover measured files');
+  const ordered = declared.map(file => {
+    requireValue(!seen.has(file.path) && byPath.get(file.path) === file.sha256,
+      'HASH', 'Engine resource declaration differs from measured bytes');
+    seen.add(file.path);
+    return [file.path, file.sha256];
+  });
+  const producer = await sha256(encoder.encode(JSON.stringify(ordered)));
+  requireValue(HASH.test(manifest.resourceTreeSha256) && producer === manifest.resourceTreeSha256,
+    'HASH', 'Engine producer resource identity mismatch');
+  return {
+    producerResourceTreeSha256: producer,
+    producerResourceTreeOrder: 'manifest-v1',
+    resourceTreeSha256: await fileTreeHash(measured),
+    resourceTreeOrder: 'path-utf16-v1'
+  };
+}
+
 function under(path, root) { return path.startsWith(`${root}/`); }
 function checkRoots(roots) {
   requireValue(Array.isArray(roots) && roots.length > 0, 'PROJECT', 'Project roots are required');

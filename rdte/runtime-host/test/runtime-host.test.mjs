@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sha256, fileTreeHash, prepareRuntime, relativePath, verifyFiles,
-  inspectCompileTrace, createRuntimeSession, loadEngineFactory } from '../runtime-host.mjs';
+  inspectCompileTrace, createRuntimeSession, loadEngineFactory, engineResourceTreeIdentity } from '../runtime-host.mjs';
 
 const encode = value => new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value));
 async function file(path, value) { const bytes = encode(value); return { path, bytes, sha256: await sha256(bytes) }; }
@@ -202,4 +202,27 @@ test('a zero exit with missing observer output is not successful debugging evide
   session.start(); hooks.onExit(0);
   const result = await session.finished;
   assert.equal(session.state, 'failed'); assert.match(result.traceError, /readable trace/);
+});
+
+
+test('engine producer manifest order and runtime canonical order are separately verified', async () => {
+  const producerFiles = [
+    await file('data/common/Language/A/strings.yml', 'first'),
+    await file('data/common/Language/A-other.yml', 'second'),
+    await file('licenses/OXCE.txt', 'license')
+  ];
+  const declared = producerFiles.map(({ path, sha256 }) => ({ path, sha256 }));
+  const ordered = declared.filter(f => f.path.startsWith('data/')).map(f => [f.path, f.sha256]);
+  const manifest = { schema: 1, files: declared, resourceTreeSha256: await sha256(encode(ordered)) };
+  const measured = await verifyFiles(producerFiles);
+  const identity = await engineResourceTreeIdentity(manifest, measured);
+  assert.equal(identity.producerResourceTreeSha256, manifest.resourceTreeSha256);
+  assert.equal(identity.resourceTreeSha256, await fileTreeHash(measured.filter(f => f.path.startsWith('data/'))));
+  assert.notEqual(identity.producerResourceTreeSha256, identity.resourceTreeSha256);
+  assert.equal(identity.producerResourceTreeOrder, 'manifest-v1');
+  assert.equal(identity.resourceTreeOrder, 'path-utf16-v1');
+  await assert.rejects(engineResourceTreeIdentity({ ...manifest, files: [...declared].reverse() }, measured), hasCode('HASH'));
+  await assert.rejects(engineResourceTreeIdentity({ ...manifest, resourceTreeSha256: '0'.repeat(64) }, measured), hasCode('HASH'));
+  await assert.rejects(engineResourceTreeIdentity({ ...manifest, files: declared.slice(1) }, measured), hasCode('HASH'));
+  await assert.rejects(engineResourceTreeIdentity({ ...manifest, schema: 2 }, measured), hasCode('ENGINE'));
 });

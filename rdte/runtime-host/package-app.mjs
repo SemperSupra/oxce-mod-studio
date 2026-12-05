@@ -4,7 +4,7 @@
 import { readFile, writeFile, mkdir, realpath, lstat, readdir } from 'node:fs/promises';
 import { resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sha256, verifyFiles, fileTreeHash, relativePath, readProject, prepareRuntime } from './runtime-host.mjs';
+import { sha256, verifyFiles, fileTreeHash, relativePath, readProject, prepareRuntime, engineResourceTreeIdentity } from './runtime-host.mjs';
 
 if (process.argv.length !== 3) throw new Error('usage: node package-app.mjs CONFIG_JSON');
 const config = JSON.parse(await readFile(process.argv[2], 'utf8'));
@@ -65,8 +65,9 @@ for (const directory of config.engineDirectories) {
   if (!byPath.has(raw.factory) || !byPath.has(raw.wasm)) throw new Error('The engine executable files are absent');
   if (byPath.get(raw.factory).sha256 !== raw.factorySha256 || byPath.get(raw.wasm).sha256 !== raw.wasmSha256) throw new Error('Engine executable identity mismatch');
   const resources = verified.filter(file => file.path.startsWith('data/'));
-  if (await fileTreeHash(resources) !== raw.resourceTreeSha256) throw new Error('Engine resource identity mismatch');
-  const { files: ignoredFiles, factory: ignoredFactory, wasm: ignoredWasm, ...identity } = raw;
+  const resourceIdentity = await engineResourceTreeIdentity(raw, verified);
+  const { files: ignoredFiles, factory: ignoredFactory, wasm: ignoredWasm, ...producerIdentity } = raw;
+  const identity = { ...producerIdentity, ...resourceIdentity, producerManifestSha256: await sha256(manifestBytes) };
   await prepareRuntime({ snapshot: { ...snapshot, files: sourceFiles }, build, pipelineReceipt: receipt,
     stagedFiles, engine: identity, engineFiles: resources, saveId: 'package-check', runId: 'package-check',
     mode: 'play', allowDiagnostic: config.allowDiagnostic === true });

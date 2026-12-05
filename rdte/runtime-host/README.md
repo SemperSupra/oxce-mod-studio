@@ -105,3 +105,7 @@ Emscripten interface references:
 ## Actual packaged workshop regression
 
 The compiled stock WASM contains SDL's `#canvas` target selector. The workshop uses that exact ID for the physical game canvas and all its JS references. The public browser integration job consumes previously measured public engine/content artifacts and the exact independently qualified Studio adapter, checks their manifest digests, assembles the actual launcher, then exercises the real engine menu, pointer navigation and offline reopening. The input package is still diagnostic and its earlier natural-exit failure remains open. This test is intentionally not a tactical, campaign, ModLab, Git-authentication, perceptual-audio, or release acceptance claim.
+
+### Engine resource identity interoperation
+
+Schema 1 engine packages hash resource pairs in producer manifest order (Python Path component ordering), while runtime source/resource snapshots use UTF-16 lexical path order. The packager verifies the original producer digest against the measured files in its declared order, retains the original manifest and its hash, and separately derives the canonical runtime resource-tree digest. A changed declaration, file, producer hash or unsupported schema is rejected. This is a format-boundary correction, not a bypass of resource verification or game-source qualification.
