@@ -1,0 +1,5 @@
+# Progressive acquisition R0 (independent experiment)
+
+Run `node --test rdte/progressive-delivery/delivery.test.mjs` (Node 22). The fixture uses real HTTP transfers, WebCrypto and a valid minimal WASM module. Fixture byte counts are not game benchmarks. This is not integrated into the OXCE runtime host and is not playable engine evidence.
+
+The manifest separates the lightweight shell, complete game verification/staged-content closure, independently qualified stock or diagnostic engine builds, and authoring tools. Selection is based on explicit qualification plus functional WASM feature probes. Shared-memory detection is only a prerequisite candidate, not thread/runtime qualification. Cached bytes are reverified, and a complete closure is required before activation. The implementation is deliberately sequential to establish the transfer/integrity baseline; bounded parallelism, speculative prefetch, cancellation, storage quotas, service-worker caching, application integration and real stock play remain subsequent experiments. No lazy loading of game-critical resources after launch is claimed.
