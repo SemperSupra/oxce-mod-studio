@@ -65,6 +65,7 @@ export async function run() {
   check(document.getText() === expected, 'Browser inspector failed exact 50 to 55 edit');
   check(await document.save(), 'Virtual source save failed');
   check(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)) === expected, 'Saved source differs');
+  await signal('SF_APPLIED_READY');
 
   await delay(2000);
   // Simulate an ordinary raw-source edit after the inspector was opened.
