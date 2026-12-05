@@ -15,3 +15,4 @@ jobs:
         with:
           persist-credentials: false
       - run: node --version && node --test rdte/progressive-delivery/delivery.test.mjs
+      - run: CHROME=$(command -v google-chrome || command -v chromium) node rdte/progressive-delivery/browser.mjs
