@@ -38,6 +38,12 @@ user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, w
 user32.SetForegroundWindow.argtypes = [wintypes.HWND]
 user32.MapVirtualKeyW.argtypes = [wintypes.UINT, wintypes.UINT]
 user32.GetForegroundWindow.restype = wintypes.HWND
+user32.SystemParametersInfoW.argtypes = [wintypes.UINT, wintypes.UINT, ctypes.c_void_p, wintypes.UINT]
+user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+user32.WindowFromPoint.argtypes = [wintypes.POINT]
+user32.WindowFromPoint.restype = wintypes.HWND
+user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+user32.GetAncestor.restype = wintypes.HWND
 
 
 class MouseInput(ctypes.Structure):
@@ -120,6 +126,29 @@ def capture_window(hwnd, path):
     ImageGrab.grab(bbox=(rect.left, rect.top, rect.right, rect.bottom)).save(path)
 
 
+def place_visible_window(hwnd, evidence, label):
+    # Windows cascades successive SDL windows. A native F12 capture includes
+    # pixels even when the real window's bottom row lies under the taskbar.
+    # Move the existing window without resizing it, then prove all native
+    # controls lie within the desktop work area before sending pointer input.
+    work = wintypes.RECT(); window = wintypes.RECT()
+    if not user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(work), 0):
+        raise ctypes.WinError(ctypes.get_last_error())
+    user32.GetWindowRect(hwnd, ctypes.byref(window))
+    if window.right - window.left > work.right - work.left or window.bottom - window.top > work.bottom - work.top:
+        raise RuntimeError("native SDL window does not fit the desktop work area")
+    if not user32.SetWindowPos(hwnd, None, work.left, work.top, 0, 0, 0x0001 | 0x0004):
+        raise ctypes.WinError(ctypes.get_last_error())
+    time.sleep(0.3)
+    user32.GetWindowRect(hwnd, ctypes.byref(window))
+    if not (work.left <= window.left < window.right <= work.right and work.top <= window.top < window.bottom <= work.bottom):
+        raise RuntimeError("native SDL window remains partly outside the desktop work area")
+    write(evidence / (label + "-desktop-bounds.json"), {
+        "work_area": [work.left, work.top, work.right, work.bottom],
+        "window": [window.left, window.top, window.right, window.bottom],
+        "placement": "actual window moved without resizing"})
+
+
 def click(hwnd, x, y):
     """Use pinned stock 320x200 logical coordinates on the actual SDL client."""
     user32.SetForegroundWindow(hwnd)
@@ -131,6 +160,9 @@ def click(hwnd, x, y):
     point = wintypes.POINT(round(x * 3), round(y * 3))
     if not user32.ClientToScreen(hwnd, ctypes.byref(point)):
         raise ctypes.WinError(ctypes.get_last_error())
+    target = user32.WindowFromPoint(point)
+    if not target or user32.GetAncestor(target, 2) != hwnd:
+        raise RuntimeError("native pointer target is occluded by another desktop window")
     user32.SetCursorPos(point.x, point.y)
     time.sleep(0.1)
     for flags in (0x0002, 0x0004):
@@ -326,7 +358,8 @@ def run_engine(variant, launcher, home, evidence, filename, expected_state, lock
         wait_for(healthy_loaded, 60, "native resources loaded")
         # Source contracts: Options.cpp F12 screenshot / F5 quicksave;
         # Screen.cpp writes getMasterUserFolder()/screenNNN.png.
-        time.sleep(2); capture_window(hwnd, evidence / (label + "-desktop-before.png"))
+        time.sleep(2); place_visible_window(hwnd, evidence, label)
+        capture_window(hwnd, evidence / (label + "-desktop-before.png"))
         native_snapshot(hwnd, saves, evidence, label + "-geoscape", healthy_loaded)
         config = profile / "config/options.cfg"
         initial_options = yaml.safe_load(config.read_text(encoding="utf-8-sig"))["options"]
