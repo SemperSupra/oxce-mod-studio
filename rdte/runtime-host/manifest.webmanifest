@@ -1,0 +1,12 @@
+{
+  "id": "./",
+  "name": "OXCE Workshop",
+  "short_name": "OXCE",
+  "description": "Play, inspect and create original OXCE games.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101d22",
+  "theme_color": "#101d22",
+  "icons": [{"src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
+}
