@@ -9,6 +9,7 @@ permissions:
   contents: read
 jobs:
   contract:
+    if: github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -21,3 +22,33 @@ jobs:
       - run: |
           node rdte/cedar/browser-source-survey/admission.test.mjs
           node rdte/cedar/browser-source-survey/supervisor.test.mjs
+          node --test --test-reporter=tap rdte/cedar/browser-source-survey/supervisor-custody.test.mjs
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: a71cb388ed62e470ebfa07b160fed5a598f6006e
+          path: .out/custody-baseline
+          sparse-checkout: rdte/cedar
+      - name: Confirm original candidate exposes the five reported counterexamples
+        run: |
+          set -euo pipefail
+          mkdir -p .out/custody-evidence
+          cp rdte/cedar/browser-source-survey/supervisor-custody.test.mjs .out/custody-baseline/rdte/cedar/browser-source-survey/
+          set +e
+          node --test --test-reporter=tap .out/custody-baseline/rdte/cedar/browser-source-survey/supervisor-custody.test.mjs > .out/custody-evidence/original.tap 2>&1
+          rc=$?
+          set -e
+          cat .out/custody-evidence/original.tap
+          test "$rc" = 1
+          grep -x '# tests 7' .out/custody-evidence/original.tap
+          grep -x '# pass 2' .out/custody-evidence/original.tap
+          grep -x '# fail 5' .out/custody-evidence/original.tap
+          for n in 1 2 3 4 5; do grep -q "^not ok $n " .out/custody-evidence/original.tap; done
+          node --test --test-reporter=tap rdte/cedar/browser-source-survey/supervisor-custody.test.mjs | tee .out/custody-evidence/corrected.tap
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cdre-proposal-custody-evidence
+          path: .out/custody-evidence/
+          retention-days: 30
+          if-no-files-found: warn
