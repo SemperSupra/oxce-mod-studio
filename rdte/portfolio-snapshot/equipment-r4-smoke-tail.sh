@@ -98,6 +98,12 @@ if [ "$EQUIPMENT_MODE" = desktop ]; then
   xdotool key --clearmodifiers x
   sleep .6
   snap equipment-06-all-unloaded
+  xdotool mousemove 160 88
+  sleep .5
+  snap equipment-06a-ammo-hover
+  xdotool mousemove 160 104
+  sleep .5
+  snap equipment-06b-item-hover
   equipment_close
   equipment_save equipment-all
   equipment_check equipment-all 16 4
@@ -146,3 +152,35 @@ result={'mode':mode,'native_equipment_empty_load_noop':'PASS','native_partial_un
 print(json.dumps(result))
 PY
 echo "equipment_${EQUIPMENT_MODE}_conservation=PASS" >> "$evidence/strategic-result.txt"
+
+# R5: verify actual stock font core and both hover states in the native capture.
+# This is a pixel contrast regression, not WCAG or human accessibility approval.
+python3 - "$evidence" "$EQUIPMENT_MODE" <<'PY'
+import collections,json,pathlib,subprocess,sys
+p=pathlib.Path(sys.argv[1]); mode=sys.argv[2]
+background=(8,12,16); hover=(56,72,88)
+cyan=(48,220,248); ivory=(248,240,212); amber=(248,176,68)
+def lum(rgb):
+    c=[v/255 for v in rgb]
+    c=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in c]
+    return sum(a*b for a,b in zip(c,(.2126,.7152,.0722)))
+def inspect(name,row,bg,fg):
+    raw=subprocess.check_output(['convert',str(p/(name+'.png')),'-crop',f'300x16+30+{80+16*row}','+repage','-depth','8','rgb:-'])
+    assert len(raw)==300*16*3,(name,'unexpected screenshot dimensions')
+    counts=collections.Counter(zip(raw[::3],raw[1::3],raw[2::3]))
+    assert counts.most_common(1)[0][0]==bg,(name,'wrong background',counts.most_common(5))
+    assert counts[fg]>=100,(name,'missing actual glyph core',counts.most_common(5))
+    ratio=(lum(fg)+.05)/(lum(bg)+.05)
+    assert ratio>=4.5,(name,'insufficient core contrast',ratio)
+    return dict(capture=name,row=row,background=bg,foreground=fg,glyph_core_pixels=counts[fg],contrast_ratio=ratio)
+rows=[inspect('equipment-01-open',0,background,cyan),
+      inspect('equipment-02-empty-load',0,hover,cyan),
+      inspect('equipment-08-restored-loadout',1,hover,cyan)]
+if mode=='desktop':
+    rows.extend([inspect('equipment-06a-ammo-hover',0,hover,amber),
+                 inspect('equipment-06b-item-hover',1,hover,ivory)])
+receipt={'scope':'NATIVE_STOCK_640x400_EQUIPMENT_GLYPH_CORE_ONLY','mode':mode,'rows':rows,
+         'pixel_gate':'PASS','perceptual_acceptance':'NOT_RUN','physical_touch':'NOT_RUN'}
+(p/'equipment-contrast-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+print(json.dumps(receipt))
+PY

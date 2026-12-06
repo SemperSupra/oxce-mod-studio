@@ -120,6 +120,7 @@ func outputs() map[string][]byte {
 	out := map[string][]byte{
 		"multiplayer/sf-globe-markers.png":    globeMarkersPNG(),
 		"multiplayer/sf-expedition-ended.png": quietPanelPNG(),
+		"multiplayer/sf-equipment-panel.png":  equipmentPanelPNG(),
 		"multiplayer/sf-kneel-button.png":     stancePNG(),
 		"multiplayer/sf-tiny-ranks.png":       tinyRanksPNG(),
 		"multiplayer/sf-touch-controls.png":   touchControlsPNG(),
