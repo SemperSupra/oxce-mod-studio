@@ -49,11 +49,12 @@ jobs:
           set -euo pipefail
           export NODE_PATH="$GITHUB_WORKSPACE/rdte/webkit-version-control/node_modules"
           mkdir -p "$RUNNER_TEMP/cold-scratch"
+          node rdte/cedar-t2-cold-origin/cold.cjs "$TEST_BROWSER" "$RUNNER_TEMP/cold-fixture" "$RUNNER_TEMP/cold-scratch" "$RUNNER_TEMP/cold-evidence"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
           name: cedar-pinned-cold-origin-${{ matrix.browser }}
           path: ${{ runner.temp }}/cold-evidence/
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error
 
