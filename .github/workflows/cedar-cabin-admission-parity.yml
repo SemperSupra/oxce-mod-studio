@@ -1,0 +1,205 @@
+name: Cedar Cabin admission parity and retained evidence
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cedar-cabin-admission-parity.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evoforge-admission-parity:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: node:22-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6
+    steps:
+      - name: Prepare prescribed tooling container and real browser
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates chromium fonts-liberation
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: SemperSupra/EvoForge
+          persist-credentials: false
+          ref: d7921292749802f470f2c4452b3c24690e3ed08b
+          path: .out/evoforge
+      - name: Build exact existing EvoForge and verify the final inventory
+        shell: bash
+        working-directory: .out/evoforge
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          VITE_ARENA_DUAL_BACKEND=0 node node_modules/vite/bin/vite.js build --manifest
+          node scripts/split-arena-backend.mjs dist
+          actual="$(node "$GITHUB_WORKSPACE/rdte/cedar/inventory-evoforge.mjs" dist)"
+          test "$actual" = evoforge:sha256:014b008a046f578539ce29496fe0d7f316ab0cad636ceee7c95a5f9e84d9ce3a
+      - name: Pack and re-materialize real EvoForge using the same tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .out/evoforge-evidence
+          node rdte/cabin-distribution/rehearse.mjs .out/evoforge/dist .out/evoforge-repetition | tee .out/evoforge-evidence/materialization.log
+      - name: Requalify exact restored metadata and admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          export EVOFORGE_SOURCE="$GITHUB_WORKSPACE/.out/evoforge"
+          export EVOFORGE_DIST="$GITHUB_WORKSPACE/.out/evoforge-repetition/http"
+          export EVOFORGE_REPORT_DIR="$GITHUB_WORKSPACE/.out/evoforge-evidence"
+          export EVOFORGE_PROJECTION_RELEASE=evoforge:sha256:014b008a046f578539ce29496fe0d7f316ab0cad636ceee7c95a5f9e84d9ce3a
+          export EVOFORGE_ADMITTED_RELEASE="$EVOFORGE_PROJECTION_RELEASE"
+          test "$(node rdte/cedar/inventory-evoforge.mjs "$EVOFORGE_DIST")" = "$EVOFORGE_PROJECTION_RELEASE"
+          node --test rdte/cedar/adapters/evoforge.test.mjs | tee "$EVOFORGE_REPORT_DIR/contracts.log"
+      - name: Preserve original oracle and exercise actual admission on both sites
+        shell: bash
+        working-directory: .out/evoforge
+        run: |
+          set -euo pipefail
+          export PROOF="$GITHUB_WORKSPACE/.out/evoforge-evidence"
+          mkdir -p "$PROOF"
+          cp scripts/production-smoke.mjs "$PROOF/original-production-smoke.mjs"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const p='scripts/production-smoke.mjs',s=readFileSync(p,'utf8');
+          const start="  for(const label of ['Observe','Play']){", end="  assert.deepEqual(errors,[]);";
+          assert.equal(s.split(start).length,2);assert.equal(s.split(end).length,2);
+          assert.equal(s.split('chromium.launch()').length,2);
+          const admission=[
+            "  // Preserve all five real CPU-route and 80-ready-card checks above.",
+            "  const runtime=await page.evaluate(async()=>{const api=window.__EVOFORGE_RUNTIME__;if(!api)throw Error('Missing product admission interface');await api.checkGraphics();return {caps:api.getCapabilities(),arena:api.getDemos().find(d=>d.id==='arena')};});",
+            "  assert.equal(runtime.caps.cpu.state,'eligible');",
+            "  assert.ok(['eligible','unavailable'].includes(runtime.caps.webgpu.state));",
+            "  assert.deepEqual(runtime.arena.backends,['webgpu']);",
+            "  assert.equal(runtime.arena.selectedBackend,runtime.caps.webgpu.state==='eligible'?'webgpu':null);",
+            "  const links=page.locator('[data-demo=arena] .launcher-actions a');",
+            "  const actual=await links.evaluateAll(xs=>xs.map(a=>({label:a.textContent,href:a.getAttribute('href')})));",
+            "  const expected=[{label:'Observe',href:'./experiences/alife/index.html?mode=observe'},{label:'Play',href:'./experiences/alife/index.html?mode=play'}];",
+            "  assert.deepEqual(runtime.arena.actions,runtime.arena.selectedBackend?expected:[]);",
+            "  assert.deepEqual(actual,runtime.arena.actions);",
+            "  if(!runtime.arena.selectedBackend)assert.ok(await page.locator('[data-demo=arena] .launcher-actions').innerText());",
+            "  const catalog=await context.request.get(base+'experiences.json');assert.ok(catalog.ok());",
+            "  const published=(await catalog.json()).experiences.find(x=>x.id==='alife');assert.deepEqual(published.actions,expected);",
+            "  const routes=[];",
+            "  for(const {label,href} of expected){",
+            "    const url=new URL(href,base);assert.equal(url.origin,new URL(base).origin);assert.equal(url.pathname,'/experiences/alife/index.html');assert.equal(url.searchParams.get('mode'),label.toLowerCase());",
+            "    const result=await context.request.get(url.href);assert.ok(result.ok());",
+            "    const bytes=await result.body();assert.ok(bytes.length);",
+            "    const {createHash}=await import('node:crypto');const {readFile}=await import('node:fs/promises');",
+            "    const expectedBytes=await readFile(process.env.SITE_ROOT+'/experiences/alife/index.html');assert.deepEqual(bytes,expectedBytes);",
+            "    routes.push({label,sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length});",
+            "  }",
+            "  await capture(page,'admission-final');",
+            "  console.log(JSON.stringify({gate:'actual-admission',runtime,actual,routes,gpuQualification:false}));",
+            ""
+          ].join('\n');
+          const at=s.indexOf(start),stop=s.indexOf(end);
+          assert.ok(at>=0&&stop>at);
+          const candidate=s.slice(0,at)+admission+s.slice(stop);
+          const adapted=candidate.replace('chromium.launch()','chromium.launch({executablePath:"/usr/bin/chromium",args:["--no-sandbox","--disable-dev-shm-usage"]})');
+          writeFileSync('scripts/cedar-admission-parity.mjs',adapted);
+          JS
+          cp scripts/cedar-admission-parity.mjs "$PROOF/admission-parity.mjs"
+          for label in original restored; do
+            if [[ "$label" = original ]]; then export SITE_ROOT="$PWD/dist"; else export SITE_ROOT="$GITHUB_WORKSPACE/.out/evoforge-repetition/http"; fi
+            export EVOFORGE_SCREENSHOT_DIR="$PROOF/$label-screenshots"
+            node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5174 --strictPort --outDir "$SITE_ROOT" > "$PROOF/$label-server.log" 2>&1 &
+            pid=$!
+            trap 'kill "$pid" 2>/dev/null || true' EXIT
+            node scripts/wait-for-server.mjs http://127.0.0.1:5174/ 60000
+            node scripts/cedar-admission-parity.mjs 2>&1 | tee "$PROOF/$label-browser.log"
+            kill "$pid"; wait "$pid" || true
+            trap - EXIT
+          done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const read=label=>readFileSync(process.env.PROOF+'/'+label+'-browser.log','utf8').split('\n').filter(l=>l.startsWith('{')).map(JSON.parse);
+          const [original,restored]=['original','restored'].map(read);
+          for(const rows of [original,restored]){
+            assert.equal(rows.length,2);
+            assert.equal(rows[1].gate,'production-smoke');
+            assert.equal(rows[1].readyCards,80);
+            assert.equal(rows[1].mosaicRoutes,5);
+            assert.equal(rows[0].routes.length,2);
+          }
+          assert.deepEqual(original[0].actual,restored[0].actual);
+          assert.deepEqual(original[0].routes,restored[0].routes);
+          assert.equal(original[0].runtime.arena.selectedBackend,restored[0].runtime.arena.selectedBackend);
+          const result={scope:'actual original versus restored site admission and CPU render parity',original,restored,gpuQualification:false};
+          writeFileSync(process.env.PROOF+'/parity.json',JSON.stringify(result,null,2)+'\n');
+          console.log(JSON.stringify(result));
+          JS
+      - name: Preserve evidence and first failure
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p .out/evoforge-evidence
+          for name in blueprint.json repeat-blueprint.json receipt.json; do
+            if test -f ".out/evoforge-repetition/$name"; then cp ".out/evoforge-repetition/$name" .out/evoforge-evidence/; fi
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-evoforge-admission-parity
+          path: .out/evoforge-evidence/
+          retention-days: 30
+  retained-distribution-audit:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Independently re-read both retained evidence bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          for item in 'oxce 15951265730 3af7d883c1f6977d0b8ffa604f7c695eb1dd4bb23b5d6dcb97d3775b16bf1058' 'evoforge 15951021803 a4890d1e3e8c58585c4015f59eae7f8d88bd0e798e85ee4f907618c84e3efd9a'; do
+            read -r name id digest <<< "$item"
+            gh api "repos/SemperSupra/oxce-mod-studio/actions/artifacts/$id/zip" > "$name.zip"
+            echo "$digest  $name.zip" | sha256sum -c
+          done
+          python3 - <<'PY'
+          import hashlib,json,pathlib,zipfile
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def compact(x):return json.dumps(x,ensure_ascii=False,separators=(',',':')).encode()
+          for name in ('oxce','evoforge'):
+              with zipfile.ZipFile(name+'.zip') as z:
+                  assert z.testzip() is None
+                  assert len(set(z.namelist()))==len(z.namelist())
+                  raw=z.read('blueprint.json')
+                  assert raw==z.read('repeat-blueprint.json')
+                  b=json.loads(raw);r=json.loads(z.read('receipt.json'))
+                  assert r['status']=='PASS'
+                  assert len(r['controls'])==7 and all(r['controls'].values())
+                  rows=[{'path':f['url'],'sha256':f['sha256'],'size':f['size']} for f in b['artifacts']]
+                  assert len({f['path'] for f in rows})==len(rows)
+                  unique={}
+                  for f in rows:
+                      assert unique.setdefault(f['sha256'],f['size'])==f['size']
+                  total=sum(f['size'] for f in rows);net=sum(unique.values())
+                  assert 'cedar:sha256:'+sha(compact(rows))==b['release']==r['pack']['release']
+                  assert sha(raw)==r['pack']['blueprintSha256']
+                  assert r['pack']['paths']==len(rows)
+                  assert r['pack']['logicalBytes']==total and r['pack']['uniqueBytes']==net
+                  assert r['repeat']['newBytes']==r['repeat']['newObjects']==0
+                  assert r['local']['networkBytes']==0 and r['local']['verifiedObjects']==len(unique)
+                  assert r['http']['networkBytes']==net and r['http']['objectRequests']==len(unique)
+                  success=r['requests'][:len(unique)]
+                  assert all(x['status']==200 and x['fault'] is None for x in success)
+                  assert {x['digest']:x['bytes'] for x in success}==unique
+                  assert len(success)==len(unique)
+                  result={'product':name,'archiveCRC':True,'blueprintSha256':sha(raw),'release':b['release'],'paths':len(rows),'uniqueObjects':len(unique),'logicalBytes':total,'verifiedLoopbackBodyBytes':net,'duplicateBytes':total-net,'controls':r['controls'],'repeatNewBytes':0,'archiveEntries':len(z.namelist()),'scope':'independent retained receipt/Blueprint/HTTP ledger audit, not a new browser run'}
+                  pathlib.Path('evidence',name+'.json').write_text(json.dumps(result,indent=2)+'\n')
+                  print(json.dumps(result))
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-retained-distribution-audit
+          path: evidence/
+          retention-days: 30
