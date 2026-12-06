@@ -2,7 +2,8 @@
 
 The build/deployment side projects an **existing admitted OXCE product Blueprint**
 into a selected read-only serving closure, retaining exact service-worker BOOT,
-policy/catalog, original stock corresponding-source and license obligations.
+policy/catalog, the stock corresponding-source download manifest and every
+individually verified archive part, and license obligations.
 It uses the original pinned full-distribution Blueprint and store; no
 duplicate product schema, unsigned update or new runtime abstraction.
 

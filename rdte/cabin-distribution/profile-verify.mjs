@@ -13,6 +13,8 @@ const select=receipt.profileSelection;assert.ok(select);
 assert.equal(select.profile,'oxce.stock.play');
 assert.equal(select.unauthorizedRequests.length,0);
 assert.equal(select.excludesModLab,true);
+assert.equal(select.includesStockCorrespondingSource,true);
+assert.ok(select.stockSourceParts>=2&&select.stockSourcePartBytes>0);
 assert.ok(select.selectedPaths<select.fullPaths);
 assert.ok(select.selectedLogicalBytes<select.fullLogicalBytes);
 assert.equal(receipt.phases.boot.modlabRequests,0);

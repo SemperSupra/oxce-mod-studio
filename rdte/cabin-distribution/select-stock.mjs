@@ -31,6 +31,12 @@ export async function selectStock(distribution){
   assert.ok(Array.isArray(boot)&&boot.length>0);
   for(const name of boot)allowed.add(name);
   const all=distribution.plan.artifacts,byPath=new Map(all.map(f=>[f.url,f]));
+  const archiveRoot='engines/stock/corresponding-source.tar.gz';
+  const archiveManifest=archiveRoot+'.download.json';
+  const archiveParts=all.filter(f=>f.url.startsWith(archiveRoot+'.parts/'));
+  assert.ok(byPath.has(archiveManifest)&&archiveParts.length>=2,'Missing stock corresponding-source multipart archive');
+  allowed.add(archiveManifest);
+  for(const part of archiveParts)allowed.add(part.url);
   for(const f of all){
     if(f.url==='LICENSE'||f.url.startsWith('licenses/')||
        (f.url.startsWith('engines/stock/')&&
@@ -50,7 +56,8 @@ export async function selectStock(distribution){
     selectedPaths:selected.length,selectedLogicalBytes:bytesCount(selected),
     selectedDigestObjects:digests.size,selectedUniqueBytes:[...digests.values()].reduce((a,b)=>a+b,0),
     excludedPaths:excluded.length,excludedLogicalBytes:bytesCount(excluded),
-    includesStockCorrespondingSource:allowed.has('engines/stock/corresponding-source.tar.gz'),
+    includesStockCorrespondingSource:allowed.has(archiveManifest)&&archiveParts.every(f=>allowed.has(f.url)),
+    stockSourceParts:archiveParts.length,stockSourcePartBytes:archiveParts.reduce((n,f)=>n+f.size,0),
     excludesModLab:true,fullSiteReconstructed:false};
   assert.ok(report.selectedLogicalBytes<report.fullLogicalBytes,'No selective materialization benefit');
   return {allowed,plan,report};
