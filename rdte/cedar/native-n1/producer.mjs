@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {resolve as plan} from '../core.mjs';
@@ -16,12 +16,24 @@ const targets=[
  {name:'native.darwin.arm64',goos:'darwin',arch:'arm64',host:'darwin',file:'cedar-darwin-arm64'}
 ];
 await mkdir(join(dst,'native'),{recursive:true});
-await copyFile(new URL('./LICENSE',import.meta.url),join(dst,'LICENSE'));
+const licenseRaw=await readFile(new URL('./LICENSE',import.meta.url));
+const licenseNormalized=Buffer.from(licenseRaw.toString('utf8').replace(/\r\n/g,'\n'));
+await writeFile(join(dst,'LICENSE'),licenseNormalized);
 const source=new URL('./probe.go',import.meta.url);
 const version=spawnSync('go',['version'],{encoding:'utf8'});
 assert.equal(version.status,0,version.stderr);
+const sourceRaw=await readFile(source);
+const sourceNormalized=Buffer.from(sourceRaw.toString('utf8').replace(/\r\n/g,'\n'));
+const toolchain=/go version (go[0-9.]+) /.exec(version.stdout);
+assert.ok(toolchain,'Go toolchain version is not in approved format');
+const hostProvenance={scope:'CEDAR_NATIVE_HOST_BUILD_PROVENANCE',
+ fullGoVersion:version.stdout.trim(),rawSourceSha256:sha(sourceRaw),
+ sourceLFNormalizedSha256:sha(sourceNormalized),
+ rawLicenseSha256:sha(licenseRaw),normalizedLicenseSha256:sha(licenseNormalized),
+ sourceHadCRLF:sourceRaw.includes(Buffer.from('\r\n')),
+ licenseHadCRLF:licenseRaw.includes(Buffer.from('\r\n'))};
 const receipt={scope:'CEDAR_GO_NATIVE_MULTIPLATFORM_PRODUCER_N1',
- goVersion:version.stdout.trim(),sourceSha256:sha(await readFile(source)),
+ goToolchain:toolchain[1],sourceLFNormalizedSha256:sha(sourceNormalized),
  flags:['-trimpath','-buildvcs=false','-ldflags=-buildid='],targets:[]};
 const artifacts=[];
 for(const item of targets){
@@ -57,4 +69,4 @@ await writeFile(join(dst,'blueprint.json'),bp);
 receipt.release=release;receipt.pin=sha(bp);receipt.profiles=manifest.profiles.map(x=>x.id);
 receipt.executableMode='REVALIDATE_AND_STAGE_PER_HOST';
 await writeFile(join(dst,'producer.json'),JSON.stringify(receipt,null,2)+'\n');
-console.log(JSON.stringify(receipt));
+console.log(JSON.stringify({...receipt,hostProvenance}));
