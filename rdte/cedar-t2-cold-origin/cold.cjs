@@ -60,6 +60,15 @@ async function main() {
     assert.equal(result.online.sequence, 3);
     assert.equal(result.online.artifacts, 11);
     assert.ok(Date.parse(result.online.expires) > Date.now());
+    result.onlineShell = await online.evaluate(async () => {
+      const cache = await caches.open('cedar-fixed-shell-v1');
+      const entries = (await cache.keys()).map(request => request.url);
+      return {
+        entries,
+        relativeHit: Boolean(await cache.match('/cold.html')),
+        absoluteHit: Boolean(await cache.match(new URL('/cold.html', location.href).href)),
+      };
+    });
     await closeProfile();
 
     const stopped = once(child, 'exit', {signal: AbortSignal.timeout(10000)});
@@ -72,6 +81,14 @@ async function main() {
 
     const offline = await openProfile();
     const response = await offline.goto(address);
+    result.coldHttp = { status: response.status() };
+    if (response.status() !== 200) {
+      result.coldHttp.body = await response.text();
+      result.coldHttp.cache = await offline.evaluate(async () => {
+        const cache = await caches.open('cedar-fixed-shell-v1');
+        return (await cache.keys()).map(request => request.url);
+      }).catch(error => ({ diagnosticError: error.message }));
+    }
     assert.equal(response.status(), 200);
     result.cold = await offline.evaluate(async () => {
       const controlled = Boolean(navigator.serviceWorker.controller);
