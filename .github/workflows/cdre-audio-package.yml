@@ -1,5 +1,7 @@
 name: CDRE D3 verified driver acquisition
 on:
+  pull_request:
+    paths: ['.github/workflows/cdre-audio-package.yml']
   push:
     branches: [rdte/cdre-audio-package-20261206]
     paths: ['.github/workflows/cdre-audio-package.yml']
