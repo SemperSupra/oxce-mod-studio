@@ -353,6 +353,108 @@ async function editAndReplay(before,baselineSave) {
     actualInstalledEditor:true,staleBuildRefusal:result.staleBuildRefusal,validationTrace:checked,
     debugTrace,editedStockSaveSha256:actual.sha256,editedModLabSaveSha256:debugSave.sha256,
     humanAcceptance:'NOT_RUN',productionEconomyChange:false,automatedBuildService:'NOT_RUN',restoredSourceRebuild:'NOT_RUN'};
+  await verifyRollbackReplay(before,baselineSave,rollback);
+}
+
+// R3: distinguish matching launch binding from matching build generation.
+// Source restoration is real; no mutation of native saves or security rules.
+async function verifyRollbackReplay(before,baselineSave,rollback) {
+  const baselineSite=path.join(site,'workshop');
+  const release0=JSON.parse(fs.readFileSync(path.join(baselineSite,'release.json'),'utf8'));
+  const check=(root,e)=>{
+    const bytes=fs.readFileSync(path.join(root,e.url));
+    assert.equal(bytes.length,e.size);assert.equal(sha(bytes),e.sha256);
+    return JSON.parse(bytes.toString());
+  };
+  sourceManifest=check(baselineSite,release0.sourceSnapshot);
+  const oldBuild=check(baselineSite,release0.gameBuild);
+  assert.equal(oldBuild.source.generation,0);
+  assert.equal(rollback.generation,2);
+  assert.equal(sourceManifest.treeSha256,rollback.treeSha256);
+  assert.equal(await projectBinding(sourceManifest),await projectBinding(rollback));
+  expectedArchive=oldBuild.archive.sha256;
+  workshopUrl=origin+'/workshop/';campaignId='studio-embedded-qa';
+  // This is a separate negative control from R2's changed-tree refusal:
+  // the old v1 launch binding matches, but the prepared runtime must refuse.
+  const stale=await launch('play');
+  await game.locator(stale.selector).click();
+  await expect(game.locator('#error')).toContainText('Source has changed since this game artifact was built; rebuild before launching',{timeout:90000});
+  await expect(game.locator('#status')).toContainText('The project could not be started.');
+  await expect(game.locator('#start-runtime')).toBeHidden();
+  await expect(game.locator('#export-diagnostics')).toBeDisabled();
+  const afterRefusal=await snapshot();
+  assert.equal(afterRefusal.generation,2);assert.equal(afterRefusal.treeSha256,before.treeSha256);
+  const oldSave=await exportFile('#export-saves','28-rollback-refused-old-save','.asav');
+  assert.equal(sha(oldSave),baselineSave.sha256);
+  await screenshot('29-restored-tree-stale-generation-refused');await closePanel();
+  // Export actual persisted generation2 and rebuild. Same artifact bytes
+  // are expected; a new generation-bound receipt is still mandatory.
+  const exported=await fullSnapshot();
+  assert.equal(exported.generation,2);assert.equal(exported.dirty,false);
+  assert.deepEqual(exported.files.map(f=>[f.path,f.sha256]),before.files.map(f=>[f.path,f.sha256]));
+  assert.equal(sha(JSON.stringify(exported.files.map(f=>[f.path,f.sha256]))),exported.treeSha256);
+  const out=path.join(output,'r3-restored'),project=path.join(out,'project');
+  fs.mkdirSync(project,{recursive:true});
+  for(const f of exported.files) {
+    const bytes=Buffer.from(f.base64,'base64');assert.equal(sha(bytes),f.sha256);
+    const target=path.resolve(project,f.path);assert.ok(target.startsWith(project+path.sep));
+    fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes,{flag:'wx'});
+  }
+  const {files:ignored,...identity}=exported;
+  const list=path.join(evidence,'restored-source-list.json'),id=path.join(evidence,'restored-snapshot-identity.json');
+  fs.writeFileSync(list,JSON.stringify(exported.files.map(f=>f.path))+'\n');
+  fs.writeFileSync(id,JSON.stringify(identity,null,2)+'\n');
+  const host=path.join(runtime,'rdte/runtime-host'),built=path.join(out,'built');
+  await runTrusted(path.join(host,'build-content.mjs'),['--project-root',project,'--source-list',list,
+    '--snapshot-identity',id,'--repository',before.repository,'--commit',before.commit,
+    '--out',built,'--trust-project','yes'],'r3-restored-build',3);
+  assert.ok(!fs.existsSync(path.join(built,'pipeline/signal-frontier-mission-source.zip')));
+  const content=path.join(built,'content');
+  for(const name of ['source-snapshot.json','game-build.json'])fs.copyFileSync(path.join(content,name),path.join(evidence,'restored-'+name));
+  const read=(root,n)=>JSON.parse(fs.readFileSync(path.join(root,n),'utf8'));
+  const a=read(process.env.STUDIO_BASE_CONTENT,'source-snapshot.json'),b=read(content,'source-snapshot.json');
+  const ab=read(process.env.STUDIO_BASE_CONTENT,'game-build.json'),bb=read(content,'game-build.json');
+  assert.equal(b.generation,2);assert.equal(b.dirty,false);assert.equal(a.treeSha256,b.treeSha256);
+  assert.deepEqual(a.files,b.files);assert.deepEqual(ab.files,bb.files);
+  assert.equal(ab.contentTreeSha256,bb.contentTreeSha256);
+  assert.equal(ab.archive.sha256,bb.archive.sha256);
+  assert.equal(bb.source.generation,2);
+  for(const [manifest,root] of [[a,process.env.STUDIO_BASE_CONTENT],[b,content],[ab,process.env.STUDIO_BASE_CONTENT],[bb,content]]) {
+    for(const entry of manifest.files) {
+      const bytes=fs.readFileSync(path.join(root,entry.url));
+      assert.equal(bytes.length,entry.size);assert.equal(sha(bytes),entry.sha256);
+    }
+  }
+  const cfg=JSON.parse(fs.readFileSync(path.join(process.env.STUDIO_BASE_WORKSHOP,'package-config.json'),'utf8'));
+  Object.assign(cfg,{contentDirectory:content,outputDirectory:path.join(site,'restored')});
+  const configPath=path.join(out,'package-config.json');fs.writeFileSync(configPath,JSON.stringify(cfg,null,2)+'\n');
+  await runTrusted(path.join(host,'package-app.mjs'),[configPath],'r3-restored-package',0);
+  const release=JSON.parse(fs.readFileSync(path.join(cfg.outputDirectory,'release.json'),'utf8'));
+  sourceManifest=check(cfg.outputDirectory,release.sourceSnapshot);
+  const freshBuild=check(cfg.outputDirectory,release.gameBuild);
+  assert.equal(sourceManifest.generation,2);assert.equal(freshBuild.source.generation,2);
+  assert.equal(freshBuild.archive.sha256,expectedArchive);
+  workshopUrl=origin+'/restored/';
+  await setWorkshop(workshopUrl);
+  const validate=await launch('validate');
+  assert.equal(sha(await exportFile('#export-saves','30-rollback-before-validation','.asav')),baselineSave.sha256);
+  await prepare('validate',validate.selector);
+  const d=await diagnostics('31-restored-generation-validation');verifyReceipt(d,'modlab','validate');
+  const validated=trace(d,'validate');
+  assert.equal(sha(await exportFile('#export-saves','32-rollback-after-validation','.asav')),baselineSave.sha256);
+  await screenshot('33-restored-generation-validated');await closePanel();
+  const play=await launch('play');await prepare('play',play.selector);await loadExisting();
+  const replay=await save('34-restored-generation-stock-save');sameCampaign(baselineSave.game,replay.game);
+  assert.deepEqual(replay.game.funds,[1951980]);assert.deepEqual(replay.game.incomes,[2000000]);
+  assert.deepEqual(replay.game.expenditures,[48020]);
+  await screenshot('35-restored-generation-stock-replay');await quit();const ended=await diagnostics('36-restored-generation-stock-exit');verifyReceipt(ended,'stock','play');await closePanel();
+  const final=await snapshot();assert.equal(final.generation,2);assert.equal(final.treeSha256,before.treeSha256);assert.equal(final.dirty,false);
+  result.correctiveFlywheel.restoredSourceRebuild='PASS';
+  result.rollbackReplay={result:'PASS',generationZeroBuildRefused:true,matchingTreeBinding:true,
+    refusalStage:'PREPARE_RUNTIME',noRuntimeStarted:true,restoredGeneration:2,
+    identicalArchiveSha256:expectedArchive,allSourceAndStagedHashesEqual:true,validated,
+    originalCampaignPreservedBeforeReplay:true,replayFunds:replay.game.funds,replaySaveSha256:replay.sha256,
+    automatedBuildService:'NOT_RUN',humanAcceptance:'NOT_RUN'};
 }
 
 async function main() {
@@ -437,7 +539,7 @@ async function main() {
     studioVsixSha256:assembly.studioVsixSha256,browserVersion:browser.version(),tlsCertificateSha256:sha(cert),
     tlsScope:'disposable test certificate SPKI only; no production endpoint or CSP change'});
 }
-const timeout=setTimeout(()=>{console.error('Embedded Code OSS qualification timed out');process.exit(1);},1020000);
+const timeout=setTimeout(()=>{console.error('Embedded Code OSS qualification timed out');process.exit(1);},1320000);
 main().catch(async error=>{
   result.error=String(error);process.exitCode=1;
   if(page&&!page.isClosed()) {
