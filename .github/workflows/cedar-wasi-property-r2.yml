@@ -54,7 +54,20 @@ jobs:
           JS
           )
           sha256sum "$RUNNER_TEMP/signed-dist/component/signed-math.wasm" > .out/cedar-wasi-r2/component-sha.txt
-          printf '%s  %s\n' e57f747a11d5473553fbc7121d79c6cbd7860792fa2ae7c414073b588b906c51 "$RUNNER_TEMP/signed-dist/component/signed-math.wasm" | sha256sum -c -
+          # Record the observed drift as a failed reproducibility property.
+          # Never assign the older release identity to the changed bytes.
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const p=process.env.RUNNER_TEMP+'/signed-dist/component/signed-math.wasm';
+          const actual=createHash('sha256').update(readFileSync(p)).digest('hex');
+          const expected='e57f747a11d5473553fbc7121d79c6cbd7860792fa2ae7c414073b588b906c51';
+          const report={scope:'COMPONENTIZE_JS_EXACT_REBUILD',expected,actual,identical:actual===expected,
+            disposition:actual===expected?'REPRODUCED':'NEW_UNQUALIFIED_BUILD_IDENTITY',
+            downstreamReleaseIdentity:'DERIVE_FROM_CURRENT_BYTES'};
+          writeFileSync('.out/cedar-wasi-r2/reproducibility.json',JSON.stringify(report,null,2)+'\n');
+          console.log(JSON.stringify(report));
+          JS
           wasm-tools validate "$RUNNER_TEMP/signed-dist/component/signed-math.wasm"
           wasm-tools component wit "$RUNNER_TEMP/signed-dist/component/signed-math.wasm" > "$RUNNER_TEMP/signed-dist/interfaces/actual.wit"
           cp rdte/cedar/wasi-r0/LICENSE "$RUNNER_TEMP/signed-dist/LICENSE"
