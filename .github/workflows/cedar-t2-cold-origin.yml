@@ -1,0 +1,60 @@
+name: Cedar T2 cold origin relaunch
+on:
+  pull_request:
+    paths:
+      - 'rdte/cedar-t2-cold-origin/**'
+      - '.github/workflows/cedar-t2-cold-origin.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Read exact retained signed public T1 inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15988586388/zip > "$RUNNER_TEMP/t1.zip"
+          echo "7c036980fe3b41a4c6175b8e7fa42901fe3b6d6aa2dd3a84d6ccd29752270ea7  $RUNNER_TEMP/t1.zip" | sha256sum -c
+      - name: Prepare disposable browser and fixture
+        working-directory: rdte/cedar-t2-hosted-restart
+        env:
+          TEST_BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          node --check ../cedar-t2-cold-origin/cold.cjs
+          node --check ../cedar-t2-cold-origin/worker.js
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps "$TEST_BROWSER"
+          python3 -B ../cedar-t2-cold-origin/build_cold.py "$RUNNER_TEMP/cold-fixture" "$RUNNER_TEMP/t1.zip"
+      - name: Qualify cold origin relaunch
+        env:
+          TEST_BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$GITHUB_WORKSPACE/rdte/cedar-t2-hosted-restart/node_modules"
+          mkdir -p "$RUNNER_TEMP/cold-scratch"
+          node rdte/cedar-t2-cold-origin/cold.cjs "$TEST_BROWSER" "$RUNNER_TEMP/cold-fixture" "$RUNNER_TEMP/cold-scratch" "$RUNNER_TEMP/cold-evidence"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-t2-cold-origin-${{ matrix.browser }}
+          path: ${{ runner.temp }}/cold-evidence/
+          retention-days: 30
+          if-no-files-found: warn
