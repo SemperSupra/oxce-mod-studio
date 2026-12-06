@@ -1,0 +1,59 @@
+name: Cedar T0 official TUF reference signed Cabin update
+on:
+  pull_request:
+    paths:
+      - 'rdte/cedar/tuf-t0/**'
+      - '.github/workflows/cedar-tuf-t0.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  tuf-reference:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - name: Recover immutable original M2 source with exact archived digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-tuf-t0-evidence "$RUNNER_TEMP/qualified-m2"
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15983649101/zip > "$RUNNER_TEMP/qualified-m2.zip"
+          printf '%s  %s\n' 9a78392bf9e441774723db53eeef8b2dad07dc263fc263fd03af1b79b84526a7 "$RUNNER_TEMP/qualified-m2.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/qualified-m2.zip" -d "$RUNNER_TEMP/qualified-m2"
+          python3 -V | tee .out/cedar-tuf-t0-evidence/python.txt
+          for p in rdte/cedar/tuf-t0/*.py; do python3 -m py_compile "$p"; done
+      - name: Install exact direct reference TUF dependencies in disposable Python venv
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/tuf7"
+          "$RUNNER_TEMP/tuf7/bin/python" -m pip install --disable-pip-version-check --no-cache-dir 'tuf==7.0.1' 'securesystemslib[crypto]==1.5.1' 'urllib3==2.7.0'
+          "$RUNNER_TEMP/tuf7/bin/python" -m pip freeze | tee .out/cedar-tuf-t0-evidence/python-dependencies.txt
+          "$RUNNER_TEMP/tuf7/bin/python" -c 'from tuf.ngclient import Updater; from tuf.api.metadata import Root, Targets, Snapshot, Timestamp; import tuf; print("TUF REFERENCE IMPORT PASS",tuf.__file__)'
+      - name: Produce two real immutable original release Cabins
+        run: |
+          set -euo pipefail
+          node rdte/cedar/bootstrap-m3/fork.mjs "$RUNNER_TEMP/qualified-m2" "$RUNNER_TEMP/tuf-candidates" "$RUNNER_TEMP/tuf-work" .out/cedar-tuf-t0-evidence | tee .out/cedar-tuf-t0-evidence/fork-console.json
+      - name: Exercise actual TUF role metadata and native ngclient Update/rollback
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/tuf7/bin/python" rdte/cedar/tuf-t0/qualify.py "$RUNNER_TEMP/tuf-work/staged" .out/cedar-tuf-t0-evidence | tee .out/cedar-tuf-t0-evidence/tuf-console.json
+      - name: Independently reconcile first-party TUF metadata and Cedar payload gates
+        run: |
+          set -euo pipefail
+          python3 rdte/cedar/tuf-t0/reconcile.py .out/cedar-tuf-t0-evidence
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-tuf-t0-reference-evidence
+          path: .out/cedar-tuf-t0-evidence/
+          retention-days: 30
