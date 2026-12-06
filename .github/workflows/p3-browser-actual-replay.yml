@@ -1,0 +1,99 @@
+name: P3 actual game browser diagnostic replay
+on:
+  push:
+    branches: [rdte/p3-browser-actual-replay-20261206]
+    paths: ['.github/workflows/p3-browser-actual-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: firefox-audio-policy-control
+            browser: firefox
+          - id: webkit-origin-unavailable
+            browser: webkit
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Acquire and independently verify exact P1 public stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15984942395/zip > "$RUNNER_TEMP/stage.zip"
+          echo "326d18ec932e50f6e7c9969a4e0aa93a53d212265ddc5f38ca6d3f30592b8c28  $RUNNER_TEMP/stage.zip" | sha256sum -c
+          python3 - <<'PY'
+          import zipfile,pathlib,os,stat
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'pages-stage'
+          root.mkdir()
+          with zipfile.ZipFile(root.parent/'stage.zip') as z:
+              assert z.testzip() is None
+              assert len(z.namelist())==len(set(z.namelist()))
+              assert sum(i.file_size for i in z.infolist())<=10**9
+              for i in z.infolist():
+                  p=pathlib.PurePosixPath(i.filename)
+                  assert not p.is_absolute() and '..' not in p.parts
+                  assert not stat.S_ISLNK(i.external_attr>>16)
+              z.extractall(root)
+          PY
+          python3 rdte/pages-preview/stage.py verify "$RUNNER_TEMP/pages-stage"
+          python3 rdte/pages-preview/transform.py rdte/runtime-host/test/browser-app.mjs
+      - name: Apply isolated diagnostic treatment without changing application bytes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('rdte/runtime-host/test/browser-pages-path-generated.mjs')
+          s=p.read_text()
+          def one(a,b):
+              global s
+              assert s.count(a)==1,a
+              s=s.replace(a,b)
+          one('const browser = await engineType.launch();',"""const browser = await engineType.launch(browserName==='firefox'?{firefoxUserPrefs:{'media.autoplay.block-webaudio':false}}:{});
+          const savedPort=server.address().port;
+          """)
+          one('await page.close(); await context.setOffline(true);',"""await page.close();
+            if(browserName==='webkit'){
+              await new Promise((ok,fail)=>{server.close(error=>error?fail(error):ok());server.closeAllConnections();});
+              assert.equal(server.listening,false);
+              const failed=await fetch(url).then(()=>false,()=>true);
+              assert.equal(failed,true,'origin still accessible');
+              observations.networkTreatment='ORIGIN_SOCKET_CLOSED_NOT_BROWSER_OFFLINE_EMULATION';
+            }else{
+              await context.setOffline(true);
+              observations.networkTreatment='BROWSER_OFFLINE_EMULATION';
+              observations.audioTreatment='FIREFOX_TEST_PROFILE_WEB_AUDIO_AUTOPLAY_BLOCK_DISABLED';
+            }""")
+          one('await context.setOffline(false);','''if(browserName==='webkit'){
+            await new Promise(ok=>server.listen(savedPort,'127.0.0.1',ok));
+            assert.equal(server.listening,true);
+          }else await context.setOffline(false);''')
+          one('await browser.close(); await new Promise(resolve => server.close(resolve));','await browser.close(); if(server.listening)await new Promise(resolve => server.close(resolve));')
+          p.write_text(s)
+          PY
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          npx playwright install --with-deps "${{ matrix.browser }}"
+      - name: Actual game diagnostic replay (not default-profile acceptance)
+        env:
+          PWA_DIRECTORY: ${{ runner.temp }}/pages-stage/preview
+          EVIDENCE_DIR: ${{ runner.temp }}/p3-evidence
+          PWA_BROWSER: ${{ matrix.browser }}
+          PWA_PATH_PREFIX: /oxce-mod-studio/preview/
+        run: node rdte/runtime-host/test/browser-pages-path-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: p3-actual-${{ matrix.id }}
+          path: ${{ runner.temp }}/p3-evidence/
+          retention-days: 30
+          if-no-files-found: warn
