@@ -12,8 +12,8 @@ import urllib.request
 
 REPO = 'SemperSupra/oxce-mod-studio'
 CODE_OSS = '661626d0e72f97806550790a98fb87116c9db825'
-GAME_SOURCE = '6115cced9edb0f39ad70e496f99736c8998e611e'
-GAME_ARCHIVE = 'fdf2ba191e65214a3729662def1b23ff1bc756cd9598be75aeca33cc9404d337'
+GAME_SOURCE = '0faa83cbee21e944f4144c30bf72a148d6fd69bd'
+GAME_ARCHIVE = 'd8e1e8a3ad062b394e69673c1b2e910a36934c2420dd64321958fff83cc5d109'
 YAML_VSIX = '4bba62ccda962b720dcb0829e85cf4109c94e86653dcd39fd7500c3687ad8c60'
 SHARED_ADAPTER = '0c83a0d199aeb46c89c832f983ee1c57a054e15a'
 ADAPTER_FILES = {
@@ -131,8 +131,8 @@ def main(config_file, runtime_source, studio_source, output, local_workshop):
     # Reuse the existing trusted source builder and packager, not an earlier
     # game revision. Its measured engine and workspace inputs remain pinned.
     expected = {'kind': 'local-rebuild', 'sourceCommit': GAME_SOURCE,
-                'gameArchiveSha256': GAME_ARCHIVE, 'sourceFiles': 63,
-                'generatedFiles': 98}
+                'gameArchiveSha256': GAME_ARCHIVE, 'sourceFiles': 64,
+                'generatedFiles': 99}
     assert config['workshop'] == expected
     built = json.loads((local_workshop / 'assembly-inputs.json').read_text())
     assert built == {'enginePackages': reader.ENGINE_PACKAGES,
@@ -157,7 +157,7 @@ def main(config_file, runtime_source, studio_source, output, local_workshop):
     build = json.loads(checked(release['gameBuild']))
     assert source['projectId'] == 'signal-frontier' and source['commit'] == GAME_SOURCE
     assert source['repository'] == f'https://github.com/{REPO}'
-    assert len(source['files']) == 63 and len(build['files']) == 98
+    assert len(source['files']) == 64 and len(build['files']) == 99
     assert source['treeSha256'] == build['source']['treeSha256']
     assert build['source']['commit'] == GAME_SOURCE and build['archive']['sha256'] == GAME_ARCHIVE
     assert build['pipeline']['exitCode'] == 3 and build['pipeline']['missionSourceGate'] == 'BLOCKED'
