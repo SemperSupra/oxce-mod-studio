@@ -1,4 +1,4 @@
-name: Cedar two-consumer R0
+name: Cedar R4 digest worker real stock and ModLab
 on:
   pull_request:
     paths:
@@ -95,6 +95,8 @@ jobs:
         run: |
           python3 rdte/cedar/test-describe-emscripten.py "$RUNNER_TEMP/progressive-workshop/engines"
           node rdte/cedar/install-oxce.mjs "$RUNNER_TEMP/progressive-workshop" "$RUNNER_TEMP/workshop-evidence/cedar"
+          node rdte/cedar/r4/install-digest.mjs "$RUNNER_TEMP/progressive-workshop" "$RUNNER_TEMP/workshop-evidence/cedar"
+          node --check "$RUNNER_TEMP/progressive-workshop/sw.js"
           cp "$RUNNER_TEMP/progressive-workshop/precache.json" "$RUNNER_TEMP/progressive-workshop/cedar-policy.json" "$RUNNER_TEMP/progressive-workshop/cedar-stock.json" "$RUNNER_TEMP/progressive-workshop/cedar-modlab.json" "$RUNNER_TEMP/workshop-evidence/cedar/"
       - name: Verify the actual Cabin contains only the CDRE runtime module closure
         shell: bash
@@ -108,7 +110,9 @@ jobs:
           PWA_DIRECTORY: ${{ runner.temp }}/progressive-workshop
           EVIDENCE_DIR: ${{ runner.temp }}/workshop-evidence/dual-runtime
           RUNTIME_HOST_DIRECTORY: .out/host/rdte/runtime-host
-        run: node rdte/cedar/run-oxce-journey.mjs
+        run: |
+          node rdte/cedar/run-oxce-journey.mjs
+          node rdte/cedar/r4/verify-outcome.mjs "$EVIDENCE_DIR"
       - name: Preserve observations and first failures
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
