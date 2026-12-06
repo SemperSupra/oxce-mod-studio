@@ -23,7 +23,7 @@ const interfaces=(await readFile(join(root,interfaceFile))).toString();
 if(kind==='wasi-cli')assert.match(interfaces,/wasi:cli/i);
 else {assert.match(interfaces,/add:\s*func/);assert.match(interfaces,/greet:\s*func/);}
 const requirements=kind==='wasi-cli'?['wasi:p2','component-model','wasmtime:48']:
-  ['component-model','wit:cedar.math@0.1.0'];
+  ['component-model','wit:cedar.math.v0.1.0'];
 const release='cedar.wasm:sha256:'+sha(JSON.stringify(entries));
 const artifacts=entries.map((row,i)=>({
   id:'wasm:artifact:'+i,url:row.path,sha256:row.sha256,size:row.size
