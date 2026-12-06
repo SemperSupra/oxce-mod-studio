@@ -1,0 +1,78 @@
+name: Cedar WASI signed-WIT property and corruption R2
+on:
+  pull_request:
+    paths:
+      - 'rdte/cedar/wasi-r2/**'
+      - '.github/workflows/cedar-wasi-property-r2.yml'
+permissions:
+  contents: read
+jobs:
+  signed-property:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - name: Pin Wasmtime and wasm-tools by upstream archive identity
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-wasi-r2 "$RUNNER_TEMP/tools"
+          curl -fsSL --proto '=https' --tlsv1.2 https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.11/wasmtime-v48.0.11-x86_64-linux.tar.xz -o "$RUNNER_TEMP/wasmtime.tar.xz"
+          printf '%s  %s\n' 662d75719d9619feb70f4b365592c195dc9f62adf9707d4c7f10b0feac938192 "$RUNNER_TEMP/wasmtime.tar.xz" | sha256sum -c -
+          curl -fsSL --proto '=https' --tlsv1.2 https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz -o "$RUNNER_TEMP/wasm-tools.tar.gz"
+          printf '%s  %s\n' cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1 "$RUNNER_TEMP/wasm-tools.tar.gz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/wasmtime.tar.xz" -C "$RUNNER_TEMP/tools"
+          tar -xzf "$RUNNER_TEMP/wasm-tools.tar.gz" -C "$RUNNER_TEMP/tools"
+          find "$RUNNER_TEMP/tools" -type f -name wasmtime -exec cp {} "$RUNNER_TEMP/tools/wasmtime" \;
+          find "$RUNNER_TEMP/tools" -type f -name wasm-tools -exec cp {} "$RUNNER_TEMP/tools/wasm-tools" \;
+          chmod +x "$RUNNER_TEMP/tools/wasmtime" "$RUNNER_TEMP/tools/wasm-tools"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: Rebuild original R1 signed component and independently pin exact output
+        run: |
+          set -euo pipefail
+          (cd rdte/cedar/wasi-r0 && npm install --no-audit --no-fund --package-lock=false)
+          mkdir -p "$RUNNER_TEMP/signed-dist/component" "$RUNNER_TEMP/signed-dist/interfaces"
+          (cd rdte/cedar/wasi-r0 && node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFile,writeFile} from 'node:fs/promises';
+          import {componentize} from '@bytecodealliance/componentize-js';
+          const source=await readFile('../wasi-r1/operations.mjs','utf8');
+          const wit=await readFile('../wasi-r1/operations.wit','utf8');
+          const {component}=await componentize(source,wit,{
+            disableFeatures:['stdio','random','clocks','http','fetch-event']
+          });
+          const bytes=Buffer.from(component);
+          assert.equal(bytes.subarray(0,8).toString('hex'),'0061736d0d000100');
+          await writeFile(process.env.RUNNER_TEMP+'/signed-dist/component/signed-math.wasm',bytes);
+          JS
+          )
+          sha256sum "$RUNNER_TEMP/signed-dist/component/signed-math.wasm" > .out/cedar-wasi-r2/component-sha.txt
+          printf '%s  %s\n' e57f747a11d5473553fbc7121d79c6cbd7860792fa2ae7c414073b588b906c51 "$RUNNER_TEMP/signed-dist/component/signed-math.wasm" | sha256sum -c -
+          wasm-tools validate "$RUNNER_TEMP/signed-dist/component/signed-math.wasm"
+          wasm-tools component wit "$RUNNER_TEMP/signed-dist/component/signed-math.wasm" > "$RUNNER_TEMP/signed-dist/interfaces/actual.wit"
+          cp rdte/cedar/wasi-r0/LICENSE "$RUNNER_TEMP/signed-dist/LICENSE"
+          cp rdte/cedar/wasi-r1/index.html "$RUNNER_TEMP/signed-dist/index.html"
+          rdte/cedar/wasi-r0/node_modules/.bin/jco transpile "$RUNNER_TEMP/signed-dist/component/signed-math.wasm" -o "$RUNNER_TEMP/signed-dist/web" --name math --no-namespaced-exports
+      - name: Cedar package and deterministic cross-host ABI/property controls
+        run: |
+          set -euo pipefail
+          node rdte/cedar/wasi-r1/inspect-and-pack.mjs "$RUNNER_TEMP/signed-dist" "$RUNNER_TEMP/signed-evidence"
+          cp "$RUNNER_TEMP/signed-evidence/receipt.json" .out/cedar-wasi-r2/
+          node rdte/cedar/wasi-r2/property.mjs "$RUNNER_TEMP/signed-evidence/restored" .out/cedar-wasi-r2 | tee .out/cedar-wasi-r2/property-console.json
+          export CHROME="$(command -v google-chrome || command -v chromium)"
+          node rdte/cedar/wasi-r2/browser-property.mjs "$RUNNER_TEMP/signed-evidence/restored" .out/cedar-wasi-r2 | tee .out/cedar-wasi-r2/browser-console.json
+          node rdte/cedar/wasi-r2/tamper.mjs "$RUNNER_TEMP/signed-evidence" .out/cedar-wasi-r2 | tee .out/cedar-wasi-r2/tamper-console.json
+          printf 'PASS\n' > .out/cedar-wasi-r2/result.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-wasi-r2-property-evidence
+          path: .out/cedar-wasi-r2/
+          retention-days: 30
