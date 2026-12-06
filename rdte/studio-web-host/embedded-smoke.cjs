@@ -374,19 +374,51 @@ async function verifyRollbackReplay(before,baselineSave,rollback) {
   assert.equal(await projectBinding(sourceManifest),await projectBinding(rollback));
   expectedArchive=oldBuild.archive.sha256;
   workshopUrl=origin+'/workshop/';campaignId='studio-embedded-qa';
-  // This is a separate negative control from R2's changed-tree refusal:
-  // the old v1 launch binding matches, but the prepared runtime must refuse.
-  const stale=await launch('play');
-  await game.locator(stale.selector).click();
-  await expect(game.locator('#error')).toContainText('Source has changed since this game artifact was built; rebuild before launching',{timeout:90000});
-  await expect(game.locator('#status')).toContainText('The project could not be started.');
-  await expect(game.locator('#start-runtime')).toBeHidden();
-  await expect(game.locator('#export-diagnostics')).toBeDisabled();
+  // R5: content binding still matches, but startup must refuse before
+  // a positive parent acknowledgement. No engine preparation is needed.
+  const stale=await command('oxceModStudio.playEmbedded');
+  assert.equal(stale.status,'panel-opened');
+  assert.equal(stale.binding,await projectBinding(rollback));
+  assert.equal(stale.binding,await projectBinding(sourceManifest));
+  let refusedFrame,refusedPanel;
+  for(let n=0;n<600;n++) {
+    for(const frame of page.frames()) {
+      if(frame.url().startsWith(workshopUrl))refusedFrame=frame;
+      if(await frame.locator('#launch-status').count().catch(()=>0))refusedPanel=frame;
+    }
+    if(refusedPanel&&(await refusedPanel.locator('#launch-status').innerText()).includes('Workshop refused'))break;
+    await page.waitForTimeout(100);
+  }
+  assert.ok(refusedFrame&&refusedPanel);
+  await expect(refusedPanel.locator('#launch-status')).toContainText('Workshop refused this project or mode.');
+  await expect(refusedPanel.locator('#game-workshop')).toBeHidden();
+  await expect(refusedFrame.locator('#error')).toContainText('Source bytes match, but the saved working-copy generation differs.');
+  await expect(refusedFrame.locator('#error')).toContainText('Build generation: 0; saved generation: 2');
+  for(const selector of ['#prepare-stock','#prepare-debug','#prepare-validate'])assert.equal(await refusedFrame.locator(selector).isDisabled(),true);
+  await expect(refusedFrame.locator('#start-runtime')).toBeHidden();
+  await expect(refusedFrame.locator('#export-diagnostics')).toBeDisabled();
   const afterRefusal=await snapshot();
   assert.equal(afterRefusal.generation,2);assert.equal(afterRefusal.treeSha256,before.treeSha256);
-  const oldSave=await exportFile('#export-saves','28-rollback-refused-old-save','.asav');
-  assert.equal(sha(oldSave),baselineSave.sha256);
   await screenshot('29-restored-tree-stale-generation-refused');await closePanel();
+  // Standalone recovery is deliberately not gated by a bound launch.
+  // Read the original save through the actual public recovery control.
+  const recovery=await context.newPage();await recovery.goto(workshopUrl);
+  await expect(recovery.locator('#project-name')).toHaveText('Signal Frontier',{timeout:120000});
+  await recovery.locator('#save-id').fill(campaignId);
+  const downloadWait=recovery.waitForEvent('download');
+  await recovery.locator('#export-saves').click();
+  const download=await downloadWait;
+  assert.equal(download.suggestedFilename(),'_quick_.asav');
+  const savePath=path.join(evidence,'28-rollback-refused-old-save.asav');
+  await download.saveAs(savePath);
+  assert.equal(sha(fs.readFileSync(savePath)),baselineSave.sha256);
+  await recovery.locator('#allow-diagnostic').check();
+  await recovery.locator('#prepare-stock').click();
+  await expect(recovery.locator('#error')).toContainText('Build generation: 0; saved generation: 2');
+  await expect(recovery.locator('#start-runtime')).toBeHidden();
+  await expect(recovery.locator('#status')).toHaveText('Rebuild required. No new game session was started.');
+  await recovery.screenshot({path:path.join(evidence,'29b-standalone-recovery.png'),fullPage:true});
+  await recovery.close();
   // Export actual persisted generation2 and rebuild. Same artifact bytes
   // are expected; a new generation-bound receipt is still mandatory.
   const exported=await fullSnapshot();
@@ -451,7 +483,7 @@ async function verifyRollbackReplay(before,baselineSave,rollback) {
   const final=await snapshot();assert.equal(final.generation,2);assert.equal(final.treeSha256,before.treeSha256);assert.equal(final.dirty,false);
   result.correctiveFlywheel.restoredSourceRebuild='PASS';
   result.rollbackReplay={result:'PASS',generationZeroBuildRefused:true,matchingTreeBinding:true,
-    refusalStage:'PREPARE_RUNTIME',noRuntimeStarted:true,restoredGeneration:2,
+    refusalStage:'BOUND_STARTUP_BEFORE_ACK',standaloneSaveRecovery:true,standalonePreparationRefused:true,noRuntimeStarted:true,restoredGeneration:2,
     identicalArchiveSha256:expectedArchive,allSourceAndStagedHashesEqual:true,validated,
     originalCampaignPreservedBeforeReplay:true,replayFunds:replay.game.funds,replaySaveSha256:replay.sha256,
     automatedBuildService:'NOT_RUN',humanAcceptance:'NOT_RUN'};
