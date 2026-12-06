@@ -130,6 +130,9 @@ async function launch(mode,audio=false) {
   assert.match(panelOrigin,/^https:\/\/[a-z0-9]{52}\.localhost:3299$/);
   assert.equal(new URL(game.url()).origin,origin);
   await expect(game.locator('#project-name')).toHaveText('Signal Frontier');
+  await expect(game.locator('#studio-status')).toBeVisible();
+  await expect(game.locator('#studio-status')).toHaveText('Bound Studio launch. Edit the project in Studio, then rebuild before playing changes.');
+  await expect(game.locator('#open-studio')).toBeHidden();
   const selector={play:'#prepare-stock',debug:'#prepare-debug',validate:'#prepare-validate'}[mode];
   for(const s of ['#prepare-stock','#prepare-debug','#prepare-validate'])assert.equal(await game.locator(s).isDisabled(),true);
   await game.locator('#save-id').fill('studio-embedded-qa');
@@ -165,6 +168,10 @@ async function main() {
   // two-file fixture or direct edit is substituted for the launch identity.
   client=await context.newPage();await client.goto(workshopUrl);
   await expect(client.locator('#project-name')).toHaveText('Signal Frontier',{timeout:120000});
+  await expect(client.locator('#studio-status')).toBeVisible();
+  await expect(client.locator('#studio-status')).toHaveText('This release does not include a standalone Studio app.');
+  await expect(client.locator('#open-studio')).toBeHidden();
+  await client.screenshot({path:path.join(evidence,'00-standalone-context.png'),fullPage:true});
   const before=await snapshot();assert.equal(before.files.length,63);
   assert.equal(assembly.sourceFiles,63);assert.equal(sourceManifest.commit,assembly.sourceCommit);
   assert.equal(before.repository,sourceManifest.repository);assert.equal(before.commit,sourceManifest.commit);
@@ -217,6 +224,7 @@ async function main() {
   assert.deepEqual(pageErrors,[]);
   Object.assign(result,{result:'PASS',sourceFiles:63,sourceCommit:sourceManifest.commit,sourceTreeSha256:sourceManifest.treeSha256,
     sourceUnchanged:true,sameCampaign:true,actualInstalledExtensionCommands:true,actualCodeOssNestedGameFrame:true,
+    standaloneAndAcknowledgedEmbeddedStudioContext:'PASS',
     unmodifiedWebviewOriginValidation:true,sharedMainOrigin:origin,codeOssCommit:assembly.codeOssCommit,
     sharedHostAdapterCommit:assembly.sharedHostAdapterCommit,sharedHostAdapterSha256:assembly.sharedHostAdapterSha256,
     studioVsixSha256:assembly.studioVsixSha256,browserVersion:browser.version(),tlsCertificateSha256:sha(cert),
