@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cedar Signed WIT</title></head>
+<body><main><h1>Cedar signed WIT v0.2.0</h1><p id="result" hidden></p></main>
+<script type="module">
+import {add,greet} from './web/math.js';
+const values=[add(20,22)>>>0,add(0,-1)>>>0,add(-1,1)>>>0,greet('世界')];
+const e=document.getElementById('result');e.textContent=values.join('|');e.hidden=false;
+</script></body></html>
