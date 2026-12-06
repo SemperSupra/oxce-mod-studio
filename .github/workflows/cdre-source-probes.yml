@@ -1,0 +1,63 @@
+name: CDRE source-informed capability probes
+on:
+  pull_request:
+    paths: ['.github/workflows/cdre-source-probes.yml']
+  push:
+    branches: [rdte/cdre-source-survey-20261206]
+    paths: ['.github/workflows/cdre-source-probes.yml']
+permissions:
+  contents: read
+jobs:
+  probes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - name: Operational probes, not API presence alone
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/probes"
+          cat > source-probes.mjs <<'JS'
+          import {chromium,firefox,webkit} from 'playwright';
+          import {createServer} from 'node:http';
+          import {writeFile} from 'node:fs/promises';
+          const server=createServer((q,r)=>{r.writeHead(200,{'Content-Type':'text/html'});r.end('<main>probe</main>')});
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));
+          const browser=await ({chromium,firefox,webkit}[process.env.BROWSER]).launch();
+          try{
+            const p=await browser.newPage();await p.goto('http://127.0.0.1:'+server.address().port);
+            const rows=await p.evaluate(async()=>{
+              const rows=[];
+              async function probe(id,fn){try{rows.push({id,...await fn()})}catch(e){rows.push({id,operational:false,error:String(e)})}}
+              await probe('canvas2d',()=>{const c=document.createElement('canvas'),g=c.getContext('2d');g.fillStyle='#ff0000';g.fillRect(0,0,1,1);const pixel=Array.from(g.getImageData(0,0,1,1).data);return {advertised:true,operational:pixel.join(',')==='255,0,0,255',pixel}});
+              await probe('webgl',()=>{const c=document.createElement('canvas'),g=c.getContext('webgl');if(!g)return {advertised:true,operational:false};g.clearColor(1,0,0,1);g.clear(g.COLOR_BUFFER_BIT);const pixel=new Uint8Array(4);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,pixel);return {advertised:true,operational:pixel.join(',')==='255,0,0,255',pixel:Array.from(pixel),lost:g.isContextLost(),lossExtension:!!g.getExtension('WEBGL_lose_context')}});
+              await probe('wasm',async()=>{const bytes=new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,7,5,1,1,102,0,0,10,6,1,4,0,65,42,11]);const valid=WebAssembly.validate(bytes);const {instance}=await WebAssembly.instantiate(bytes);return {advertised:true,valid,operational:instance.exports.f()===42}});
+              await probe('indexeddb',async()=>{const db=await new Promise((ok,fail)=>{const r=indexedDB.open('cdre-probe',1);r.onupgradeneeded=()=>r.result.createObjectStore('data');r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error)});await new Promise((ok,fail)=>{const t=db.transaction('data','readwrite');t.objectStore('data').put('marker','key');t.oncomplete=ok;t.onerror=()=>fail(t.error)});const value=await new Promise((ok,fail)=>{const r=db.transaction('data').objectStore('data').get('key');r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error)});db.close();return {advertised:true,operational:value==='marker',persisted:await navigator.storage.persisted(),estimate:await navigator.storage.estimate()}});
+              return rows;
+            });
+            const receipt={scope:'OPERATIONAL_PROBES_NOT_PRODUCTION_ADMISSION',browser:browser.version(),rows};console.log(JSON.stringify(receipt,null,2));await writeFile(process.env.RUNNER_TEMP+'/probes/receipt.json',JSON.stringify(receipt,null,2));
+            if(rows.filter(r=>r.id!=='webgl').some(r=>!r.operational))process.exitCode=1;
+          }finally{await browser.close();await new Promise(r=>server.close(r))}
+          JS
+          node source-probes.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: source-probes-${{ matrix.browser }}
+          path: ${{ runner.temp }}/probes/
+          retention-days: 30
