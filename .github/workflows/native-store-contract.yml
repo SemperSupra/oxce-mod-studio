@@ -1,0 +1,51 @@
+name: Native save-store admission differential
+on:
+  pull_request:
+    paths:
+      - 'rdte/native-store-contract/**'
+      - '.github/workflows/native-store-contract.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-store:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    env:
+      EXACT_HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Extract exact reviewed public workcell and native source
+        shell: pwsh
+        run: |
+          @'
+          import os, pathlib, re, tarfile, urllib.request
+          head = os.environ["EXACT_HEAD"]
+          if not re.fullmatch("[0-9a-f]{40}", head): raise ValueError("invalid head")
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "native-store-recipe"
+          root.mkdir()
+          archive = root / "source.tar.gz"
+          urllib.request.urlretrieve("https://codeload.github.com/SemperSupra/oxce-mod-studio/tar.gz/" + head, archive)
+          with tarfile.open(archive, "r:gz") as src:
+              prefix = src.getmembers()[0].name.split("/")[0] + "/"
+              for name in ("rdte/native-windows-launcher/Launcher.cs", "rdte/native-store-contract/qualify.py", "rdte/native-store-contract/StoreContractProbe.cs"):
+                  member = src.getmember(prefix + name)
+                  if not member.isfile() or member.size > 200000: raise ValueError("unexpected source member")
+                  (root / pathlib.PurePosixPath(name).name).write_bytes(src.extractfile(member).read())
+          archive.unlink()
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compile and run exact original and isolated proposed correction
+        shell: pwsh
+        run: |
+          python "$env:RUNNER_TEMP/native-store-recipe/qualify.py" "$env:RUNNER_TEMP/native-store-evidence"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve compiler logs and original/candidate observations
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: native-store-contract-evidence
+          path: |
+            ${{ runner.temp }}/native-store-evidence/*.log
+            ${{ runner.temp }}/native-store-evidence/*.json
+            ${{ runner.temp }}/native-store-evidence/*.patch
+          if-no-files-found: warn
+          retention-days: 30
