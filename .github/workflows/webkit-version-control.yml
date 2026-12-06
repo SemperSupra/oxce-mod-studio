@@ -1,0 +1,56 @@
+name: Cedar WebKit pinned version control
+on:
+  pull_request:
+    paths:
+      - 'rdte/webkit-version-control/**'
+      - '.github/workflows/webkit-version-control.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Install locked Playwright 1.62.0
+        working-directory: rdte/webkit-version-control
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps webkit
+      - name: Compare exact minimal fixture
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$GITHUB_WORKSPACE/rdte/webkit-version-control/node_modules"
+          mkdir -p "$RUNNER_TEMP/version-evidence"
+          timeout 90s node rdte/webkit-cache-isolation/webkit-cache.cjs "$RUNNER_TEMP/cache-profile" | tee "$RUNNER_TEMP/version-evidence/minimal.json"
+      - name: Acquire pinned public T1 input
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15988586388/zip > "$RUNNER_TEMP/t1.zip"
+          echo "7c036980fe3b41a4c6175b8e7fa42901fe3b6d6aa2dd3a84d6ccd29752270ea7  $RUNNER_TEMP/t1.zip" | sha256sum -c
+      - name: Compare full cold origin fixture
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$GITHUB_WORKSPACE/rdte/webkit-version-control/node_modules"
+          python3 -B rdte/cedar-t2-cold-origin/build_cold.py "$RUNNER_TEMP/cold-fixture" "$RUNNER_TEMP/t1.zip"
+          mkdir -p "$RUNNER_TEMP/cold-scratch"
+          timeout 120s node rdte/cedar-t2-cold-origin/cold.cjs webkit "$RUNNER_TEMP/cold-fixture" "$RUNNER_TEMP/cold-scratch" "$RUNNER_TEMP/version-evidence/full"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-webkit-version-control
+          path: ${{ runner.temp }}/version-evidence/
+          retention-days: 30
