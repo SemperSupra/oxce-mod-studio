@@ -1,4 +1,4 @@
-name: Actual Code OSS embedded stock and ModLab qualification
+name: R8 online preview assembly and actual Studio qualification
 
 on:
   pull_request:
@@ -66,36 +66,42 @@ jobs:
         run: |
           set -euo pipefail
           host=.out/runtime-source/rdte/runtime-host
-          python3 "$host/prepare-example.py" "$RUNNER_TEMP/r7-source" --commit 0faa83cbee21e944f4144c30bf72a148d6fd69bd
+          python3 "$host/prepare-example.py" "$RUNNER_TEMP/r8-source" --commit 84ff64919384049dae8bf1391332442a0e141ce7
           set +e
-          env -u GITHUB_TOKEN node "$host/build-content.mjs" --project-root "$RUNNER_TEMP/r7-source/project" --source-list "$RUNNER_TEMP/r7-source/source-list.json" --repository https://github.com/SemperSupra/oxce-mod-studio --commit 0faa83cbee21e944f4144c30bf72a148d6fd69bd --out "$RUNNER_TEMP/r7-content" --trust-project yes
+          env -u GITHUB_TOKEN node "$host/build-content.mjs" --project-root "$RUNNER_TEMP/r8-source/project" --source-list "$RUNNER_TEMP/r8-source/source-list.json" --repository https://github.com/SemperSupra/oxce-mod-studio --commit 84ff64919384049dae8bf1391332442a0e141ce7 --out "$RUNNER_TEMP/r8-content" --trust-project yes
           rc=$?
           set -e
-          cp "$RUNNER_TEMP/r7-source/example-source-receipt.json" .out/embedded-evidence/
-          find "$RUNNER_TEMP/r7-content" -maxdepth 1 -name '*.log' -type f -exec cp '{}' .out/embedded-evidence/ \;
+          cp "$RUNNER_TEMP/r8-source/example-source-receipt.json" .out/embedded-evidence/
+          find "$RUNNER_TEMP/r8-content" -maxdepth 1 -name '*.log' -type f -exec cp '{}' .out/embedded-evidence/ \;
           test "$rc" = 3
-          test ! -e "$RUNNER_TEMP/r7-content/pipeline/signal-frontier-mission-source.zip"
-          cp "$RUNNER_TEMP/r7-content/content/"{source-snapshot.json,game-build.json} .out/embedded-evidence/
+          test ! -e "$RUNNER_TEMP/r8-content/pipeline/signal-frontier-mission-source.zip"
+          cp "$RUNNER_TEMP/r8-content/content/"{source-snapshot.json,game-build.json} .out/embedded-evidence/
           python3 - <<'PY'
           import json,os,pathlib
-          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'r7-content/content'
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'r8-content/content'
           s=json.loads((p/'source-snapshot.json').read_text())
           b=json.loads((p/'game-build.json').read_text())
-          assert s['commit']==b['source']['commit']=='0faa83cbee21e944f4144c30bf72a148d6fd69bd'
+          assert s['commit']==b['source']['commit']=='84ff64919384049dae8bf1391332442a0e141ce7'
           assert len(s['files'])==64 and len(b['files'])==99
-          assert b['archive']['sha256']=='d8e1e8a3ad062b394e69673c1b2e910a36934c2420dd64321958fff83cc5d109'
+          assert b['archive']['sha256']=='429a410b53914c414bc9bb79886b5ef678884d6b2b6948c643354bd473448153'
           assert b['pipeline']['exitCode']==3 and b['pipeline']['missionSourceGate']=='BLOCKED'
           assert s['treeSha256']==b['source']['treeSha256']
           PY
-          python3 "$host/test/prepare-browser-app.py" "$RUNNER_TEMP/r7-content/content" "$RUNNER_TEMP/r7-workshop"
-          cp "$RUNNER_TEMP/r7-workshop/assembly-inputs.json" .out/embedded-evidence/workshop-build-inputs.json
+          python3 "$host/test/prepare-browser-app.py" "$RUNNER_TEMP/r8-content/content" "$RUNNER_TEMP/r8-workshop"
+          cp "$RUNNER_TEMP/r8-workshop/assembly-inputs.json" .out/embedded-evidence/workshop-build-inputs.json
       - name: Compose exact qualified public artifacts
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 rdte/studio-web-host/embedded-assemble.py rdte/studio-web-host/embedded-inputs.json .out/runtime-source .out/studio-source .out/embedded-host "$RUNNER_TEMP/r7-workshop" > .out/embedded-evidence/assembly.log 2>&1
+          python3 rdte/studio-web-host/embedded-assemble.py rdte/studio-web-host/embedded-inputs.json .out/runtime-source .out/studio-source .out/embedded-host "$RUNNER_TEMP/r8-workshop" > .out/embedded-evidence/assembly.log 2>&1
+      - name: Preserve clean preview before any authoring or game session
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 rdte/studio-web-host/embedded-preview-pack.py .out/embedded-host .out/online-preview.zip
+          sha256sum .out/online-preview.zip > .out/online-preview.sha256
       - name: Actual installed extension Play Debug Validate and stock restore
         shell: bash
         run: |
@@ -108,11 +114,22 @@ jobs:
           export RUNTIME_SOURCE="$GITHUB_WORKSPACE/.out/runtime-source"
           export STUDIO_TLS_CERT="$tls_dir/cert.pem"
           export STUDIO_TLS_KEY="$tls_dir/key.pem"
-          export STUDIO_BASE_WORKSHOP="$RUNNER_TEMP/r7-workshop"
-          export STUDIO_BASE_CONTENT="$RUNNER_TEMP/r7-content/content"
+          export STUDIO_BASE_WORKSHOP="$RUNNER_TEMP/r8-workshop"
+          export STUDIO_BASE_CONTENT="$RUNNER_TEMP/r8-content/content"
           export STUDIO_EDIT_ORACLE="$GITHUB_WORKSPACE/.out/edit-source/rdte/runtime-host/test/verify-edit-rebuild.mjs"
           export STUDIO_CHROMIUM="$(command -v google-chrome)"
           node rdte/studio-web-host/embedded-smoke.cjs > .out/embedded-evidence/host-test.log 2>&1
+      - name: Retain qualified original-only browser preview bundle
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: oxce-r8-online-preview
+          path: |
+            .out/online-preview.zip
+            .out/online-preview.sha256
+            .out/embedded-host/embedded-assembly-receipt.json
+            .out/embedded-host/embedded-evidence/embedded-host-receipt.json
+          retention-days: 7
+          if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
