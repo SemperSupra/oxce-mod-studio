@@ -53,6 +53,8 @@ jobs:
           assert s['treeSha256']==b['source']['treeSha256']
           PY
           python3 "$host/test/prepare-browser-app.py" "$RUNNER_TEMP/r8-content/content" "$RUNNER_TEMP/r8-workshop"
+      - name: Qualify synthetic staging boundary controls
+        run: python3 rdte/pages-preview/probe.py
       - name: Clean immutable static publication candidate
         id: pin
         run: |
