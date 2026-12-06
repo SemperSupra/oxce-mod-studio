@@ -1,0 +1,135 @@
+name: P2 cross-browser observer isolation
+on:
+  push:
+    branches: [rdte/p2-browser-observer-isolation-20261206]
+    paths: ['.github/workflows/p2-browser-observer-isolation.yml']
+permissions:
+  contents: read
+jobs:
+  control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        experiment: [audio, offline]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - name: Controlled browser treatment, not game acceptance
+        env:
+          BROWSER: ${{ matrix.browser }}
+          EXPERIMENT: ${{ matrix.experiment }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/p2"
+          cat > rdte/runtime-host/test/p2-control-generated.mjs <<'JS'
+          import {chromium,firefox,webkit} from 'playwright';
+          import {createServer} from 'node:http';
+          import {writeFile} from 'node:fs/promises';
+          import {installAudioCapture} from './audio-capture.mjs';
+          const engine={chromium,firefox,webkit}[process.env.BROWSER];
+          const experiment=process.env.EXPERIMENT;
+          const evidence={experiment,browser:process.env.BROWSER,scope:'SYNTHETIC_CONTROL_NOT_GAME',treatments:[]};
+          let unavailable=false, requests=[];
+          const prefix='/oxce-mod-studio/preview/';
+          const html='<!doctype html><meta charset=utf-8><title>P2 control</title><button id="go">Start</button><main>offline-control-v1</main>';
+          const sw="const key='p2-v1'; self.addEventListener('install',e=>e.waitUntil(caches.open(key).then(c=>c.addAll(['./','./probe.json'])).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))})";
+          const server=createServer((req,res)=>{
+            requests.push({url:req.url,unavailable});
+            if(unavailable){res.writeHead(503);res.end('server control unavailable');return}
+            const body=req.url===prefix?html:req.url===prefix+'sw.js'?sw:req.url===prefix+'probe.json'?'{"marker":"p2-v1"}':null;
+            if(body===null){res.writeHead(404);res.end();return}
+            res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript':req.url.endsWith('.json')?'application/json':'text/html','Cache-Control':'no-store'});res.end(body);
+          });
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));
+          const url='http://127.0.0.1:'+server.address().port+prefix;
+          const browser=await engine.launch();evidence.version=browser.version();
+          async function treatment(name,fn){
+            unavailable=false;requests=[];
+            const c=await browser.newContext();
+            const row={name}; evidence.treatments.push(row);
+            try{await fn(c,row);row.status='PASS'}catch(e){row.status='FAIL';row.error=String(e)}
+            finally{row.serverRequests=requests.slice();await c.close()}
+          }
+          async function audio(c,row,variant){
+            const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            if(variant==='existing')await installAudioCapture(p);
+            await p.goto(url);
+            await p.evaluate(variant=>{
+              globalThis.control={variant,frames:0,peak:0,polls:0,states:[],errors:[]};
+              document.querySelector('#go').onclick=async()=>{
+                try{
+                  const ctx=new AudioContext(), oscillator=ctx.createOscillator(), gain=ctx.createGain();
+                  oscillator.frequency.value=440;gain.gain.value=0.1;
+                  globalThis.retained={ctx,oscillator,gain};
+                  if(variant==='existing')globalThis.__pcm.enabled=true;
+                  oscillator.connect(gain);gain.connect(ctx.destination);
+                  if(variant!=='existing'){
+                    const analyser=ctx.createAnalyser(),mute=ctx.createGain(),rec=ctx.createScriptProcessor(4096,2,2);
+                    mute.gain.value=0;gain.connect(analyser);analyser.connect(mute);gain.connect(rec);rec.connect(mute);mute.connect(ctx.destination);
+                    const values=new Float32Array(2048);
+                    globalThis.retained={ctx,oscillator,gain,analyser,mute,rec};
+                    rec.onaudioprocess=e=>{control.frames+=e.inputBuffer.length};
+                    setInterval(()=>{analyser.getFloatTimeDomainData(values);control.polls++;for(const v of values)control.peak=Math.max(control.peak,Math.abs(v))},20);
+                  }
+                  await ctx.resume();oscillator.start();control.states.push(ctx.state);
+                  setTimeout(()=>{oscillator.stop();control.states.push(ctx.state)},1600);
+                }catch(e){control.errors.push(String(e))}
+              };
+            },variant);
+            await p.locator('#go').click();await p.waitForTimeout(2100);
+            row.metrics=await p.evaluate(()=>({control,context:retained?.ctx.state,pcm:globalThis.__pcm?{frames:__pcm.frames,sampleRate:__pcm.sampleRate}:null,analyser:globalThis.__sound??null}));
+            row.pageErrors=errors;
+            const m=row.metrics;
+            if(errors.length||m.control.errors.length||m.context!=='running')throw Error('audio context/control failure');
+            if(variant==='existing'){if(!m.pcm?.frames||!m.analyser?.nonzero)throw Error('existing observer lacks signal or frames')}
+            else if(!m.control.frames||m.control.peak<0.05)throw Error('retained positive control lacks signal or frames');
+          }
+          async function offline(c,row,variant){
+            let p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            await p.goto(url);
+            await p.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready});
+            await p.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+            row.before=await p.evaluate(async()=>({scope:(await navigator.serviceWorker.getRegistration()).scope,controller:navigator.serviceWorker.controller.state,keys:await caches.keys(),cached:(await (await caches.open('p2-v1')).keys()).map(r=>r.url)}));
+            if(row.before.scope!==url||!row.before.cached.includes(url))throw Error('setup cache/scope mismatch');
+            if(variant==='server-503')unavailable=true;
+            else await c.setOffline(true);
+            if(variant==='fresh-page'){await p.close();p=await c.newPage();p.on('pageerror',e=>errors.push(String(e)))}
+            try{await p.goto(url,{timeout:15000});row.navigation='OK'}catch(e){row.navigation=String(e);throw e}
+            row.marker=await p.locator('main').textContent({timeout:5000});
+            row.after=await p.evaluate(async()=>({controller:navigator.serviceWorker.controller?.state??null,probe:await (await fetch('./probe.json')).json()}));
+            row.pageErrors=errors;
+            if(row.marker!=='offline-control-v1'||row.after.probe.marker!=='p2-v1'||row.after.controller!=='activated'||errors.length)throw Error('offline control marker/controller mismatch');
+          }
+          try{
+            if(experiment==='audio'){
+              await treatment('existing-game-capture-hook',(c,r)=>audio(c,r,'existing'));
+              await treatment('strong-reference-positive-control',(c,r)=>audio(c,r,'retained'));
+            }else{
+              for(const v of ['server-503','same-page','fresh-page'])await treatment(v,(c,r)=>offline(c,r,v));
+            }
+          }finally{
+            console.log(JSON.stringify(evidence,null,2));
+            await writeFile(process.env.RUNNER_TEMP+'/p2/control.json',JSON.stringify(evidence,null,2));
+            await browser.close();await new Promise(r=>server.close(r));
+          }
+          if(evidence.treatments.some(r=>r.status!=='PASS'))process.exitCode=1;
+          JS
+          node rdte/runtime-host/test/p2-control-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: p2-${{ matrix.browser }}-${{ matrix.experiment }}
+          path: ${{ runner.temp }}/p2/
+          retention-days: 30
+          if-no-files-found: warn
