@@ -1,0 +1,208 @@
+name: Cedar M2 one release native WASI and browser matrix
+on:
+  pull_request:
+    paths:
+      - 'rdte/cedar/bootstrap-m2/**'
+      - '.github/workflows/cedar-m2-unified.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  produce:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      pin: ${{ steps.identity.outputs.pin }}
+      release: ${{ steps.identity.outputs.release }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ee273b1083838174879656139c4597a769fb292c
+          path: .out/native-donor
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            rdte/cedar/native-n1
+            rdte/cedar/core.mjs
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.25.5'
+          cache: false
+      - name: Pin upstream WASIp2 tools by archived bytes
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-m2-producer "$RUNNER_TEMP/tools"
+          curl -fsSL --proto '=https' --tlsv1.2 https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.11/wasmtime-v48.0.11-x86_64-linux.tar.xz -o "$RUNNER_TEMP/wasmtime.tar.xz"
+          printf '%s  %s\n' 662d75719d9619feb70f4b365592c195dc9f62adf9707d4c7f10b0feac938192 "$RUNNER_TEMP/wasmtime.tar.xz" | sha256sum -c -
+          curl -fsSL --proto '=https' --tlsv1.2 https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz -o "$RUNNER_TEMP/wasm-tools.tar.gz"
+          printf '%s  %s\n' cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1 "$RUNNER_TEMP/wasm-tools.tar.gz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/wasmtime.tar.xz" -C "$RUNNER_TEMP/tools"
+          tar -xzf "$RUNNER_TEMP/wasm-tools.tar.gz" -C "$RUNNER_TEMP/tools"
+          find "$RUNNER_TEMP/tools" -type f -name wasmtime -exec cp {} "$RUNNER_TEMP/tools/wasmtime" \;
+          find "$RUNNER_TEMP/tools" -type f -name wasm-tools -exec cp {} "$RUNNER_TEMP/tools/wasm-tools" \;
+          chmod +x "$RUNNER_TEMP/tools/wasmtime" "$RUNNER_TEMP/tools/wasm-tools"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: Build exact original WASIp2 and four native Go targets
+        run: |
+          set -euo pipefail
+          for f in rdte/cedar/bootstrap-m2/*.mjs; do node --check "$f"; done
+          rustup toolchain install 1.90.0 --profile minimal
+          rustup target add wasm32-wasip2 --toolchain 1.90.0
+          rustc +1.90.0 -Vv > .out/cedar-m2-producer/rustc.txt
+          go version | tee .out/cedar-m2-producer/go-version.txt
+          rustc +1.90.0 --edition 2021 -O --target wasm32-wasip2 rdte/cedar/bootstrap-m1/command.rs -o "$RUNNER_TEMP/cedar-command.wasm"
+          wasm-tools validate "$RUNNER_TEMP/cedar-command.wasm"
+          wasm-tools component wit "$RUNNER_TEMP/cedar-command.wasm" > "$RUNNER_TEMP/cedar-command.wit"
+          node rdte/cedar/bootstrap-r0/assemble.mjs "$RUNNER_TEMP/browser-cabin" | tee .out/cedar-m2-producer/b0-producer.json
+          node rdte/cedar/bootstrap-m1/assemble-m1.mjs "$RUNNER_TEMP/browser-cabin" "$RUNNER_TEMP/cedar-command.wasm" "$RUNNER_TEMP/cedar-command.wit" "$RUNNER_TEMP/m1-cabin" | tee .out/cedar-m2-producer/m1-producer.json
+          node .out/native-donor/rdte/cedar/native-n1/producer.mjs "$RUNNER_TEMP/n1-cabin" | tee .out/cedar-m2-producer/n1-producer.json
+          node rdte/cedar/bootstrap-m2/assemble-m2.mjs "$RUNNER_TEMP/m1-cabin" "$RUNNER_TEMP/n1-cabin" "$RUNNER_TEMP/m2-cabin" | tee .out/cedar-m2-producer/m2-producer.json
+      - name: Independently hash, pack and restore complete multi-target Cabin
+        run: |
+          set -euo pipefail
+          node rdte/cabin-distribution/store.mjs pack "$RUNNER_TEMP/m2-cabin" "$RUNNER_TEMP/m2-store" "$RUNNER_TEMP/m2-store-blueprint.json" | tee .out/cedar-m2-producer/cas.json
+          casPin="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).blueprintSha256)' .out/cedar-m2-producer/cas.json)"
+          node rdte/cabin-distribution/store.mjs materialize "$RUNNER_TEMP/m2-store-blueprint.json" "$casPin" "$RUNNER_TEMP/m2-store" "$RUNNER_TEMP/m2-restored" | tee .out/cedar-m2-producer/materialization.json
+          cmp "$RUNNER_TEMP/m2-cabin/blueprint.json" "$RUNNER_TEMP/m2-restored/blueprint.json"
+          cmp "$RUNNER_TEMP/m2-cabin/producer.json" "$RUNNER_TEMP/m2-restored/producer.json"
+          mkdir -p .out/cedar-m2-published
+          cp -a "$RUNNER_TEMP/m2-restored/." .out/cedar-m2-published/
+      - name: Export pinned release identity from producer job
+        id: identity
+        run: |
+          set -euo pipefail
+          pin="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).pin)' .out/cedar-m2-published/producer.json)"
+          release="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).release)' .out/cedar-m2-published/producer.json)"
+          printf 'pin=%s\nrelease=%s\n' "$pin" "$release" >> "$GITHUB_OUTPUT"
+          node -e 'const fs=require("fs"),crypto=require("crypto");const root=process.argv[1],pin=process.argv[2];const actual=crypto.createHash("sha256").update(fs.readFileSync(root+"/blueprint.json")).digest("hex");if(actual!==pin)process.exit(1);' .out/cedar-m2-published "$pin"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: cedar-m2-pinned-cabin
+          path: .out/cedar-m2-published/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-m2-producer-evidence
+          path: .out/cedar-m2-producer/
+          retention-days: 30
+  host-matrix:
+    needs: produce
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            label: linux-amd64
+          - os: windows-2025
+            label: windows-amd64
+          - os: macos-15
+            label: macos-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      CEDAR_M2_TRUSTED_PIN: ${{ needs.produce.outputs.pin }}
+      CEDAR_M2_RELEASE: ${{ needs.produce.outputs.release }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ee273b1083838174879656139c4597a769fb292c
+          path: .out/native-donor
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            rdte/cedar/native-n1
+            rdte/cedar/core.mjs
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: cedar-m2-pinned-cabin
+          path: .out/cedar-m2-received
+      - name: WASIp2 host validation binaries only on Linux
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tools"
+          curl -fsSL --proto '=https' --tlsv1.2 https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.11/wasmtime-v48.0.11-x86_64-linux.tar.xz -o "$RUNNER_TEMP/wasmtime.tar.xz"
+          printf '%s  %s\n' 662d75719d9619feb70f4b365592c195dc9f62adf9707d4c7f10b0feac938192 "$RUNNER_TEMP/wasmtime.tar.xz" | sha256sum -c -
+          curl -fsSL --proto '=https' --tlsv1.2 https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz -o "$RUNNER_TEMP/wasm-tools.tar.gz"
+          printf '%s  %s\n' cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1 "$RUNNER_TEMP/wasm-tools.tar.gz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/wasmtime.tar.xz" -C "$RUNNER_TEMP/tools"
+          tar -xzf "$RUNNER_TEMP/wasm-tools.tar.gz" -C "$RUNNER_TEMP/tools"
+          find "$RUNNER_TEMP/tools" -type f -name wasmtime -exec cp {} "$RUNNER_TEMP/tools/wasmtime" \;
+          find "$RUNNER_TEMP/tools" -type f -name wasm-tools -exec cp {} "$RUNNER_TEMP/tools/wasm-tools" \;
+          chmod +x "$RUNNER_TEMP/tools/wasmtime" "$RUNNER_TEMP/tools/wasm-tools"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: Execute host-native selected profile against same pinned release
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-m2-host-evidence
+          node rdte/cedar/bootstrap-m2/exercise-m2.mjs .out/cedar-m2-received "$CEDAR_M2_TRUSTED_PIN" .out/native-donor/rdte/cedar/native-n1/launch-native.mjs .out/cedar-m2-host-evidence | tee .out/cedar-m2-host-evidence/console.json
+          node -e 'const fs=require("fs");const r=JSON.parse(fs.readFileSync(process.argv[1]));if(r.release!==process.env.CEDAR_M2_RELEASE||r.status!=="PASS")process.exit(1)' .out/cedar-m2-host-evidence/actual-host.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-m2-${{ matrix.label }}-host-evidence
+          path: .out/cedar-m2-host-evidence/
+          retention-days: 30
+  browser-matrix:
+    needs: produce
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CEDAR_M2_TRUSTED_PIN: ${{ needs.produce.outputs.pin }}
+      CEDAR_M2_RELEASE: ${{ needs.produce.outputs.release }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: cedar-m2-pinned-cabin
+          path: .out/cedar-m2-received
+      - name: Reconfirm build-job identity before browser qualification
+        run: |
+          set -euo pipefail
+          node -e 'const fs=require("fs"),crypto=require("crypto");const p=process.argv[1],expected=process.env.CEDAR_M2_TRUSTED_PIN;const pin=crypto.createHash("sha256").update(fs.readFileSync(p+"/blueprint.json")).digest("hex");const r=JSON.parse(fs.readFileSync(p+"/producer.json"));if(pin!==expected||r.pin!==expected||r.release!==process.env.CEDAR_M2_RELEASE)process.exit(1);' .out/cedar-m2-received
+      - name: Run real Chromium Firefox WebKit startup and profile controls on same Cabin
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium firefox webkit
+          for engine in chromium firefox webkit; do
+            mkdir -p ".out/cedar-m2-browser/$engine"
+            node rdte/cedar/bootstrap-r0/browser-matrix.mjs .out/cedar-m2-received "$engine" ".out/cedar-m2-browser/$engine" | tee ".out/cedar-m2-browser/$engine/console.json"
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-m2-browser-evidence
+          path: .out/cedar-m2-browser/
+          retention-days: 30

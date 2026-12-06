@@ -1,0 +1,77 @@
+name: Cedar R3 producer capture and lifecycle DOE
+on:
+  pull_request:
+    paths:
+      - 'rdte/cedar/r3/**'
+      - '.github/workflows/cedar-r3-doe.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser-cache-doe:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Recover actual independently qualified R0 and R1 public payloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-r3-cache
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15943793962/zip > "$RUNNER_TEMP/r0.zip"
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15945609251/zip > "$RUNNER_TEMP/r1.zip"
+          for label in r0 r1; do
+            python3 rdte/cedar/r3/archive.py "$label" "$RUNNER_TEMP/$label.zip" "$RUNNER_TEMP/$label"
+            node rdte/cedar/r3/workload.mjs "$RUNNER_TEMP/$label" ".out/cedar-r3-cache/$label-plan.json"
+          done
+      - name: Actual Chromium path versus digest reuse and activation fault controls
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check playwright==1.51.0
+          python3 rdte/cedar/r3/cache-doe.py "$RUNNER_TEMP/r0" "$RUNNER_TEMP/r1" .out/cedar-r3-cache/r0-plan.json .out/cedar-r3-cache/r1-plan.json .out/cedar-r3-cache "$(command -v google-chrome)"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-r3-cache-doe
+          path: .out/cedar-r3-cache/
+          retention-days: 30
+  actual-producer-capture:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: 6af5a0122602d2ed2816d5b5c05a5111494977a2
+          path: .out/pinned-producer
+      - name: Capture actual existing Emscripten producer configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-r3-producer
+          work="$RUNNER_TEMP/wasm"
+          adapter="$GITHUB_WORKSPACE/.out/pinned-producer/rdte/browser-runtime"
+          bash "$adapter/build-abi.sh" "$work" > .out/cedar-r3-producer/abi-build.log 2>&1
+          export OXCE_DEPENDENCIES_ONLY=1
+          bash "$adapter/build-engine.sh" "$work" > .out/cedar-r3-producer/dependencies.log 2>&1
+          source "$work/emsdk/emsdk_env.sh"
+          python3 "$adapter/adapt-engine.py" "$work/source/engine" "$work/evidence"
+          emcmake cmake -S "$work/source/engine" -B "$work/build-engine" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE='-O2 -DNDEBUG' -DCMAKE_CXX_FLAGS_RELEASE='-O2 -DNDEBUG' -DBUILD_PACKAGE=OFF -DDEV_BUILD=OFF -DOXCE_DEPS="$work/deps" -DOPENXCOM_VERSION_GIT='-wasm-stock-668880bb' > .out/cedar-r3-producer/configure.log 2>&1
+          python3 rdte/cedar/r3/capture-producer.py "$work/build-engine" .out/cedar-r3-producer "$(command -v emcc)"
+          cp "$work/evidence/compiler.txt" "$work/evidence/engine-platform-adapter.json" .out/cedar-r3-producer/
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-r3-producer-capture
+          path: .out/cedar-r3-producer/
+          retention-days: 30

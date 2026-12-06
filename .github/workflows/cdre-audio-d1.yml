@@ -1,0 +1,107 @@
+name: CDRE D1 audio driver qualification
+on:
+  push:
+    branches: [rdte/cdre-audio-d1-20261206]
+    paths: ['.github/workflows/cdre-audio-d1.yml']
+permissions:
+  contents: read
+jobs:
+  audio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - name: Driver selection and actual browser audio controls
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/d1"
+          cat > rdte/cedar/audio-d1/exercise-generated.mjs <<'JS'
+          import {chromium,firefox,webkit} from 'playwright';
+          import {createServer} from 'node:http';
+          import {readFile,writeFile} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          import {selectAudio} from './driver.mjs';
+          const bytes=await readFile(new URL('./driver.mjs',import.meta.url));
+          const digest=createHash('sha256').update(bytes).digest('hex');
+          const manifest={schema:1,release:'d1:'+digest,artifacts:[{id:'audio-module',url:'driver.mjs',sha256:digest,size:bytes.length}],components:[{id:'audio',requires:[],artifacts:['audio-module']}],profiles:[{id:'audio.worklet',job:'cdre.audio',requires:['audio.context','audio.worklet'],roots:['audio']},{id:'audio.standard',job:'cdre.audio',requires:['audio.context'],roots:['audio']}]};
+          const admission={release:manifest.release,profiles:['audio.worklet','audio.standard']};
+          assert.equal(selectAudio(manifest,admission,['audio.context']).profile,'audio.standard');
+          assert.throws(()=>selectAudio(manifest,admission,['audio.context'],'audio.worklet'));
+          assert.throws(()=>selectAudio(manifest,{...admission,profiles:[]},['audio.context']));
+          assert.throws(()=>selectAudio(manifest,{...admission,release:'wrong'},['audio.context']));
+          const core=await readFile(new URL('../core.mjs',import.meta.url));
+          const server=createServer((req,res)=>{
+            if(req.url==='/core.mjs'||req.url==='/audio-d1/driver.mjs'){res.writeHead(200,{'Content-Type':'text/javascript'});res.end(req.url==='/core.mjs'?core:bytes);return}
+            if(req.url==='/processor.js'){res.writeHead(200,{'Content-Type':'text/javascript'});res.end("class Probe extends AudioWorkletProcessor{process(i){let a=i[0]?.[0];if(a)this.port.postMessage({frames:a.length,peak:Math.max(...a.map(Math.abs))});return true}}registerProcessor('probe',Probe)");return}
+            res.writeHead(200,{'Content-Type':'text/html'});res.end('<button id="go">Activate audio</button>');
+          });
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));
+          const browser=await ({chromium,firefox,webkit}[process.env.BROWSER]).launch();
+          const evidence={browser:process.env.BROWSER,version:browser.version(),scope:'D1_CONTROL_NOT_GAME',rows:[]};
+          try{
+            for(const backend of ['standard','worklet']){
+              const context=await browser.newContext(),page=await context.newPage();
+              const row={backend};evidence.rows.push(row);
+              try{
+                await page.goto('http://127.0.0.1:'+server.address().port);
+                await page.evaluate(async({manifest,admission,backend,digest})=>{
+                  const raw=await (await fetch('/audio-d1/driver.mjs')).arrayBuffer();
+                  const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
+                  if(actual!==digest)throw Error('module digest mismatch');
+                  const m=await import('/audio-d1/driver.mjs');
+                  const d=m.detectAudio(),caps=[...(d.context?['audio.context']:[]),...(d.worklet?['audio.worklet']:[])];
+                  const plan=m.selectAudio(manifest,admission,caps,'audio.'+backend);
+                  globalThis.result={detected:d,selected:plan.profile,frames:0,peak:0,activation:'NOT_RUN'};
+                  document.querySelector('#go').onclick=async()=>{
+                    try{
+                      const ctx=new AudioContext(),observer=m.observe(ctx);
+                      globalThis.keep={ctx,observer};
+                      result.activation=await m.activate(ctx);
+                      if(result.activation!=='RUNNING'){result.lifecycle=observer.snapshot();return}
+                      const osc=ctx.createOscillator(),gain=ctx.createGain(),mute=ctx.createGain();
+                      gain.gain.value=.1;mute.gain.value=0;osc.connect(gain);gain.connect(ctx.destination);
+                      let node;
+                      if(backend==='worklet'){
+                        await ctx.audioWorklet.addModule('/processor.js');node=new AudioWorkletNode(ctx,'probe');
+                        node.port.onmessage=e=>{result.frames+=e.data.frames;result.peak=Math.max(result.peak,e.data.peak)};
+                      }else{
+                        node=ctx.createScriptProcessor(4096,1,1);
+                        node.onaudioprocess=e=>{const a=e.inputBuffer.getChannelData(0);result.frames+=a.length;for(const v of a)result.peak=Math.max(result.peak,Math.abs(v))};
+                      }
+                      gain.connect(node);node.connect(mute);mute.connect(ctx.destination);
+                      Object.assign(keep,{osc,gain,mute,node});osc.start();setTimeout(()=>{osc.stop();result.lifecycle=observer.snapshot()},1000);
+                    }catch(e){result.error=String(e)}
+                  };
+                },{manifest,admission,backend,digest});
+                await page.locator('#go').click();await page.waitForTimeout(3000);
+                row.result=await page.evaluate(()=>globalThis.result);
+                row.pass=row.result.activation==='RUNNING'&&row.result.frames>0&&row.result.peak>.05&&!row.result.error;
+              }catch(e){row.error=String(e);row.pass=false}
+              finally{await context.close()}
+            }
+          }finally{console.log(JSON.stringify(evidence,null,2));await writeFile(process.env.RUNNER_TEMP+'/d1/evidence.json',JSON.stringify(evidence,null,2));await browser.close();await new Promise(r=>server.close(r))}
+          if(evidence.rows.some(r=>!r.pass))process.exitCode=1;
+          JS
+          node rdte/cedar/audio-d1/exercise-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cdre-d1-${{ matrix.browser }}
+          path: ${{ runner.temp }}/d1/
+          retention-days: 30
