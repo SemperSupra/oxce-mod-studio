@@ -1,0 +1,104 @@
+name: CDRE D4 CSP delivery controls
+on:
+  pull_request:
+    paths: ['.github/workflows/cdre-csp-d4.yml']
+  push:
+    branches: [rdte/cdre-csp-d4-20261206]
+    paths: ['.github/workflows/cdre-csp-d4.yml']
+permissions:
+  contents: read
+jobs:
+  csp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - name: Restrictive CSP, SRI and verified Blob controls
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/d4"
+          cat > d4-generated.mjs <<'JS'
+          import {chromium,firefox,webkit} from 'playwright';
+          import {createServer} from 'node:http';
+          import {createHash} from 'node:crypto';
+          import {writeFile} from 'node:fs/promises';
+          const source="globalThis.driverExecutions=(globalThis.driverExecutions??0)+1;export const id='audio.standard';";
+          const digest=createHash('sha256').update(source).digest('hex');
+          const integrity='sha256-'+createHash('sha256').update(source).digest('base64');
+          const path='/objects/'+digest+'.mjs';
+          const requests=[];
+          const server=createServer((q,r)=>{
+            requests.push(q.url);
+            if(q.url===path||q.url==='/corrupt.mjs'){
+              r.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});
+              r.end(q.url===path?source:source+'globalThis.corruptExecuted=true;');return;
+            }
+            if(q.url==='/bootstrap.mjs'){
+              r.writeHead(200,{'Content-Type':'text/javascript'});
+              r.end('globalThis.ready=true;');return;
+            }
+            const blob=q.url==='/blob';
+            r.writeHead(200,{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'; script-src 'self'"+(blob?' blob:':'')+"; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'"});
+            r.end('<script type="module" src="/bootstrap.mjs"></script>');
+          });
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));
+          const browser=await ({chromium,firefox,webkit}[process.env.BROWSER]).launch();
+          const receipt={scope:'CSP_DELIVERY_CONTROL_NOT_PRODUCTION_TRUST',browser:browser.version(),rows:[]};
+          try{
+            for(const [name,policy,method,expected] of [
+              ['strict-blob-denied','strict','blob',false],
+              ['explicit-blob-allowed','blob','blob',true],
+              ['strict-sri-valid','strict','sri',true],
+              ['strict-sri-corrupt','strict','corrupt',false],
+              ['strict-same-origin-import','strict','direct',true]]){
+              const p=await browser.newPage();
+              try{
+                await p.goto('http://127.0.0.1:'+server.address().port+'/'+policy);
+                await p.waitForFunction(()=>globalThis.ready===true);
+                const row=await p.evaluate(async({name,method,path,digest,integrity,expected})=>{
+                  const violations=[];document.addEventListener('securitypolicyviolation',e=>violations.push({directive:e.violatedDirective,blocked:e.blockedURI}));
+                  let loaded=false,error=null;
+                  try{
+                    if(method==='blob'){
+                      const bytes=await(await fetch(path)).arrayBuffer();
+                      const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+                      if(sha!==digest)throw Error('digest mismatch');
+                      const u=URL.createObjectURL(new Blob([bytes],{type:'text/javascript'}));
+                      try{loaded=(await import(u)).id==='audio.standard'}finally{URL.revokeObjectURL(u)}
+                    }else if(method==='direct'){loaded=(await import(path)).id==='audio.standard'}
+                    else{
+                      loaded=await new Promise(resolve=>{const s=document.createElement('script');s.type='module';s.src=method==='corrupt'?'/corrupt.mjs':path;s.integrity=integrity;s.onload=()=>resolve(true);s.onerror=()=>resolve(false);document.head.append(s)});
+                    }
+                  }catch(e){error=String(e)}
+                  await new Promise(r=>setTimeout(r,100));
+                  const executions=globalThis.driverExecutions??0;
+                  return {name,loaded,expected,executions,violations,error,pass:loaded===expected&&executions===(expected?1:0)&&!globalThis.corruptExecuted};
+                },{name,method,path,digest,integrity,expected});
+                receipt.rows.push(row);
+              }finally{await p.close()}
+            }
+          }finally{receipt.requests=requests;console.log(JSON.stringify(receipt,null,2));await writeFile(process.env.RUNNER_TEMP+'/d4/receipt.json',JSON.stringify(receipt,null,2));await browser.close();await new Promise(r=>server.close(r))}
+          if(receipt.rows.some(r=>!r.pass))process.exitCode=1;
+          JS
+          node d4-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cdre-d4-${{ matrix.browser }}
+          path: ${{ runner.temp }}/d4/
+          retention-days: 30
