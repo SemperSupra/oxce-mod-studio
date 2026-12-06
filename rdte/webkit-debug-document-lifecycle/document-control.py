@@ -36,4 +36,24 @@ control = """  const lifecycle = process.env.WEBKIT_DEBUG_DOCUMENT;
   observations.debugDocument = { ...debugDocument, originRefused: true };
   await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
 """
-target.write_text(source.replace(anchor, control + anchor), encoding="utf-8")
+source = source.replace(anchor, control + anchor)
+
+quit_before = """async function quitCampaign() {
+  await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
+  await clickNative(256, 210);"""
+quit_after = """let quitSequence = 0;
+async function quitCampaign() {
+  // Open the visible geoscape Options control and verify the resulting menu.
+  await clickNative(576, 108);
+  await waitForNativeFrame(page, 'pause', `${evidence}/quit-${++quitSequence}-pause.png`);
+  await clickNative(256, 210);"""
+assert source.count(quit_before) == 1
+source = source.replace(quit_before, quit_after)
+
+name_before = "await clickNative(320, 205); await page.keyboard.type('Web Base', { delay: 50 });"
+name_after = """await clickNative(320, 205);
+  await page.waitForTimeout(300);
+  await page.keyboard.type('Web Base', { delay: 125 });
+  await page.waitForTimeout(300);"""
+assert source.count(name_before) == 1
+target.write_text(source.replace(name_before, name_after), encoding="utf-8")
