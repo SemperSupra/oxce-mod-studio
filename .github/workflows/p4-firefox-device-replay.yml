@@ -1,0 +1,64 @@
+name: P4 actual Firefox game with qualified audio device
+on:
+  push:
+    branches: [rdte/p4-firefox-device-replay-20261206]
+    paths: ['.github/workflows/p4-firefox-device-replay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  viewport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Acquire and independently verify exact P1 public stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15984942395/zip > "$RUNNER_TEMP/stage.zip"
+          echo "326d18ec932e50f6e7c9969a4e0aa93a53d212265ddc5f38ca6d3f30592b8c28  $RUNNER_TEMP/stage.zip" | sha256sum -c
+          python3 - <<'PY'
+          import zipfile,pathlib,os,stat
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'pages-stage'
+          root.mkdir()
+          with zipfile.ZipFile(root.parent/'stage.zip') as z:
+              assert z.testzip() is None
+              assert len(z.namelist())==len(set(z.namelist()))
+              assert sum(i.file_size for i in z.infolist())<=10**9
+              for i in z.infolist():
+                  p=pathlib.PurePosixPath(i.filename)
+                  assert not p.is_absolute() and '..' not in p.parts
+                  assert not stat.S_ISLNK(i.external_attr>>16)
+              z.extractall(root)
+          PY
+          python3 rdte/pages-preview/stage.py verify "$RUNNER_TEMP/pages-stage"
+          python3 rdte/pages-preview/transform.py rdte/runtime-host/test/browser-app.mjs
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          npx playwright install --with-deps firefox
+          sudo apt-get install -y pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=cdre_test
+          pactl set-default-sink cdre_test
+          pactl list short sinks
+      - name: Actual Firefox game with default browser policy
+        env:
+          PWA_DIRECTORY: ${{ runner.temp }}/pages-stage/preview
+          EVIDENCE_DIR: ${{ runner.temp }}/p4-evidence
+          PWA_BROWSER: firefox
+          PWA_PATH_PREFIX: /oxce-mod-studio/preview/
+        run: node rdte/runtime-host/test/browser-pages-path-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: p4-firefox-actual
+          path: ${{ runner.temp }}/p4-evidence/
+          retention-days: 30
+          if-no-files-found: warn
