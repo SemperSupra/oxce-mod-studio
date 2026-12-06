@@ -1,5 +1,7 @@
 name: P4 actual Firefox game with qualified audio device
 on:
+  pull_request:
+    paths: ['.github/workflows/p4-firefox-device-replay.yml']
   push:
     branches: [rdte/p4-firefox-device-replay-20261206]
     paths: ['.github/workflows/p4-firefox-device-replay.yml']
