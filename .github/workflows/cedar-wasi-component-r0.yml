@@ -1,0 +1,136 @@
+name: Cedar WASI and Component Model R0
+on:
+  pull_request:
+    paths:
+      - 'rdte/cedar/wasi-r0/**'
+      - '.github/workflows/cedar-wasi-component-r0.yml'
+permissions:
+  contents: read
+jobs:
+  wasi-preview2:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - name: Pin and verify upstream Wasmtime and wasm-tools executables
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-wasi-r0 "$RUNNER_TEMP/tools"
+          curl -fsSL --proto '=https' --tlsv1.2 https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.11/wasmtime-v48.0.11-x86_64-linux.tar.xz -o "$RUNNER_TEMP/wasmtime.tar.xz"
+          printf '%s  %s\n' 662d75719d9619feb70f4b365592c195dc9f62adf9707d4c7f10b0feac938192 "$RUNNER_TEMP/wasmtime.tar.xz" | sha256sum -c -
+          curl -fsSL --proto '=https' --tlsv1.2 https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz -o "$RUNNER_TEMP/wasm-tools.tar.gz"
+          printf '%s  %s\n' cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1 "$RUNNER_TEMP/wasm-tools.tar.gz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/wasmtime.tar.xz" -C "$RUNNER_TEMP/tools"
+          tar -xzf "$RUNNER_TEMP/wasm-tools.tar.gz" -C "$RUNNER_TEMP/tools"
+          find "$RUNNER_TEMP/tools" -type f -name wasmtime -exec cp {} "$RUNNER_TEMP/tools/wasmtime" \;
+          find "$RUNNER_TEMP/tools" -type f -name wasm-tools -exec cp {} "$RUNNER_TEMP/tools/wasm-tools" \;
+          chmod +x "$RUNNER_TEMP/tools/wasmtime" "$RUNNER_TEMP/tools/wasm-tools"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/tools/wasmtime" --version | tee .out/cedar-wasi-r0/wasmtime-version.txt
+          "$RUNNER_TEMP/tools/wasm-tools" --version | tee .out/cedar-wasi-r0/wasm-tools-version.txt
+      - name: Compile real original Rust WASI Preview2 command
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.90.0 --profile minimal
+          rustup target add wasm32-wasip2 --toolchain 1.90.0
+          rustc +1.90.0 -Vv > .out/cedar-wasi-r0/rustc-version.txt
+          mkdir -p "$RUNNER_TEMP/command-dist/bin" "$RUNNER_TEMP/command-dist/interfaces"
+          rustc +1.90.0 --edition 2021 -O --target wasm32-wasip2 rdte/cedar/wasi-r0/command.rs -o "$RUNNER_TEMP/command-dist/bin/cedar-command.wasm"
+          cp rdte/cedar/wasi-r0/LICENSE "$RUNNER_TEMP/command-dist/LICENSE"
+          wasm-tools validate "$RUNNER_TEMP/command-dist/bin/cedar-command.wasm"
+          wasm-tools component wit "$RUNNER_TEMP/command-dist/bin/cedar-command.wasm" > "$RUNNER_TEMP/command-dist/interfaces/wasi-command.wit"
+          grep -q 'wasi:cli' "$RUNNER_TEMP/command-dist/interfaces/wasi-command.wit"
+      - name: Build exact Cedar Blueprint, refuse incompatible profiles and materialize
+        run: |
+          set -euo pipefail
+          node rdte/cedar/wasi-r0/compose.mjs wasi-cli "$RUNNER_TEMP/command-dist" "$RUNNER_TEMP/command-evidence"
+          cp "$RUNNER_TEMP/command-evidence/receipt.json" .out/cedar-wasi-r0/
+          cp "$RUNNER_TEMP/command-evidence/component-blueprint.json" .out/cedar-wasi-r0/
+          sha256sum "$RUNNER_TEMP/command-evidence/restored/bin/cedar-command.wasm" | tee .out/cedar-wasi-r0/component-sha.txt
+      - name: Actual Wasmtime execution and sandbox permissions
+        run: |
+          set -euo pipefail
+          binary="$RUNNER_TEMP/command-evidence/restored/bin/cedar-command.wasm"
+          mkdir -p "$RUNNER_TEMP/admitted"
+          printf 'allowed-resource\n' > "$RUNNER_TEMP/admitted/admitted.txt"
+          test "$(wasmtime run "$binary" compute)" = cedar-rust-compute:232
+          (cd "$RUNNER_TEMP/admitted"; if wasmtime run "$binary" read > no-access.log 2>&1; then echo 'Unadmitted filesystem accessed' >&2; exit 1; fi)
+          (cd "$RUNNER_TEMP/admitted"; test "$(wasmtime run --dir . "$binary" read)" = cedar-rust-file:allowed-resource)
+          (cd "$RUNNER_TEMP/admitted"; if CEDAR_WASI_TEST=hidden wasmtime run "$binary" env > no-env.log 2>&1; then echo 'Unadmitted environment leaked' >&2; exit 1; fi)
+          test "$(wasmtime run --env CEDAR_WASI_TEST=admitted "$binary" env)" = cedar-rust-env:admitted
+          cp "$RUNNER_TEMP/admitted/no-access.log" "$RUNNER_TEMP/admitted/no-env.log" .out/cedar-wasi-r0/
+          printf 'PASS\n' > .out/cedar-wasi-r0/result.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-wasip2-command-evidence
+          path: .out/cedar-wasi-r0/
+          retention-days: 30
+  wit-browser:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - name: Install pinned WASM tools and native component runtime
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-wit-r0 "$RUNNER_TEMP/tools"
+          curl -fsSL --proto '=https' --tlsv1.2 https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.11/wasmtime-v48.0.11-x86_64-linux.tar.xz -o "$RUNNER_TEMP/wasmtime.tar.xz"
+          printf '%s  %s\n' 662d75719d9619feb70f4b365592c195dc9f62adf9707d4c7f10b0feac938192 "$RUNNER_TEMP/wasmtime.tar.xz" | sha256sum -c -
+          curl -fsSL --proto '=https' --tlsv1.2 https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz -o "$RUNNER_TEMP/wasm-tools.tar.gz"
+          printf '%s  %s\n' cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1 "$RUNNER_TEMP/wasm-tools.tar.gz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/wasmtime.tar.xz" -C "$RUNNER_TEMP/tools"
+          tar -xzf "$RUNNER_TEMP/wasm-tools.tar.gz" -C "$RUNNER_TEMP/tools"
+          find "$RUNNER_TEMP/tools" -type f -name wasmtime -exec cp {} "$RUNNER_TEMP/tools/wasmtime" \;
+          find "$RUNNER_TEMP/tools" -type f -name wasm-tools -exec cp {} "$RUNNER_TEMP/tools/wasm-tools" \;
+          chmod +x "$RUNNER_TEMP/tools/wasmtime" "$RUNNER_TEMP/tools/wasm-tools"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: Build actual typed WIT component and Jco browser output
+        run: |
+          set -euo pipefail
+          (cd rdte/cedar/wasi-r0 && npm install --no-audit --no-fund --package-lock=false)
+          (cd rdte/cedar/wasi-r0 && npm ls --all --json > "$GITHUB_WORKSPACE/.out/cedar-wit-r0/npm-tree.json")
+          mkdir -p "$RUNNER_TEMP/typed-dist/component" "$RUNNER_TEMP/typed-dist/interfaces"
+          node rdte/cedar/wasi-r0/componentize.mjs rdte/cedar/wasi-r0/operations.mjs rdte/cedar/wasi-r0/operations.wit "$RUNNER_TEMP/typed-dist/component/cedar-math.wasm"
+          wasm-tools validate "$RUNNER_TEMP/typed-dist/component/cedar-math.wasm"
+          wasm-tools component wit "$RUNNER_TEMP/typed-dist/component/cedar-math.wasm" > "$RUNNER_TEMP/typed-dist/interfaces/cedar-math.wit"
+          cp rdte/cedar/wasi-r0/LICENSE "$RUNNER_TEMP/typed-dist/LICENSE"
+          cp rdte/cedar/wasi-r0/index.html "$RUNNER_TEMP/typed-dist/index.html"
+          rdte/cedar/wasi-r0/node_modules/.bin/jco transpile "$RUNNER_TEMP/typed-dist/component/cedar-math.wasm" -o "$RUNNER_TEMP/typed-dist/web" --name math --no-namespaced-exports
+          cp "$RUNNER_TEMP/typed-dist/interfaces/cedar-math.wit" .out/cedar-wit-r0/
+      - name: Cedar package and actual Wasmtime, Node and Chromium execution
+        run: |
+          set -euo pipefail
+          node rdte/cedar/wasi-r0/compose.mjs typed-component "$RUNNER_TEMP/typed-dist" "$RUNNER_TEMP/typed-evidence"
+          cp "$RUNNER_TEMP/typed-evidence/receipt.json" "$RUNNER_TEMP/typed-evidence/component-blueprint.json" .out/cedar-wit-r0/
+          binary="$RUNNER_TEMP/typed-evidence/restored/component/cedar-math.wasm"
+          wasmtime run --invoke 'add(20, 22)' "$binary" | tee .out/cedar-wit-r0/wasmtime-add.txt
+          grep -q '42' .out/cedar-wit-r0/wasmtime-add.txt
+          wasmtime run --invoke 'greet("Cedar")' "$binary" | tee .out/cedar-wit-r0/wasmtime-greet.txt
+          grep -q 'Hello, Cedar!' .out/cedar-wit-r0/wasmtime-greet.txt
+          export CHROME="$(command -v google-chrome || command -v chromium)"
+          node rdte/cedar/wasi-r0/browser-smoke.mjs "$RUNNER_TEMP/typed-evidence/restored" .out/cedar-wit-r0 | tee .out/cedar-wit-r0/browser-console.json
+          node rdte/cedar/wasi-r0/verify-node.mjs "$RUNNER_TEMP/typed-evidence/restored" .out/cedar-wit-r0 | tee .out/cedar-wit-r0/node-interop.json
+          printf 'PASS\n' > .out/cedar-wit-r0/result.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-typed-component-browser-evidence
+          path: .out/cedar-wit-r0/
+          retention-days: 30
