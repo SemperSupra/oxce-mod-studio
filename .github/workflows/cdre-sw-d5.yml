@@ -73,10 +73,11 @@ jobs:
           try{
             let p=await c.newPage();await p.goto(url);
             await p.evaluate(async()=>{await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready});
-            await p.waitForFunction(()=>navigator.serviceWorker.controller!==null);await p.close();
+            await p.waitForFunction(()=>navigator.serviceWorker.controller!==null);const anchor=p;
             for(const [name,treatment,expected] of [['valid','valid',true],['cached-outage','outage',true],['corrupt-cache','outage',false],['corrupt-origin','corrupt',false],['unadmitted','valid',false]]){
               mode=treatment;p=await c.newPage();await p.goto(url);
               const lifecycle=await p.evaluate(async()=>({before:navigator.serviceWorker.controller?.state??null,registration:(await navigator.serviceWorker.getRegistration())?.active?.state??null}));
+              receipt.lifecycle??=[];receipt.lifecycle.push({name,lifecycle});
               try{await p.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',{},{timeout:5000})}catch{
                 await p.reload();await p.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',{},{timeout:10000});lifecycle.reloaded=true;
               }
@@ -92,6 +93,7 @@ jobs:
                 return {name,loaded,expected,executions,error,pass:loaded===expected&&executions===(expected?1:0)&&!globalThis.bad};
               },{name,path,digest,expected});receipt.rows.push({...row,lifecycle});await p.close();
             }
+            await anchor.close();
           }catch(e){receipt.failure=String(e);throw e}finally{receipt.requests=requests;console.log(JSON.stringify(receipt,null,2));await writeFile(process.env.RUNNER_TEMP+'/d5/receipt.json',JSON.stringify(receipt,null,2));await browser.close();await new Promise(r=>server.close(r))}
           if(receipt.rows.some(r=>!r.pass))process.exitCode=1;
           JS
