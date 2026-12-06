@@ -39,3 +39,29 @@ translated Cedar core only after actual compatibility/maintenance evidence.
 Next integration should combine this approved native profile with M1 browser+
 WASI artifacts into one multi-target signed publication, not duplicate a
 second registry.
+
+
+## First independent OS run and root cause
+
+The first GHA 3/3 OS run compiled all four binary profiles to **identical**
+per-target SHA256 values and all three host execution/refusal jobs passed.
+However its complete generated Cabin release differed on Windows vs
+Linux/macOS. Source Git checkout on Windows converted LF to CRLF, and
+the producer included host-specific Go-version text/raw source identity
+in the packaged producer.json; this is **not** executable byte drift.
+
+Corrective treatment: use explicit LF canonicalization solely for immutable
+text source evidence and the distributed license notice. Record the actual
+raw source and full host toolchain version in the **separate CI evidence**
+console receipt, never mislabel a raw-source digest as the same across hosts.
+Keep identical native binary bytes unchanged, construct host-neutral
+producer.json and release identity, then require independent 3-OS
+same-byte producer/Blueprint/release equality via reconcile-matrix job.
+If equality fails, retain raw identities and forbid promotion. This makes
+the cross-host result a hard gate, not a narrated comparison.
+
+The existing generic Cedar CAS still does not preserve POSIX executable mode;
+the native host-adapter sets 0700 only on an independently verified, temporary
+executable copy and destroys it after running. Native process remains
+OS-authority privileged and is NOT sandboxed by Cedar; env stripping is
+only tested process configuration, not security isolation.

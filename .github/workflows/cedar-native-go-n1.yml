@@ -61,3 +61,33 @@ jobs:
           name: cedar-native-n1-${{ matrix.label }}-evidence
           path: .out/cedar-native-evidence/
           retention-days: 30
+
+  reconcile-matrix:
+    if: github.event.repository.private == false
+    needs: native-cabin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: cedar-native-n1-*-evidence
+          path: .out/cedar-native-matrix
+      - name: Independently reconcile target bytes and release across all native hosts
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-native-matrix-reconciliation
+          node rdte/cedar/native-n1/reconcile.mjs .out/cedar-native-matrix .out/cedar-native-matrix-reconciliation
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-native-n1-independent-matrix-reconciliation
+          path: .out/cedar-native-matrix-reconciliation/
+          retention-days: 30
