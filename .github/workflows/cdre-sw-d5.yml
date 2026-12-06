@@ -1,0 +1,108 @@
+name: CDRE D5 verified service worker delivery
+on:
+  pull_request:
+    paths: ['.github/workflows/cdre-sw-d5.yml']
+  push:
+    branches: [rdte/cdre-sw-d5-20261206]
+    paths: ['.github/workflows/cdre-sw-d5.yml']
+permissions:
+  contents: read
+jobs:
+  delivery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - name: Verify executable response under strict CSP
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/d5"
+          cat > d5-generated.mjs <<'JS'
+          import {chromium,firefox,webkit} from 'playwright';
+          import {createServer} from 'node:http';
+          import {createHash} from 'node:crypto';
+          import {writeFile} from 'node:fs/promises';
+          const source="globalThis.executions=(globalThis.executions??0)+1;export const id='audio.standard';";
+          const digest=createHash('sha256').update(source).digest('hex');
+          const path='/drivers/'+digest+'.mjs';
+          let mode='valid';const requests=[];
+          const sw=`const path=${JSON.stringify(path)},digest=${JSON.stringify(digest)};
+          const cacheName='d5-'+digest;
+          const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
+          self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
+          self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+          self.addEventListener('fetch',e=>{
+            const u=new URL(e.request.url);
+            if(u.origin!==self.location.origin)return;
+            if(e.request.mode==='navigate'){e.respondWith(fetch(e.request));return}
+            if(!u.pathname.startsWith('/drivers/'))return;
+            e.respondWith((async()=>{
+              if(u.pathname!==path||u.search||e.request.method!=='GET')return new Response('unadmitted',{status:403});
+              const c=await caches.open(cacheName);let r=await c.match(path);
+              if(!r){try{r=await fetch(path,{cache:'no-store',redirect:'error'})}catch{return new Response('unavailable',{status:503})}}
+              if(!r.ok)return new Response('unavailable',{status:503});
+              const bytes=await r.arrayBuffer();
+              if(await sha(bytes)!==digest){await c.delete(path);return new Response('corrupt',{status:409})}
+              const verified=new Response(bytes,{headers:{'Content-Type':'text/javascript','X-Content-Type-Options':'nosniff'}});
+              await c.put(path,verified.clone());return verified;
+            })());
+          });`;
+          const server=createServer((q,r)=>{
+            requests.push({url:q.url,mode});
+            if(q.url==='/sw.js'){r.writeHead(200,{'Content-Type':'text/javascript'});r.end(sw);return}
+            if(q.url===path){r.writeHead(mode==='outage'?503:200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});r.end(mode==='valid'?source:mode==='corrupt'?source+'globalThis.bad=true;':'unavailable');return}
+            r.writeHead(200,{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'"});r.end('<main>strict fixture</main>');
+          });
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));
+          const browser=await ({chromium,firefox,webkit}[process.env.BROWSER]).launch();
+          const c=await browser.newContext(),receipt={scope:'D5_FIXTURE_NOT_SIGNED_CABIN',browser:browser.version(),rows:[]};
+          const url='http://127.0.0.1:'+server.address().port;
+          try{
+            let p=await c.newPage();await p.goto(url);
+            await p.evaluate(async()=>{await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready});
+            await p.waitForFunction(()=>navigator.serviceWorker.controller!==null);const anchor=p;
+            for(const [name,treatment,expected] of [['valid','valid',true],['cached-outage','outage',true],['corrupt-cache','outage',false],['corrupt-origin','corrupt',false],['unadmitted','valid',false]]){
+              mode=treatment;p=await c.newPage();await p.goto(url);
+              const lifecycle=await p.evaluate(async()=>({before:navigator.serviceWorker.controller?.state??null,registration:(await navigator.serviceWorker.getRegistration())?.active?.state??null}));
+              receipt.lifecycle??=[];receipt.lifecycle.push({name,lifecycle});
+              try{await p.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',{},{timeout:5000})}catch{
+                await p.reload();await p.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',{},{timeout:10000});lifecycle.reloaded=true;
+              }
+              lifecycle.after=await p.evaluate(()=>navigator.serviceWorker.controller?.state??null);
+              const row=await p.evaluate(async({name,path,digest,expected})=>{
+                if(!navigator.serviceWorker.controller)throw Error('no controller');
+                const cache=await caches.open('d5-'+digest);
+                if(name==='corrupt-cache')await cache.put(path,new Response('globalThis.bad=true;',{headers:{'Content-Type':'text/javascript'}}));
+                if(name==='corrupt-origin')await cache.delete(path);
+                let loaded=false,error=null;
+                try{loaded=(await import(name==='unadmitted'?'/drivers/unknown.mjs':path)).id==='audio.standard'}catch(e){error=String(e)}
+                const executions=globalThis.executions??0;
+                return {name,loaded,expected,executions,error,pass:loaded===expected&&executions===(expected?1:0)&&!globalThis.bad};
+              },{name,path,digest,expected});receipt.rows.push({...row,lifecycle});await p.close();
+            }
+            await anchor.close();
+          }catch(e){receipt.failure=String(e);throw e}finally{receipt.requests=requests;console.log(JSON.stringify(receipt,null,2));await writeFile(process.env.RUNNER_TEMP+'/d5/receipt.json',JSON.stringify(receipt,null,2));await browser.close();await new Promise(r=>server.close(r))}
+          if(receipt.rows.some(r=>!r.pass))process.exitCode=1;
+          JS
+          node d5-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cdre-d5-${{ matrix.browser }}
+          path: ${{ runner.temp }}/d5/
+          retention-days: 30
