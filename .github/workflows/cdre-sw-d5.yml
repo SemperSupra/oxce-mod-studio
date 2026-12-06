@@ -48,7 +48,9 @@ jobs:
           self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
           self.addEventListener('fetch',e=>{
             const u=new URL(e.request.url);
-            if(u.origin!==self.location.origin||!u.pathname.startsWith('/drivers/'))return;
+            if(u.origin!==self.location.origin)return;
+            if(e.request.mode==='navigate'){e.respondWith(fetch(e.request));return}
+            if(!u.pathname.startsWith('/drivers/'))return;
             e.respondWith((async()=>{
               if(u.pathname!==path||u.search||e.request.method!=='GET')return new Response('unadmitted',{status:403});
               const c=await caches.open(cacheName);let r=await c.match(path);
