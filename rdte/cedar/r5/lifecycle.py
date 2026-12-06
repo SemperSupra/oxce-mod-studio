@@ -165,9 +165,12 @@ try:
     case('worker-stop-and-restart-preserves-release',restart)
     def metadata(row):
         key=url+'/a/__r1_manifest__'
-        assert delete_cached(p,key)
+        # Prevent another controlled tab from refetching the metadata between
+        # eviction and the offline fault. Verify custody after deletion.
         context.set_offline(True)
         try:
+            assert delete_cached(p,key)
+            assert state(p)['stores'][0]['control']==0
             denied=access(p,'./app.mjs',False)
             assert not denied.get('ok',False)
         finally:context.set_offline(False)
@@ -178,9 +181,10 @@ try:
     case('metadata-eviction-offline-refusal-online-repair',metadata)
     def object_case(row):
         key=url+'/a/__objects__/'+items['app.mjs']['sha256']
-        assert tamper_cached(p,key)==items['app.mjs']['size']
         context.set_offline(True)
-        try:denied=access(p,'./app.mjs',False)
+        try:
+            assert tamper_cached(p,key)==items['app.mjs']['size']
+            denied=access(p,'./app.mjs',False)
         finally:context.set_offline(False)
         assert not denied.get('ok',False)
         recovered=access(p,'./app.mjs')
