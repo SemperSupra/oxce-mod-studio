@@ -105,7 +105,9 @@ jobs:
           set -euo pipefail
           node --experimental-vm-modules rdte/cedar/check-cdre-boundary.mjs "$RUNNER_TEMP/progressive-workshop" | tee "$RUNNER_TEMP/workshop-evidence/cedar/cdre-boundary.json"
       - name: Interrupt the actual required stock WASM then retry and reopen offline
-        run: python3 rdte/progressive-delivery/real-recovery.py "$RUNNER_TEMP/progressive-workshop" "$RUNNER_TEMP/workshop-evidence/interruption" "$CHROME" .out/host/rdte/runtime-host/test/workshop-browser.py
+        run: |
+          node rdte/cedar/r4/adapt-recovery.mjs rdte/progressive-delivery/real-recovery.py "$RUNNER_TEMP/r4-recovery.py"
+          python3 "$RUNNER_TEMP/r4-recovery.py" "$RUNNER_TEMP/progressive-workshop" "$RUNNER_TEMP/workshop-evidence/interruption" "$CHROME" .out/host/rdte/runtime-host/test/workshop-browser.py
       - name: Select stock and ModLab, preserve campaign and validate offline
         env:
           PWA_DIRECTORY: ${{ runner.temp }}/progressive-workshop

@@ -29,3 +29,10 @@ multi-tab activation/rollback or physical memory benchmark. No signed release
 discovery. Treat any MIME/header incompatibility in another host as an
 unqualified environment, not authorization to skip validation. Do not merge
 into the production worker without separate compatibility/security review.
+
+The first R4 CI run retained an original malformed generator failure and the
+second reached the injected WASM interruption/retry but the older original
+recovery oracle checked the now-invalid URL cache key. The test-only adapter
+pins its exact source blob and changes only the cache lookup target to the
+digest key. All original corruption, partial-transfer, offline, game and
+trace assertions remain. Neither failure is erased from the history.
