@@ -1,7 +1,7 @@
 /* Contract tests only. Test doubles below are not engine or gameplay evidence. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sha256, fileTreeHash, prepareRuntime, relativePath, verifyFiles,
+import { requireCurrentBuild, sha256, fileTreeHash, prepareRuntime, relativePath, verifyFiles,
   inspectCompileTrace, createRuntimeSession, loadEngineFactory, engineResourceTreeIdentity, offlineStatus } from '../runtime-host.mjs';
 
 const encode = value => new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value));
@@ -57,6 +57,24 @@ test('unbuilt edits cannot launch an old generated artifact', async () => {
   input.snapshot.files[1] = await file(input.snapshot.files[1].path, 'placeholder: changed');
   input.snapshot.treeSha256 = await fileTreeHash(input.snapshot.files); input.snapshot.generation++;
   await assert.rejects(prepareRuntime(input), hasCode('STALE_BUILD'));
+});
+
+test('early preflight distinguishes stale generation from a changed tree without granting byte acceptance', async () => {
+  const input = await fixture();
+  assert.doesNotThrow(() => requireCurrentBuild(input.snapshot, input.build));
+  input.snapshot.generation = 2;
+  assert.throws(() => requireCurrentBuild(input.snapshot, input.build), e =>
+    e.code === 'STALE_BUILD' && /Source bytes match/.test(e.message) && /Build generation: 0; saved generation: 2/.test(e.message));
+  await assert.rejects(prepareRuntime(input), hasCode('STALE_BUILD'));
+  input.snapshot.treeSha256 = 'f'.repeat(64);
+  assert.throws(() => requireCurrentBuild(input.snapshot, input.build), e =>
+    e.code === 'STALE_BUILD' && /revision or content differs/.test(e.message));
+  input.build.projectId = 'wrong-project';
+  assert.throws(() => requireCurrentBuild(input.snapshot, input.build), hasCode('BUILD'));
+  const forged = await fixture();
+  forged.snapshot.files[1].bytes[0] ^= 1;
+  assert.doesNotThrow(() => requireCurrentBuild(forged.snapshot, forged.build));
+  await assert.rejects(prepareRuntime(forged), hasCode('HASH'));
 });
 
 test('a fresh build of an edited generation can launch without resetting its identity', async () => {

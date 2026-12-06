@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-import { prepareRuntime, createRuntimeSession, loadEngineFactory, sha256, relativePath, offlineStatus } from './runtime-host.mjs';
+import { requireCurrentBuild, prepareRuntime, createRuntimeSession, loadEngineFactory, sha256, relativePath, offlineStatus } from './runtime-host.mjs';
 import { readLaunchIntent, requireLaunchBinding, validLaunchProbe, answerLaunchProbe } from './studio-launch-contract.mjs';
 import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } from './workspace/index.mjs';
 import { openIndexedStore } from './workspace/indexeddb.mjs';
@@ -172,6 +172,13 @@ async function prepare(engineId, requestedMode) {
   if (isBusy() || !launchReady || launchIntent && launchIntent.mode !== requestedMode) return;
   clearError(); preparing = true; mode = requestedMode; controls();
   try {
+    // Refuse an obsolete build before acquiring engine data or discarding
+    // the previous session's evidence. This snapshot is verified again by
+    // prepareRuntime before any new runtime can be created.
+    const snapshot = await workspace.snapshot();
+    await requireLaunchBinding(launchIntent, snapshot, mode);
+    await requireLaunchBinding(launchIntent, sourceManifest, mode);
+    requireCurrentBuild(snapshot, build);
     selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
     output.length = 0; $('log').textContent = '';
     preferenceNamespace = `settings.${engineId}.${selectedSaveId}`; preferenceConflict = false;
@@ -183,9 +190,6 @@ async function prepare(engineId, requestedMode) {
     const entry = release.engines.find(item => item.id === engineId);
     const engineBase = new URL('./', localURL(entry.manifest.url));
     const engine = await checkedJSON(entry.manifest);
-    const snapshot = await workspace.snapshot();
-    await requireLaunchBinding(launchIntent, snapshot, mode);
-    await requireLaunchBinding(launchIntent, sourceManifest, mode);
     const saves = await selectedSaves(selectedSaveId);
     sessionHashes = new Map(saves.map(file => [file.path, file.sha256]));
     const resources = await hydrate(engine.resources, engineBase);
@@ -216,7 +220,11 @@ async function prepare(engineId, requestedMode) {
       } else status(mode === 'validate' ? 'Validation complete. The engine loaded the project successfully.' : 'Session ended. Your saved games are kept in this browser.');
       finalizing = false; controls();
     }).catch(showError);
-  } catch (error) { finalizing = false; status('The project could not be started.'); showError(error); }
+  } catch (error) {
+    finalizing = false;
+    status(error?.code === 'STALE_BUILD' ? 'Rebuild required. No new game session was started.' : 'The project could not be started.');
+    showError(error);
+  }
   finally { preparing = false; controls(); }
 }
 

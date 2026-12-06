@@ -164,6 +164,30 @@ export function readProject(bytes) {
   return project;
 }
 
+/** Cheap identity preflight. This does not authenticate bytes or admit a
+ * runtime: prepareRuntime still verifies source, content, receipt and engine. */
+export function requireCurrentBuild(snapshot, build) {
+  requireValue(snapshot && COMMIT.test(snapshot.commit) && HASH.test(snapshot.treeSha256) &&
+    Number.isSafeInteger(snapshot.generation) && snapshot.generation >= 0,
+    'IDENTITY', 'An exact checkout and working-copy generation are required');
+  const sourceRepository = repository(snapshot.repository);
+  requireValue(build?.format === 'oxce-mod-studio/runtime-content/v0.1' && build.projectId === snapshot.projectId,
+    'BUILD', 'A staged-content build receipt is required');
+  const sameTree = build.source?.repository === sourceRepository && build.source.commit === snapshot.commit &&
+    build.source.treeSha256 === snapshot.treeSha256;
+  if (!sameTree || build.source.generation !== snapshot.generation) {
+    const built = Number.isSafeInteger(build.source?.generation) && build.source.generation >= 0
+      ? String(build.source.generation) : 'unknown';
+    const reason = sameTree
+      ? 'Source bytes match, but the saved working-copy generation differs.'
+      : 'The saved source revision or content differs from this build.';
+    throw new RuntimeInputError('STALE_BUILD',
+      'Source has changed since this game artifact was built; rebuild before launching. ' +
+      reason + ' Build generation: ' + built + '; saved generation: ' + snapshot.generation +
+      '. Rebuild the saved project in a trusted executor, then select its matching workshop. Existing saves are retained.');
+  }
+}
+
 /** Prepare and verify an immutable launch input before creating any runtime. */
 export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedFiles, engine, engineFiles,
   saveFiles = [], preferencesFile = null, saveId, runId, mode = 'play', allowDiagnostic = false }) {
@@ -179,11 +203,7 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
   requireValue(snapshot.projectId === project.id, 'PROJECT', 'Snapshot project identity differs from its descriptor');
   identifier(saveId); identifier(runId);
   requireValue(['play', 'debug', 'validate'].includes(mode), 'MODE', 'Unknown runtime mode');
-  requireValue(build?.format === 'oxce-mod-studio/runtime-content/v0.1' && build.projectId === project.id,
-    'BUILD', 'A staged-content build receipt is required');
-  requireValue(build.source?.repository === sourceRepository && build.source.commit === snapshot.commit &&
-    build.source.treeSha256 === treeSha256 && build.source.generation === snapshot.generation,
-    'STALE_BUILD', 'Source has changed since this game artifact was built; rebuild before launching');
+  requireCurrentBuild(snapshot, build);
   requireValue(build.projectSha256 === descriptor.sha256, 'BUILD', 'Project descriptor differs from the built descriptor');
   const receiptBytes = bytesOf(pipelineReceipt);
   requireValue(await sha256(receiptBytes) === build.pipeline?.receiptSha256, 'HASH', 'Pipeline receipt digest mismatch');
