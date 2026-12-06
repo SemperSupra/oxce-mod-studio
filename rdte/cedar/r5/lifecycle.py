@@ -110,7 +110,12 @@ def tamper_cached(page,target):
 def await_launcher(page,address):
     page.goto(address,wait_until='load')
     expect(page.locator('#project-name')).to_have_text('Signal Frontier',timeout=90000)
-    page.wait_for_function("navigator.serviceWorker.controller?.state==='activated'",timeout=90000)
+    # Playwright.wait_for_function internally invokes eval, which the actual
+    # application CSP forbids. Direct DevTools evaluations respect product CSP.
+    for _ in range(240):
+        if page.evaluate("() => navigator.serviceWorker.controller?.state === 'activated'"):break
+        page.wait_for_timeout(250)
+    else:raise AssertionError('Service worker never activated')
     expect(page.locator('#offline-state')).to_contain_text('Launcher cached',timeout=90000)
 
 try:
