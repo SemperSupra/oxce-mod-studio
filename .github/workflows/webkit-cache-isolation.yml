@@ -1,0 +1,37 @@
+name: WebKit CacheStorage isolation
+on:
+  pull_request:
+    paths:
+      - 'rdte/webkit-cache-isolation/**'
+      - '.github/workflows/webkit-cache-isolation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - working-directory: rdte/cedar-t2-hosted-restart
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps webkit
+      - run: |
+          set -euo pipefail
+          export NODE_PATH="$GITHUB_WORKSPACE/rdte/cedar-t2-hosted-restart/node_modules"
+          mkdir -p "$RUNNER_TEMP/cache-evidence"
+          timeout 90s node rdte/webkit-cache-isolation/webkit-cache.cjs "$RUNNER_TEMP/cache-profile" | tee "$RUNNER_TEMP/cache-evidence/result.json"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: webkit-cache-isolation
+          path: ${{ runner.temp }}/cache-evidence/
+          retention-days: 30
