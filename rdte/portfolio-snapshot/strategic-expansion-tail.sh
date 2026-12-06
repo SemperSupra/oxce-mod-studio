@@ -238,3 +238,34 @@ receipt={'scope':'NATIVE_STOCK_640x400_TRANSFER_CORE','rows':rows,'pixel_gate':'
 (p/'transfer-contrast-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
 print(json.dumps(receipt))
 PY
+
+# R8: independently qualify the narrow pointer-state rail. The existing
+# native glyph oracle and all six unedited gameplay saves remain mandatory.
+python3 - "$evidence" <<'PY'
+import collections,json,pathlib,subprocess,sys
+p=pathlib.Path(sys.argv[1])
+def crop(name,geometry):
+    data=subprocess.check_output(['convert',str(p/(name+'.png')),'-crop',geometry,'+repage','-depth','8','rgb:-'])
+    return collections.Counter(zip(data[::3],data[1::3],data[2::3]))
+def lum(rgb):
+    c=[v/255 for v in rgb]
+    c=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in c]
+    return sum(a*b for a,b in zip(c,(.2126,.7152,.0722)))
+def ratio(a,b):
+    f,g=sorted((lum(a),lum(b)))
+    return (g+.05)/(f+.05)
+normal=(16,16,16);active=(180,176,156);field=(56,72,88)
+a=crop('expansion-13-transfer-list','4x16+16+120')
+b=crop('expansion-14-selected','4x16+16+120')
+neighbor=crop('expansion-14-selected','4x16+16+104')
+assert a=={normal:64},('normal rail',a)
+assert b=={active:64},('active rail',b)
+assert neighbor=={normal:64},('neighbor rail must remain quiet',neighbor)
+assert ratio(normal,active)>=3 and ratio(active,field)>=3
+receipt={'scope':'ACTUAL_NATIVE_POINTER_HOVER_RAIL_ONLY','normal':normal,'active':active,
+         'adjacent_field':field,'normal_active':ratio(normal,active),'active_adjacent':ratio(active,field),
+         'active_pixels':64,'neighbor_unchanged':True,'native_glyph_gate':'SEE_R7_RECEIPT',
+         'keyboard_focus':'NOT_RUN','perceptual_acceptance':'NOT_RUN','physical_touch':'NOT_RUN'}
+(p/'transfer-rail-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+print(json.dumps(receipt))
+PY
