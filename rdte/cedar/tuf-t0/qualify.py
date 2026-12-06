@@ -166,17 +166,19 @@ def run() -> dict:
         # completed all operations. The reference updater is single-writer.
         # Avoid an untrusted TOFU initialization: always supply root.bootstrap.
         persistent_home = updater_root / "persistent"
-        updated = Updater(metadata_dir=str(persistent_home / "metadata"),
-                          metadata_base_url=metadata_base,
-                          target_dir=str(persistent_home / "targets"),
-                          target_base_url=target_base,
-                          bootstrap=repo.bootstrap)
-        second = refresh_and_target(updated)
+        def next_persistent_client():
+            return Updater(metadata_dir=str(persistent_home / "metadata"),
+                           metadata_base_url=metadata_base,
+                           target_dir=str(persistent_home / "targets"),
+                           target_base_url=target_base,
+                           bootstrap=repo.bootstrap)
+        second = refresh_and_target(next_persistent_client())
         require(second["release"] == v2["release"], "Signed release2 not selected")
         controls["authenticatedV2Upgrade"] = second
         repo.select(1)
         expect_refusal(controls, "olderTimestampReplayRejected",
-                       updated.refresh, BadVersionNumberError)
+                       lambda: next_persistent_client().refresh(),
+                       BadVersionNumberError)
         repo.select(2)
         # Fresh clients never inherit another test's trust root/cache state.
         stage2 = repo.stages[2]
@@ -271,21 +273,15 @@ def run() -> dict:
         # Current persistent client has last admitted timestamp2. The official
         # ngclient verifies both old-root and new-root thresholds in sequence.
         repo.select(3)
-        upgraded_root_client = Updater(
-            metadata_dir=str(persistent_home / "metadata"),
-            metadata_base_url=metadata_base,
-            target_dir=str(persistent_home / "targets"),
-            target_base_url=target_base,
-            bootstrap=repo.bootstrap,
-        )
-        third = refresh_and_target(upgraded_root_client)
+        third = refresh_and_target(next_persistent_client())
         require(third["release"] == v1["release"] and
                 third["pin"] == v1["pin"], "Signed higher-version rollback failed")
         controls["validRootThresholdRotation"] = True
         controls["newerSignedTargetCanSelectRetainedV1"] = third
         repo.select(2)
         expect_refusal(controls, "oldSignedTimestampAfterV3Rejected",
-                       upgraded_root_client.refresh, BadVersionNumberError)
+                       lambda: next_persistent_client().refresh(),
+                       BadVersionNumberError)
         controls["noPrivateSignerExport"] = True
         report["status"] = "PASS"
     except Exception as error:
