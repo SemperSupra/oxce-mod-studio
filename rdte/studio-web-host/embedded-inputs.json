@@ -19,11 +19,10 @@
     "vsixSha256": "69b7cb6f9e2d9a0f2b8e59121deafb15bb8126292704b4c5a7324f84951b6eb6"
   },
   "workshop": {
-    "artifactId": 15940289747,
-    "artifactName": "browser-toolchain-assembled-site",
-    "runId": 47540398073,
-    "sourceCommit": "7c1aa47b52c147e2bedfef5568224d60f61e1e64",
-    "runConclusion": "success",
-    "sha256": "99954a24f4e70eebfe7dd2f767d659dc45aad87cc45ae3eb09d9f88fe0f67e3f"
+    "kind": "local-rebuild",
+    "sourceCommit": "6115cced9edb0f39ad70e496f99736c8998e611e",
+    "gameArchiveSha256": "fdf2ba191e65214a3729662def1b23ff1bc756cd9598be75aeca33cc9404d337",
+    "sourceFiles": 63,
+    "generatedFiles": 98
   }
 }

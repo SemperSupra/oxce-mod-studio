@@ -12,8 +12,8 @@ import urllib.request
 
 REPO = 'SemperSupra/oxce-mod-studio'
 CODE_OSS = '661626d0e72f97806550790a98fb87116c9db825'
-GAME_SOURCE = 'd9f00356aa0e1e18935ca246ac3aa05babf3206b'
-GAME_ARCHIVE = 'ee79622513430605c5d4ee7575d60caf6300877eee43f7d2e93ff4ad67a4dd32'
+GAME_SOURCE = '6115cced9edb0f39ad70e496f99736c8998e611e'
+GAME_ARCHIVE = 'fdf2ba191e65214a3729662def1b23ff1bc756cd9598be75aeca33cc9404d337'
 YAML_VSIX = '4bba62ccda962b720dcb0829e85cf4109c94e86653dcd39fd7500c3687ad8c60'
 SHARED_ADAPTER = '0c83a0d199aeb46c89c832f983ee1c57a054e15a'
 ADAPTER_FILES = {
@@ -42,7 +42,7 @@ def git_blob(data):
     return hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\x00' + data).hexdigest()
 
 
-def main(config_file, runtime_source, studio_source, output):
+def main(config_file, runtime_source, studio_source, output, local_workshop):
     config = json.loads(config_file.read_text())
     assert config['schema'] == 1 and re.fullmatch('[a-f0-9]{40}', config['runtimeSourceCommit'])
     spec = importlib.util.spec_from_file_location('measured_artifact_reader', runtime_source / 'rdte/runtime-host/test/prepare-browser-app.py')
@@ -52,7 +52,7 @@ def main(config_file, runtime_source, studio_source, output):
     output.mkdir()
     receipts = {}
     roots = {}
-    for role in ['codeoss', 'studio', 'workshop']:
+    for role in ['codeoss', 'studio']:
         item = config[role]
         assert isinstance(item['artifactId'], int) and item['artifactId'] > 0
         assert isinstance(item['runId'], int) and item['runId'] > 0
@@ -128,8 +128,20 @@ def main(config_file, runtime_source, studio_source, output):
     for path in repository.glob('*.mjs'):
         shutil.copyfile(path, host / 'repository' / path.name)
 
+    # Reuse the existing trusted source builder and packager, not an earlier
+    # game revision. Its measured engine and workspace inputs remain pinned.
+    expected = {'kind': 'local-rebuild', 'sourceCommit': GAME_SOURCE,
+                'gameArchiveSha256': GAME_ARCHIVE, 'sourceFiles': 63,
+                'generatedFiles': 98}
+    assert config['workshop'] == expected
+    built = json.loads((local_workshop / 'assembly-inputs.json').read_text())
+    assert built == {'enginePackages': reader.ENGINE_PACKAGES,
+                     'adapterCommit': reader.ADAPTER_COMMIT,
+                     'adapterBlobs': reader.ADAPTER_BLOBS}
+    receipts['workshop'] = {'kind': 'actual-local-source-rebuild',
+                            'expected': expected, 'buildInputs': built}
     workshop = output / 'site/workshop'
-    shutil.copytree(roots['workshop'], workshop)
+    shutil.copytree(local_workshop / 'site', workshop)
     release = json.loads((workshop / 'release.json').read_text())
     assert release['format'] == 'oxce-workshop/release/v1'
     assert sorted(engine['id'] for engine in release['engines']) == ['modlab', 'stock']
@@ -145,7 +157,8 @@ def main(config_file, runtime_source, studio_source, output):
     build = json.loads(checked(release['gameBuild']))
     assert source['projectId'] == 'signal-frontier' and source['commit'] == GAME_SOURCE
     assert source['repository'] == f'https://github.com/{REPO}'
-    assert len(source['files']) == 49
+    assert len(source['files']) == 63 and len(build['files']) == 98
+    assert source['treeSha256'] == build['source']['treeSha256']
     assert build['source']['commit'] == GAME_SOURCE and build['archive']['sha256'] == GAME_ARCHIVE
     assert build['pipeline']['exitCode'] == 3 and build['pipeline']['missionSourceGate'] == 'BLOCKED'
     source_root = (workshop / release['sourceSnapshot']['url']).parent
@@ -196,6 +209,6 @@ def main(config_file, runtime_source, studio_source, output):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 5:
-        raise SystemExit('usage: embedded-assemble.py INPUTS_JSON RUNTIME_SOURCE_ROOT STUDIO_SOURCE_ROOT NEW_OUTPUT_ROOT')
+    if len(sys.argv) != 6:
+        raise SystemExit('usage: embedded-assemble.py INPUTS_JSON RUNTIME_SOURCE_ROOT STUDIO_SOURCE_ROOT NEW_OUTPUT_ROOT LOCAL_WORKSHOP_ROOT')
     main(*(Path(value).resolve() for value in sys.argv[1:]))
