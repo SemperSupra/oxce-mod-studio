@@ -124,9 +124,9 @@ jobs:
           grep -q '42' .out/cedar-wit-r0/wasmtime-add.txt
           wasmtime run --invoke 'greet("Cedar")' "$binary" | tee .out/cedar-wit-r0/wasmtime-greet.txt
           grep -q 'Hello, Cedar!' .out/cedar-wit-r0/wasmtime-greet.txt
-          node rdte/cedar/wasi-r0/verify-node.mjs "$RUNNER_TEMP/typed-evidence/restored" | tee .out/cedar-wit-r0/node-interop.json
           export CHROME="$(command -v google-chrome || command -v chromium)"
           node rdte/cedar/wasi-r0/browser-smoke.mjs "$RUNNER_TEMP/typed-evidence/restored" .out/cedar-wit-r0 | tee .out/cedar-wit-r0/browser-console.json
+          node rdte/cedar/wasi-r0/verify-node.mjs "$RUNNER_TEMP/typed-evidence/restored" .out/cedar-wit-r0 | tee .out/cedar-wit-r0/node-interop.json
           printf 'PASS\n' > .out/cedar-wit-r0/result.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
