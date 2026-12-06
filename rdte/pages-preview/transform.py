@@ -28,10 +28,12 @@ one("const url = \x60http://127.0.0.1:\x24{server.address().port}/\x60;",
 one("const browser = await chromium.launch();","const browser = await engineType.launch();")
 one("let page;", """observations.browser=browserName;observations.browserVersion=browser.version();
 observations.publicationPath=prefix;
-const outside=[];
+const outside=[],localBlobs=[];
 context.on('request',req=>{
   const u=new URL(req.url());
-  if(u.origin===new URL(url).origin&&!u.pathname.startsWith(prefix))outside.push(u.pathname);
+  // Blob URLs have the same origin, but do not perform HTTP publication-path requests.
+  if(u.protocol==='blob:'){localBlobs.push(u.href);return;}
+  if(['http:','https:'].includes(u.protocol)&&u.origin===new URL(url).origin&&!u.pathname.startsWith(prefix))outside.push(u.pathname);
 });
 let page;""")
 one("observations.offlineCacheReady = true;", """observations.offlineCacheReady = true;
@@ -39,5 +41,11 @@ one("observations.offlineCacheReady = true;", """observations.offlineCacheReady 
   assert.equal(observations.workerScope,url);""")
 one("assert.deepEqual(errors, []); observations.result = 'PASS';",
     "assert.deepEqual(outside,[]); assert.deepEqual(errors, []); observations.result = 'PASS';")
-one("observations.pageErrors = errors;", "observations.pageErrors = errors; observations.outsideScopeRequests=outside;")
+one("observations.pageErrors = errors;", """observations.pageErrors = errors; observations.outsideScopeRequests=outside;
+  observations.localBlobDownloads=localBlobs;
+  if(page&&!page.isClosed())observations.audioTapDiagnostic=await page.evaluate(()=>({
+    analyser:globalThis.__sound??null,
+    capture:globalThis.__pcm?{sampleRate:__pcm.sampleRate,frames:__pcm.frames,enabled:__pcm.enabled,chunks:__pcm.chunks.length}:null,
+    documentState:document.visibilityState
+  })).catch(error=>({observationError:String(error)}));""")
 p.with_name('browser-pages-path-generated.mjs').write_text(s)
