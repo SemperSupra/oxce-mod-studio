@@ -26,11 +26,18 @@ try{
  report.actual={stdout:r.stdout.trim(),sha256:r.artifactSha256,
   durationMs:r.durationMs,sourceExecutable:r.sourceExecutable};
  report.controls.nativeExactProfile=true;
- const noEnv=await execute({site:root,pin:prod.pin,mode:'env'});
- assert.notEqual(noEnv.status,0);
- assert.match(noEnv.stderr,/cedar-native-env-denied/);
- const yesEnv=await execute({site:root,pin:prod.pin,mode:'env',grantEnv:true});
- assert.equal(yesEnv.status,0);assert.equal(yesEnv.stdout.trim(),'cedar-native-env:admitted');
+ const existingEnv=process.env.CEDAR_NATIVE_TEST;
+ process.env.CEDAR_NATIVE_TEST='host-secret-not-admitted';
+ try{
+  const noEnv=await execute({site:root,pin:prod.pin,mode:'env'});
+  assert.notEqual(noEnv.status,0);
+  assert.match(noEnv.stderr,/cedar-native-env-denied/);
+  const yesEnv=await execute({site:root,pin:prod.pin,mode:'env',grantEnv:true});
+  assert.equal(yesEnv.status,0);assert.equal(yesEnv.stdout.trim(),'cedar-native-env:admitted');
+ }finally{
+  if(existingEnv===undefined)delete process.env.CEDAR_NATIVE_TEST;
+  else process.env.CEDAR_NATIVE_TEST=existingEnv;
+ }
  report.controls.explicitEnvAllowedButNotAmbient=true;
  await assert.rejects(execute({site:root,pin:'0'.repeat(64)}),/CABIN_BLUEPRINT_PIN_MISMATCH/);
  report.controls.wrongPinRefused=true;
