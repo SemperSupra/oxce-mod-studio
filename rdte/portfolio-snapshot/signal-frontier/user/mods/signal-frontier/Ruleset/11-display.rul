@@ -41,6 +41,11 @@ extraSprites:
     width: 320
     height: 200
     files: {0: multiplayer/sf-equipment-panel.png}
+  - type: SF_TransferPanel
+    singleImage: true
+    width: 320
+    height: 200
+    files: {0: multiplayer/sf-transfer-panel.png}
 interfaces:
   # Stock Geoscape/Battlescape music selector (default End key).
   # Use the same quiet original panel and palette as other strategic menus.
@@ -297,7 +302,7 @@ interfaces:
       color2: 138
       border: 48
   - type: transferMenu
-    backgroundImage: BACK01.SCR
+    backgroundImage: SF_TransferPanel
     palette: PAL_BASESCAPE
     elements:
     - id: palette
@@ -308,12 +313,14 @@ interfaces:
       color: 133
     - id: text
       color: 138
+    # Unqueued ivory, queued cyan, unqueued ammo amber.
+    # Quantities remain visible independent of hue.
     - id: list
-      color: 133
-      color2: 138
+      color: 15
+      color2: 31
       border: 48
     - id: ammoColor
-      color: 143
+      color: 47
     - id: errorMessage
       color: 138
     - id: errorPalette

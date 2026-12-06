@@ -18,9 +18,20 @@ func quietPanelPNG() []byte {
 // 0xBD becomes 0xB3 rather than the old saturated blue 0xE0. Preserve the
 // existing frame, title, labels and button areas, with no baked-in language.
 func equipmentPanelPNG() []byte {
+	return listPanelPNG(image.Rect(8,40,296,168))
+}
+
+// TransferItemsState uses a different stock list rectangle, 287x128
+// at (8,44). Reuse the qualified indexed panel treatment without
+// touching the shared palette, headings or controls.
+func transferPanelPNG() []byte {
+	return listPanelPNG(image.Rect(8,44,295,172))
+}
+
+func listPanelPNG(bounds image.Rectangle) []byte {
 	pixels := quietPanel(0)
-	for y := 40; y < 168; y++ {
-		for x := 8; x < 296; x++ {
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
 			pixels[y*320+x] = 0xBD
 		}
 	}
