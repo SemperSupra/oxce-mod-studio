@@ -1,0 +1,15 @@
+# CDRE browser source survey — 2026-12-06
+
+Scope: initial source-backed architectural review, not exhaustive audit. Playwright v1.56.1 browsers.json: Chromium 141.0.7390.37 build1194; Firefox142.0.1 build1495; WebKit26.0 build2215. Exact Playwright upstream config pins Firefox 361373160356d92cb5cd4d67783a3806c776ee78 and WebKit db897909f7c31d9b38793374c66427b6a4cb3dd3; Chromium source release tag 141.0.7390.37 (patch set not fully audited). Retrieved blobs below. No source copied into product.
+
+| Subsystem | Gecko | Chromium | WebKit |
+|---|---|---|---|
+| SW | dom/serviceworkers/ServiceWorkerManager.cpp 101dc1fa87c0e8582a58b0a3e45112def0a2b28d | content/browser/service_worker/service_worker_controllee_request_handler.cc a38f04dda8cb2531e53b70950ef93a81f2655f24 | Source/WebCore/workers/service/server/SWServer.cpp 5fc702eadd3ebfd34a16b9e12cec245ec635f576 |
+| Audio | dom/media/webaudio/AudioContext.cpp f86a9f331edb73607c59bf95520424cd5d105631; dom/media/GraphDriver.cpp d7f1a97cc63a40f9489f3deebce0b157d37e6e0e | third_party/blink/renderer/modules/webaudio/audio_context.cc 41e0bfcae5f8058cbeda1394973e35e5594c20bd | Source/WebCore/platform/audio/gstreamer/AudioDestinationGStreamer.cpp af3db7575ffb2c20b3f483ad7ed97e8226e44687 |
+| Graphics | dom/canvas/WebGLContext.cpp a1fd6e763985253604237e09399cdb8a0e226154 | third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc e9ac82c33411bbc9185e0eb028c3a671ec67f0cf | Source/WebCore/html/canvas/WebGLRenderingContextBase.cpp 1c05830f8047678b748e195c4e94a211e8f23e65 |
+| Storage | quota path lookup failed; follow up | content/browser/storage_partition_impl.cc 4decf82b4af51a629156f0ac2e7de6cd7b1eea87 | Source/WebKit/NetworkProcess/storage/NetworkStorageManager.cpp d11e2a87543c64c0c339620b219f05c71ded7302 |
+| WASM | js/src/wasm/WasmJS.cpp eef4b9117d93fbe9a68a91cb0cc99bcc494d0c9d | V8 exact dependency pending | Source/JavaScriptCore/wasm/js/WebAssemblyModuleRecord.cpp 590bc1325a63c29a5e016d0b6f197fdc34411d27 |
+
+Playwright Juggler TargetRegistry.js exact v1.56.1 blob5cddac6f643885e3d9ad55efc3304d3ad5bfe5ba uses contextual identity userContextId. D5 run47647178333 all three jobs SUCCESS after explicit same-origin navigation respondWith, previous anchor/reload treatments failed Firefox. Causal treatment evidence not proof of precise internal branch. D2 null sink resolves audio synthetic failure and P4 actual game CI passes.
+
+Adjustments: separate advertised/authorized/operational/verified capabilities; explicit navigation handling and per-document controller gate; distinguish audio clock/PCM/output device; graphics draw/readback/context-loss recovery; storage transaction/readback/export vs disposable cache; WASM actual validate/instantiate/execute and bounded resource probes. No UA-only routing. No security bypass. SRI alternative retained. Next independent browser capability probe fixture, exact V8 and Gecko quota/input/network/automation survey; signed Cabin integration separate. No claim of production qualification.
