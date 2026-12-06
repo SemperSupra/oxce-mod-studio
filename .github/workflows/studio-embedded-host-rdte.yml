@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 06e032a6f43784380f30bbaf277a9245ddfed69a
+          ref: 5d53d293b3a6c85b1012ca245c015c2e65b507f6
           path: .out/runtime-source
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -48,7 +48,7 @@ jobs:
           set -euo pipefail
           mkdir -p .out/embedded-evidence
           test "$(git -C .out/studio-source rev-parse HEAD)" = '2d70a8eda715b43bfbe6f57568cdd2eef75c2d89'
-          test "$(git -C .out/runtime-source rev-parse HEAD)" = '06e032a6f43784380f30bbaf277a9245ddfed69a'
+          test "$(git -C .out/runtime-source rev-parse HEAD)" = '5d53d293b3a6c85b1012ca245c015c2e65b507f6'
           git rev-parse HEAD > .out/embedded-evidence/harness-source-commit.txt
           node --version > .out/embedded-evidence/node-version.txt
           google-chrome --version > .out/embedded-evidence/browser-version.txt
