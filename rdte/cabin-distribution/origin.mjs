@@ -21,7 +21,7 @@ export function cabinPath(target){
   if(name.split('/').some(p=>!p||p==='.'||p==='..')||/[\\%?#:\u0000-\u001f\u007f]/u.test(name))return null;
   return name;
 }
-export function createCabinHandler(distribution,{outage=()=>false,phase=()=>null,observe=()=>{}}={}){
+export function createCabinHandler(distribution,{outage=()=>false,phase=()=>null,observe=()=>{},allowed=null}={}){
   const paths=new Map(distribution.plan.artifacts.map(f=>[f.url,f]));
   return async (req,res)=>{
     const name=cabinPath(req.url);
@@ -32,7 +32,7 @@ export function createCabinHandler(distribution,{outage=()=>false,phase=()=>null
     }
     if(outage()){empty(503);return;}
     if(req.method!=='GET'&&req.method!=='HEAD'){empty(405,{Allow:'GET, HEAD'});return;}
-    if(name===null||!paths.has(name)){empty(404);return;}
+    if(name===null||!paths.has(name)||(allowed&&!allowed.has(name))){empty(404);return;}
     const f=paths.get(name);row.digest=f.sha256;
     let bytes;
     try{bytes=await distribution.read(name);}
