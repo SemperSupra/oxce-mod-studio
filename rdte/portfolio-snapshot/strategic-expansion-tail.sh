@@ -210,3 +210,31 @@ receipt={'second_base':'PASS','construction_8_days':'PASS','inter_base_transfer'
 (p/'expansion-result.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt))
 PY
 echo 'strategic_expansion_and_transfer=PASS' >> "$evidence/strategic-result.txt"
+
+# R7 native transfer contrast: require the actual role-dependent glyph core
+# and background in the same captured rows used for the retained R6 baseline.
+python3 - "$evidence" <<'PY'
+import collections,json,pathlib,subprocess,sys
+p=pathlib.Path(sys.argv[1])
+def lum(rgb):
+    c=[v/255 for v in rgb]
+    c=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in c]
+    return sum(a*b for a,b in zip(c,(.2126,.7152,.0722)))
+rows=[]
+for name,bg,fg in [
+    ('expansion-13-transfer-list',(8,12,16),(248,240,212)),
+    ('expansion-14-selected',(56,72,88),(48,220,248)),
+]:
+    raw=subprocess.check_output(['convert',str(p/(name+'.png')),'-crop','328x16+22+120','+repage','-depth','8','rgb:-'])
+    assert len(raw)==328*16*3
+    counts=collections.Counter(zip(raw[::3],raw[1::3],raw[2::3]))
+    assert counts.most_common(1)[0][0]==bg,(name,'wrong background',counts.most_common(5))
+    assert counts[fg]>=100,(name,'missing actual glyph core',counts.most_common(5))
+    contrast=(lum(fg)+.05)/(lum(bg)+.05)
+    assert contrast>=4.5,(name,contrast)
+    rows.append(dict(capture=name,background=bg,foreground=fg,glyph_core_pixels=counts[fg],contrast_ratio=contrast))
+receipt={'scope':'NATIVE_STOCK_640x400_TRANSFER_CORE','rows':rows,'pixel_gate':'PASS',
+         'all_role_hover_combinations':'NOT_RUN','perceptual_acceptance':'NOT_RUN','physical_touch':'NOT_RUN'}
+(p/'transfer-contrast-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+print(json.dumps(receipt))
+PY
