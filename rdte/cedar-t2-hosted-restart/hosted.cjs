@@ -66,8 +66,27 @@ async function main() {
     try { await reopened.evaluate(() => prepare(4)); } catch (error) { refusal = String(error); }
     assert.match(refusal ?? '', /Failed to fetch|NetworkError|Load failed/i);
     assert.deepEqual(await reopened.evaluate(() => verifyStored()), afterRestart);
-    assert.deepEqual(errors, []);
     result.afterOriginShutdown = { refusal, stored: afterRestart };
+    if (engine === 'firefox') {
+      // Firefox also emits pageerror for rejected page.evaluate operations.
+      // Attribute each event once, to a refusal verified by this fixture.
+      const expected = [...result.initial.controls.map(control => ({
+        name: control.name, reason: control.reason,
+      })), {name: 'competing tab', reason: result.initial.race.refused},
+      {name: 'origin unavailable', reason: refusal}];
+      const attributed = [];
+      const unexpected = errors.filter(message => {
+        const match = expected.findIndex(control => control.reason.trimEnd().endsWith(message));
+        if (match < 0) return true;
+        const [control] = expected.splice(match, 1);
+        attributed.push({name: control.name, message});
+        return false;
+      });
+      result.attributedPageErrors = attributed;
+      assert.deepEqual(unexpected, []);
+    } else {
+      assert.deepEqual(errors, []);
+    }
     result.status = 'PASS';
   } catch (error) {
     result.status = 'FAIL';
