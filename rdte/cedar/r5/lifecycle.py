@@ -107,6 +107,12 @@ def tamper_cached(page,target):
         return bytes.length;
       }return 0;
     }""",target)
+def stop_worker(context,page):
+    cdp=context.new_cdp_session(page)
+    cdp.send('ServiceWorker.enable')
+    cdp.send('ServiceWorker.stopAllWorkers')
+    cdp.detach()
+
 def await_launcher(page,address):
     page.goto(address,wait_until='load')
     expect(page.locator('#project-name')).to_have_text('Signal Frontier',timeout=90000)
@@ -169,8 +175,10 @@ try:
         # eviction and the offline fault. Verify custody after deletion.
         context.set_offline(True)
         try:
+            stop_worker(context,p)  # discard any in-memory index handoff
             assert delete_cached(p,key)
             assert state(p)['stores'][0]['control']==0
+            stop_worker(context,p)  # prove persisted custody, not warm worker state
             denied=access(p,'./app.mjs',False)
             assert not denied.get('ok',False)
         finally:context.set_offline(False)
@@ -183,7 +191,9 @@ try:
         key=url+'/a/__objects__/'+items['app.mjs']['sha256']
         context.set_offline(True)
         try:
+            stop_worker(context,p)
             assert tamper_cached(p,key)==items['app.mjs']['size']
+            stop_worker(context,p)
             denied=access(p,'./app.mjs',False)
         finally:context.set_offline(False)
         assert not denied.get('ok',False)
