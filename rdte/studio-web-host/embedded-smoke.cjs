@@ -5,6 +5,7 @@ const path = require('node:path');
 const https = require('node:https');
 const {createHash, createPublicKey} = require('node:crypto');
 const {createRequire} = require('node:module');
+const {spawn} = require('node:child_process');
 const {pathToFileURL} = require('node:url');
 
 const output = path.resolve(process.env.STUDIO_HOST_OUTPUT);
@@ -18,10 +19,11 @@ const sha = value => createHash('sha256').update(value).digest('hex');
 const assembly = JSON.parse(fs.readFileSync(path.join(output,'embedded-assembly-receipt.json'),'utf8'));
 const site = path.join(output,'site'), workshop = path.join(site,'workshop');
 const release = JSON.parse(fs.readFileSync(path.join(workshop,'release.json'),'utf8'));
-const sourceManifest = JSON.parse(fs.readFileSync(path.join(workshop,release.sourceSnapshot.url),'utf8'));
+let sourceManifest = JSON.parse(fs.readFileSync(path.join(workshop,release.sourceSnapshot.url),'utf8'));
 const projectId = sourceManifest.projectId;
 const sourceFile = 'user/mods/signal-frontier/Ruleset/10-core.rul';
-const origin = 'https://localhost:3298', workshopUrl = origin+'/workshop/';
+const origin = 'https://localhost:3298';
+let workshopUrl = origin+'/workshop/', campaignId = 'studio-embedded-qa', expectedArchive = assembly.gameArchiveSha256;
 const cert = fs.readFileSync(process.env.STUDIO_TLS_CERT);
 const tlsPin = createHash('sha256').update(createPublicKey(cert).export({format:'der',type:'spki'})).digest('base64');
 const tls = {cert,key:fs.readFileSync(process.env.STUDIO_TLS_KEY)};
@@ -90,11 +92,11 @@ async function diagnostics(name) {
 }
 function verifyReceipt(d,variant,mode) {
   assert.deepEqual(d.receipt.engine,assembly.engineIdentities[variant]);assert.equal(d.receipt.mode,mode);
-  assert.equal(d.receipt.projectId,projectId);assert.equal(d.receipt.saveId,'studio-embedded-qa');
+  assert.equal(d.receipt.projectId,projectId);assert.equal(d.receipt.saveId,campaignId);
   assert.equal(d.receipt.source.repository,sourceManifest.repository);
   assert.equal(d.receipt.source.generation,sourceManifest.generation);assert.equal(d.receipt.sourceGate,'BLOCKED');
   assert.equal(d.receipt.source.commit,sourceManifest.commit);assert.equal(d.receipt.source.treeSha256,sourceManifest.treeSha256);
-  assert.equal(d.receipt.archiveSha256,assembly.gameArchiveSha256);assert.equal(d.exitCode,0);assert.equal(d.error,null);
+  assert.equal(d.receipt.archiveSha256,expectedArchive);assert.equal(d.exitCode,0);assert.equal(d.error,null);
 }
 function trace(d,mode) {
   assert.ok(d.trace);const checked=inspectCompileTrace(new TextEncoder().encode(d.trace),d.receipt.runId,mode);
@@ -135,7 +137,7 @@ async function launch(mode,audio=false) {
   await expect(game.locator('#open-studio')).toBeHidden();
   const selector={play:'#prepare-stock',debug:'#prepare-debug',validate:'#prepare-validate'}[mode];
   for(const s of ['#prepare-stock','#prepare-debug','#prepare-validate'])assert.equal(await game.locator(s).isDisabled(),true);
-  await game.locator('#save-id').fill('studio-embedded-qa');
+  await game.locator('#save-id').fill(campaignId);
   await game.locator('#allow-diagnostic').check();
   for(const s of ['#prepare-stock','#prepare-debug','#prepare-validate'])assert.equal(await game.locator(s).isDisabled(),s!==selector);
   if(audio)await game.evaluate(()=>{__pcm.enabled=true;});
@@ -150,6 +152,209 @@ async function prepare(mode,selector) {
 async function loadExisting(){await click(220,256);await click(200,92);await page.waitForTimeout(1500);}
 function sameCampaign(a,b){assert.deepEqual(a.bases,b.bases);assert.deepEqual(a.funds,b.funds);}
 
+// R2: actual authoring in the installed extension host. The only source
+// mutation comes from an ordinary focused Monaco paste/save. The independent
+// page is a read-only evidence observer; the trusted host builder is the
+// existing production candidate, not an in-browser generator substitute.
+async function fullSnapshot() {
+  return client.evaluate(async id=>{
+    const {openIndexedStore}=await import('/studio/repository/indexeddb.mjs');
+    const {openStoredRepository}=await import('/studio/repository/index.mjs');
+    const store=await openIndexedStore();
+    try {
+      const snap=await(await openStoredRepository({store,projectId:id})).snapshot();
+      return {...snap,files:snap.files.map(f=>{
+        let encoded='';
+        for(let i=0;i<f.bytes.length;i+=0x6000)encoded+=String.fromCharCode(...f.bytes.subarray(i,i+0x6000));
+        return {path:f.path,sha256:f.sha256,base64:btoa(encoded)};
+      })};
+    }finally{store.close();}
+  },projectId);
+}
+async function pasteSource(text) {
+  await page.bringToFront();
+  await command('workbench.action.focusActiveEditorGroup');
+  await page.waitForFunction(()=>Boolean(document.activeElement?.closest('.monaco-editor')));
+  await page.evaluate(value=>navigator.clipboard.writeText(value),text);
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Control+V');
+  await page.keyboard.press('Control+S');
+}
+async function waitSource(expected) {
+  const wanted=sha(Buffer.from(expected));
+  for(let n=0;n<200;n++) {
+    const current=await snapshot();
+    if(current.files.find(f=>f.path===sourceFile)?.sha256===wanted)return current;
+    await page.waitForTimeout(100);
+  }
+  throw Error('Actual editor save did not produce the expected exact source bytes');
+}
+async function setWorkshop(url) {
+  await command('workbench.action.openSettings2',{query:'@id:oxceModStudio.workshopUrl'});
+  const setting=page.locator('.setting-item-contents[data-key="oxceModStudio.workshopUrl"] input').first();
+  await setting.waitFor({state:'visible',timeout:30000});
+  await setting.fill(url);await setting.press('Tab');
+  await expect(setting).toHaveValue(url);await page.waitForTimeout(1000);
+  await command('workbench.action.closeActiveEditor');
+}
+async function runTrusted(script,args,name,allowed) {
+  const log=fs.openSync(path.join(evidence,name+'.log'),'wx');
+  const env={...process.env};delete env.GITHUB_TOKEN;delete env.GH_TOKEN;
+  try {
+    const code=await new Promise((resolve,reject)=>{
+      const child=spawn(process.execPath,[script,...args],{env,stdio:['ignore',log,log]});
+      child.once('error',reject);child.once('exit',(code,signal)=>signal?reject(Error(name+' '+signal)):resolve(code));
+    });
+    assert.equal(code,allowed,name+' unexpected exit; inspect preserved log');
+  }finally{fs.closeSync(log);}
+}
+async function editAndReplay(before,baselineSave) {
+  const original=await fullSnapshot();
+  assert.equal(original.treeSha256,before.treeSha256);assert.equal(original.generation,0);
+  const old=Buffer.from(original.files.find(f=>f.path===sourceFile).base64,'base64').toString('utf8');
+  assert.equal(old.split('initialFunding: 2000').length,2);
+  const changed=old.replace('initialFunding: 2000','initialFunding: 2300');
+  // Reopen the actual source editor; previous workbench panel focus is not
+  // assumed to remain on the source after the baseline game session.
+  await page.goto(origin+'/studio/?project='+projectId+'&file='+encodeURIComponent(sourceFile));
+  await page.waitForFunction(async()=>{try{return Boolean(await(await import('/studio/main.mjs')).ready);}catch{return false;}},null,{timeout:90000});
+  await page.locator('.monaco-editor .view-lines').first().waitFor({state:'visible',timeout:30000});
+  await pasteSource(changed);
+  const edited=await waitSource(changed);
+  assert.equal(edited.generation,1);assert.equal(edited.dirty,true);
+  assert.equal(edited.commit,before.commit);assert.notEqual(edited.treeSha256,before.treeSha256);
+  assert.deepEqual(edited.files.filter((f,i)=>f.sha256!==before.files[i].sha256).map(f=>f.path),[sourceFile]);
+  await screenshot('17-actual-studio-source-edited');
+  // Mandatory negative control: the actual installed command computes a new
+  // binding. The OLD workshop must decline it, without loading any runtime.
+  const refused=await command('oxceModStudio.playEmbedded');
+  assert.equal(refused.status,'panel-opened');assert.equal(refused.binding,await projectBinding(edited));
+  assert.notEqual(refused.binding,await projectBinding(sourceManifest));
+  let refusedFrame,refusedPanel;
+  for(let n=0;n<600;n++) {
+    for(const frame of page.frames()) {
+      if(frame.url().startsWith(workshopUrl))refusedFrame=frame;
+      if(await frame.locator('#launch-status').count().catch(()=>0))refusedPanel=frame;
+    }
+    if(refusedPanel&&(await refusedPanel.locator('#launch-status').innerText()).includes('Workshop refused'))break;
+    await page.waitForTimeout(100);
+  }
+  assert.ok(refusedFrame&&refusedPanel);
+  await expect(refusedPanel.locator('#launch-status')).toContainText('Workshop refused this project or mode.');
+  await expect(refusedPanel.locator('#game-workshop')).toBeHidden();
+  await expect(refusedFrame.locator('#error')).toContainText('Studio launch does not match');
+  for(const selector of ['#prepare-stock','#prepare-debug','#prepare-validate'])assert.equal(await refusedFrame.locator(selector).isDisabled(),true);
+  await expect(refusedFrame.locator('#start-runtime')).toBeHidden();
+  result.staleBuildRefusal={result:'PASS',binding:refused.binding,oldBinding:await projectBinding(sourceManifest),
+    sourceUnchanged:(await snapshot()).treeSha256===edited.treeSha256};
+  assert.ok(result.staleBuildRefusal.sourceUnchanged);
+  await screenshot('18-stale-workshop-refused');await closePanel();
+  // Read the persisted source from an independently opened page after the
+  // refusal. Never construct the edited package from the expected text.
+  const exported=await fullSnapshot();
+  assert.equal(exported.generation,1);assert.equal(exported.dirty,true);assert.equal(exported.treeSha256,edited.treeSha256);
+  assert.deepEqual(exported.files.map(f=>f.path),before.files.map(f=>f.path));
+  assert.equal(sha(JSON.stringify(exported.files.map(f=>[f.path,f.sha256]))),exported.treeSha256);
+  const out=path.join(output,'r2-authored'),project=path.join(out,'project');
+  fs.mkdirSync(project,{recursive:true});
+  for(const f of exported.files) {
+    const bytes=Buffer.from(f.base64,'base64');
+    assert.equal(sha(bytes),f.sha256);
+    const target=path.resolve(project,f.path);
+    assert.ok(target.startsWith(project+path.sep));
+    fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes,{flag:'wx'});
+  }
+  const {files:ignored,...identity}=exported;
+  const list=path.join(evidence,'edited-source-list.json'),id=path.join(evidence,'edited-snapshot-identity.json');
+  fs.writeFileSync(list,JSON.stringify(exported.files.map(f=>f.path))+'\n');
+  fs.writeFileSync(id,JSON.stringify(identity,null,2)+'\n');
+  const editReceipt=path.join(evidence,'actual-studio-edit.json');
+  fs.writeFileSync(editReceipt,JSON.stringify({before:before.treeSha256,after:edited.treeSha256,
+    generation:edited.generation,editPath:sourceFile,scope:'ACTUAL_INSTALLED_CODEOSS_RAW_EDITOR_SAVE'},null,2)+'\n');
+  const host=path.join(runtime,'rdte/runtime-host'),built=path.join(out,'built');
+  await runTrusted(path.join(host,'build-content.mjs'),['--project-root',project,'--source-list',list,
+    '--snapshot-identity',id,'--repository',before.repository,'--commit',before.commit,
+    '--out',built,'--trust-project','yes'],'r2-trusted-build',3);
+  assert.ok(!fs.existsSync(path.join(built,'pipeline/signal-frontier-mission-source.zip')));
+  const content=path.join(built,'content');
+  for(const name of ['source-snapshot.json','game-build.json'])fs.copyFileSync(path.join(content,name),path.join(evidence,'edited-'+name));
+  const compare=path.join(evidence,'edit-rebuild-result.json');
+  await runTrusted(process.env.STUDIO_EDIT_ORACLE,[process.env.STUDIO_BASE_CONTENT,content,editReceipt,compare],'r2-independent-rebuild-oracle',0);
+  const comparison=JSON.parse(fs.readFileSync(compare,'utf8'));
+  assert.equal(comparison.originalArchive,expectedArchive);
+  expectedArchive=comparison.editedArchive;
+  // Reuse already measured engine and workspace adapter directories from
+  // the actual baseline assembly. New scope, same origin and source store;
+  // never clear caches or replace a live release to get a false pass.
+  const cfg=JSON.parse(fs.readFileSync(path.join(process.env.STUDIO_BASE_WORKSHOP,'package-config.json'),'utf8'));
+  Object.assign(cfg,{contentDirectory:content,outputDirectory:path.join(site,'rebuilt')});
+  const configPath=path.join(out,'package-config.json');
+  fs.writeFileSync(configPath,JSON.stringify(cfg,null,2)+'\n');
+  await runTrusted(path.join(host,'package-app.mjs'),[configPath],'r2-package',0);
+  const newSite=cfg.outputDirectory;
+  const newRelease=JSON.parse(fs.readFileSync(path.join(newSite,'release.json'),'utf8'));
+  assert.deepEqual(newRelease.engines.map(e=>e.id).sort(),['modlab','stock']);
+  const check=e=>{
+    const bytes=fs.readFileSync(path.join(newSite,e.url));
+    assert.equal(bytes.length,e.size);assert.equal(sha(bytes),e.sha256);return JSON.parse(bytes.toString());
+  };
+  sourceManifest=check(newRelease.sourceSnapshot);const newBuild=check(newRelease.gameBuild);
+  assert.equal(sourceManifest.generation,1);assert.equal(sourceManifest.dirty,true);
+  assert.equal(sourceManifest.treeSha256,edited.treeSha256);assert.equal(newBuild.archive.sha256,expectedArchive);
+  workshopUrl=origin+'/rebuilt/';campaignId='studio-embedded-edited';
+  await setWorkshop(workshopUrl);
+  const validate=await launch('validate');await prepare('validate',validate.selector);
+  await screenshot('19-edited-modlab-validation');
+  const validated=await diagnostics('20-edited-validation');verifyReceipt(validated,'modlab','validate');
+  const checked=trace(validated,'validate');await closePanel();
+  const play=await launch('play',true);await prepare('play',play.selector);
+  await click(220,200);await click(320,82);await click(238,344);await click(320,205);
+  await page.keyboard.type('Edited Base',{delay:50});await page.keyboard.press('Enter');await page.waitForTimeout(1500);
+  const actual=await save('21-edited-stock-save');
+  assert.equal(actual.game.bases[0].name,'Edited Base');
+  assert.equal(actual.game.bases[0].facilities.length,5);assert.equal(actual.game.bases[0].soldiers.length,4);
+  assert.deepEqual(actual.game.funds,[2251980]);assert.deepEqual(actual.game.incomes,[2300000]);
+  assert.deepEqual(actual.game.expenditures,[48020]);
+  assert.equal(actual.game.funds[0]-baselineSave.game.funds[0],300000);
+  const audio=await saveCapturedAudio(game,path.join(evidence,'22-edited-stock-audio.wav'));assert.ok(audio.nonzero);
+  await screenshot('23-edited-stock-geoscape');await quit();const ended=await diagnostics('24-edited-stock-exit');verifyReceipt(ended,'stock','play');await closePanel();
+  const debug=await launch('debug');await prepare('debug',debug.selector);await loadExisting();
+  const debugSave=await save('25-edited-modlab-save');sameCampaign(actual.game,debugSave.game);
+  await quit();const debugExit=await diagnostics('26-edited-debug-exit');verifyReceipt(debugExit,'modlab','debug');const debugTrace=trace(debugExit,'debug');await closePanel();
+  // Ensure the other campaign's original save is not silently replaced.
+  const preserved=await client.evaluate(async ({id,baseId})=>{
+    const {openIndexedStore}=await import('/studio/repository/indexeddb.mjs');
+    const {openStoredRepository}=await import('/studio/repository/index.mjs');
+    const store=await openIndexedStore();
+    try {
+      const ws=await openStoredRepository({store,projectId:id});
+      const snap=await ws.snapshot();
+      const p=JSON.parse(new TextDecoder().decode(snap.files.find(f=>f.path==='modstudio.project.json').bytes));
+      return (await ws.readSave(p.state.saveNamespace+'.'+baseId,'_quick_.asav')).sha256;
+    }finally{store.close();}
+  },{id:projectId,baseId:'studio-embedded-qa'});
+  assert.equal(preserved,baselineSave.sha256);
+  // Restore source via the SAME actual editor; generation remains monotone.
+  // Restoring source bytes is not permission to reuse generation-zero build.
+  await page.goto(origin+'/studio/?project='+projectId+'&file='+encodeURIComponent(sourceFile));
+  await page.waitForFunction(async()=>{try{return Boolean(await(await import('/studio/main.mjs')).ready);}catch{return false;}},null,{timeout:90000});
+  await page.locator('.monaco-editor .view-lines').first().waitFor({state:'visible',timeout:30000});
+  await pasteSource(old);const rollback=await waitSource(old);
+  assert.equal(rollback.generation,2);assert.equal(rollback.dirty,false);
+  assert.equal(rollback.treeSha256,before.treeSha256);
+  assert.deepEqual(rollback.files.map(f=>[f.path,f.sha256]),before.files.map(f=>[f.path,f.sha256]));
+  await setWorkshop(origin+'/workshop/');
+  await screenshot('27-original-source-restored');
+  result.authoredEditRebuild='PASS';
+  result.correctiveFlywheel={scope:'DISPOSABLE_PAIRED_FUNDING_TREATMENT',baselineArchive:comparison.originalArchive,
+    editedArchive:expectedArchive,sourceDelta:comparison.sourceDelta,stagedDelta:comparison.stagedDelta,
+    baselineFunds:baselineSave.game.funds,editedFunds:actual.game.funds,editGeneration:1,
+    rollbackGeneration:2,exactSourceRestored:true,baselineSavePreserved:true,
+    actualInstalledEditor:true,staleBuildRefusal:result.staleBuildRefusal,validationTrace:checked,
+    debugTrace,editedStockSaveSha256:actual.sha256,editedModLabSaveSha256:debugSave.sha256,
+    humanAcceptance:'NOT_RUN',productionEconomyChange:false,automatedBuildService:'NOT_RUN',restoredSourceRebuild:'NOT_RUN'};
+}
+
 async function main() {
   ({installAudioCapture,saveCapturedAudio}=await import(pathToFileURL(path.join(runtime,'rdte/runtime-host/test/audio-capture.mjs'))));
   ({inspectCompileTrace}=await import(pathToFileURL(path.join(runtime,'rdte/runtime-host/runtime-host.mjs'))));
@@ -158,6 +363,7 @@ async function main() {
   browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM,headless:true,
     args:['--host-resolver-rules=MAP *.localhost 127.0.0.1','--ignore-certificate-errors-spki-list='+tlsPin]});
   context=await browser.newContext({viewport:{width:1600,height:1100},acceptDownloads:true});
+  await context.grantPermissions(['clipboard-read','clipboard-write'],{origin});
   await context.route('**/*',route=>{
     const u=new URL(route.request().url());
     if(['http:','https:'].includes(u.protocol)&&u.hostname!=='localhost'&&!u.hostname.endsWith('.localhost')) {
@@ -172,8 +378,8 @@ async function main() {
   await expect(client.locator('#studio-status')).toHaveText('This release does not include a standalone Studio app.');
   await expect(client.locator('#open-studio')).toBeHidden();
   await client.screenshot({path:path.join(evidence,'00-standalone-context.png'),fullPage:true});
-  const before=await snapshot();assert.equal(before.files.length,63);
-  assert.equal(assembly.sourceFiles,63);assert.equal(sourceManifest.commit,assembly.sourceCommit);
+  const before=await snapshot();assert.equal(before.files.length,64);
+  assert.equal(assembly.sourceFiles,64);assert.equal(sourceManifest.commit,assembly.sourceCommit);
   assert.equal(before.repository,sourceManifest.repository);assert.equal(before.commit,sourceManifest.commit);
   assert.equal(before.treeSha256,sourceManifest.treeSha256);
   assert.deepEqual(before.files.map(f=>[f.path,f.sha256]),sourceManifest.files.map(f=>[f.path,f.sha256]));
@@ -221,16 +427,17 @@ async function main() {
   await quit();const restoredExit=await diagnostics('16-stock-restored-exit');verifyReceipt(restoredExit,'stock','play');
   result.runs.push({mode:'stock-restore',saveSha256:restored.sha256,naturalExit:0});await closePanel();
   const after=await snapshot();assert.equal(after.treeSha256,before.treeSha256);assert.equal(after.generation,before.generation);
+  await editAndReplay(before,restored);
   assert.deepEqual(pageErrors,[]);
-  Object.assign(result,{result:'PASS',sourceFiles:63,sourceCommit:sourceManifest.commit,sourceTreeSha256:sourceManifest.treeSha256,
-    sourceUnchanged:true,sameCampaign:true,actualInstalledExtensionCommands:true,actualCodeOssNestedGameFrame:true,
+  Object.assign(result,{result:'PASS',sourceFiles:64,sourceCommit:sourceManifest.commit,sourceTreeSha256:before.treeSha256,
+    baselineSourceUnchanged:true,sourceRestoredAfterAuthoredEdit:true,sameCampaign:true,actualInstalledExtensionCommands:true,actualCodeOssNestedGameFrame:true,
     standaloneAndAcknowledgedEmbeddedStudioContext:'PASS',
     unmodifiedWebviewOriginValidation:true,sharedMainOrigin:origin,codeOssCommit:assembly.codeOssCommit,
     sharedHostAdapterCommit:assembly.sharedHostAdapterCommit,sharedHostAdapterSha256:assembly.sharedHostAdapterSha256,
     studioVsixSha256:assembly.studioVsixSha256,browserVersion:browser.version(),tlsCertificateSha256:sha(cert),
     tlsScope:'disposable test certificate SPKI only; no production endpoint or CSP change'});
 }
-const timeout=setTimeout(()=>{console.error('Embedded Code OSS qualification timed out');process.exit(1);},540000);
+const timeout=setTimeout(()=>{console.error('Embedded Code OSS qualification timed out');process.exit(1);},1020000);
 main().catch(async error=>{
   result.error=String(error);process.exitCode=1;
   if(page&&!page.isClosed()) {
