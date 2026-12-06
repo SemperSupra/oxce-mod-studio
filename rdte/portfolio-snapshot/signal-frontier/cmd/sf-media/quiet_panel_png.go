@@ -25,17 +25,31 @@ func equipmentPanelPNG() []byte {
 // at (8,44). Reuse the qualified indexed panel treatment without
 // touching the shared palette, headings or controls.
 func transferPanelPNG() []byte {
-	return listPanelPNG(image.Rect(8,44,295,172))
+	bounds := image.Rect(8,44,295,172)
+	pixels := listPanelPixels(bounds)
+	// Reserve the stock two-pixel left text margin as a luminance rail.
+	// The native hover operation changes index 30 to 20; the rest of the
+	// readable field remains unchanged. This is pointer state, not focus.
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Min.X+2; x++ {
+			pixels[y*320+x] = 0x1E
+		}
+	}
+	return panelPNG(pixels)
 }
 
 func listPanelPNG(bounds image.Rectangle) []byte {
+	return panelPNG(listPanelPixels(bounds))
+}
+
+func listPanelPixels(bounds image.Rectangle) []byte {
 	pixels := quietPanel(0)
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
 		for x := bounds.Min.X; x < bounds.Max.X; x++ {
 			pixels[y*320+x] = 0xBD
 		}
 	}
-	return panelPNG(pixels)
+	return pixels
 }
 
 func panelPNG(pixels []byte) []byte {
