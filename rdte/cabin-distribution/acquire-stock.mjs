@@ -19,7 +19,7 @@ export async function acquireStock(blueprint,pin,source,destination){
   assert.equal(paths.length,selection.report.selectedPaths);
   assert.ok(!paths.some(f=>f.url.startsWith('engines/modlab/')||f.url==='cedar-modlab.json'));
   // Reuse existing canonical full-distribution schema, never an alternate manual manifest.
-  const bp=toBlueprint(paths.map(f=>({path:f.url,size:f.size,sha256:f.sha256})));
+  const bp=toBlueprint(paths.map(f=>({path:f.url,sha256:f.sha256,size:f.size})));
   const bytes=Buffer.from(JSON.stringify(bp,null,2)+'\n');
   const selectedPin=sha(bytes),seen=new Set(),temp=await mkdtemp(join(parent,'.cedar-c6-'));
   let acquiredBytes=0,objects=0;
