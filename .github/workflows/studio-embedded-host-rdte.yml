@@ -36,6 +36,10 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24.22.1
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23.12'
+          cache: false
       - name: Verify pinned public sources and test dependencies
         shell: bash
         env:
@@ -49,13 +53,43 @@ jobs:
           node --version > .out/embedded-evidence/node-version.txt
           google-chrome --version > .out/embedded-evidence/browser-version.txt
           npm ci --prefix .out/studio-source/rdte/studio-workspace/packages/weapon-editor --ignore-scripts --no-audit --no-fund > .out/embedded-evidence/npm-ci.log 2>&1
+      - name: Build current Signal Frontier through trusted source pipeline
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          host=.out/runtime-source/rdte/runtime-host
+          python3 "$host/prepare-example.py" "$RUNNER_TEMP/r6-source" --commit 6115cced9edb0f39ad70e496f99736c8998e611e
+          set +e
+          env -u GITHUB_TOKEN node "$host/build-content.mjs" --project-root "$RUNNER_TEMP/r6-source/project" --source-list "$RUNNER_TEMP/r6-source/source-list.json" --repository https://github.com/SemperSupra/oxce-mod-studio --commit 6115cced9edb0f39ad70e496f99736c8998e611e --out "$RUNNER_TEMP/r6-content" --trust-project yes
+          rc=$?
+          set -e
+          cp "$RUNNER_TEMP/r6-source/example-source-receipt.json" .out/embedded-evidence/
+          find "$RUNNER_TEMP/r6-content" -maxdepth 1 -name '*.log' -type f -exec cp '{}' .out/embedded-evidence/ \;
+          test "$rc" = 3
+          test ! -e "$RUNNER_TEMP/r6-content/pipeline/signal-frontier-mission-source.zip"
+          cp "$RUNNER_TEMP/r6-content/content/"{source-snapshot.json,game-build.json} .out/embedded-evidence/
+          python3 - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'r6-content/content'
+          s=json.loads((p/'source-snapshot.json').read_text())
+          b=json.loads((p/'game-build.json').read_text())
+          assert s['commit']==b['source']['commit']=='6115cced9edb0f39ad70e496f99736c8998e611e'
+          assert len(s['files'])==63 and len(b['files'])==98
+          assert b['archive']['sha256']=='fdf2ba191e65214a3729662def1b23ff1bc756cd9598be75aeca33cc9404d337'
+          assert b['pipeline']['exitCode']==3 and b['pipeline']['missionSourceGate']=='BLOCKED'
+          assert s['treeSha256']==b['source']['treeSha256']
+          PY
+          python3 "$host/test/prepare-browser-app.py" "$RUNNER_TEMP/r6-content/content" "$RUNNER_TEMP/r6-workshop"
+          cp "$RUNNER_TEMP/r6-workshop/assembly-inputs.json" .out/embedded-evidence/workshop-build-inputs.json
       - name: Compose exact qualified public artifacts
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 rdte/studio-web-host/embedded-assemble.py rdte/studio-web-host/embedded-inputs.json .out/runtime-source .out/studio-source .out/embedded-host > .out/embedded-evidence/assembly.log 2>&1
+          python3 rdte/studio-web-host/embedded-assemble.py rdte/studio-web-host/embedded-inputs.json .out/runtime-source .out/studio-source .out/embedded-host "$RUNNER_TEMP/r6-workshop" > .out/embedded-evidence/assembly.log 2>&1
       - name: Actual installed extension Play Debug Validate and stock restore
         shell: bash
         run: |

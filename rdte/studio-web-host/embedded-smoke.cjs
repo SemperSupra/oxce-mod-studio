@@ -165,7 +165,8 @@ async function main() {
   // two-file fixture or direct edit is substituted for the launch identity.
   client=await context.newPage();await client.goto(workshopUrl);
   await expect(client.locator('#project-name')).toHaveText('Signal Frontier',{timeout:120000});
-  const before=await snapshot();assert.equal(before.files.length,49);
+  const before=await snapshot();assert.equal(before.files.length,63);
+  assert.equal(assembly.sourceFiles,63);assert.equal(sourceManifest.commit,assembly.sourceCommit);
   assert.equal(before.repository,sourceManifest.repository);assert.equal(before.commit,sourceManifest.commit);
   assert.equal(before.treeSha256,sourceManifest.treeSha256);
   assert.deepEqual(before.files.map(f=>[f.path,f.sha256]),sourceManifest.files.map(f=>[f.path,f.sha256]));
@@ -214,7 +215,7 @@ async function main() {
   result.runs.push({mode:'stock-restore',saveSha256:restored.sha256,naturalExit:0});await closePanel();
   const after=await snapshot();assert.equal(after.treeSha256,before.treeSha256);assert.equal(after.generation,before.generation);
   assert.deepEqual(pageErrors,[]);
-  Object.assign(result,{result:'PASS',sourceFiles:49,sourceCommit:sourceManifest.commit,sourceTreeSha256:sourceManifest.treeSha256,
+  Object.assign(result,{result:'PASS',sourceFiles:63,sourceCommit:sourceManifest.commit,sourceTreeSha256:sourceManifest.treeSha256,
     sourceUnchanged:true,sameCampaign:true,actualInstalledExtensionCommands:true,actualCodeOssNestedGameFrame:true,
     unmodifiedWebviewOriginValidation:true,sharedMainOrigin:origin,codeOssCommit:assembly.codeOssCommit,
     sharedHostAdapterCommit:assembly.sharedHostAdapterCommit,sharedHostAdapterSha256:assembly.sharedHostAdapterSha256,
