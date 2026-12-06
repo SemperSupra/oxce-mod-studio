@@ -1,0 +1,59 @@
+name: Cedar T2 actual transport and browser restart
+on:
+  pull_request:
+    paths:
+      - 'rdte/cedar-t2-hosted-restart/**'
+      - '.github/workflows/cedar-t2-hosted-restart.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Validate fixture sources before acquiring donor
+        working-directory: rdte/cedar-t2-hosted-restart
+        run: |
+          set -euo pipefail
+          for script in hosted.cjs run-fixture.cjs server.cjs app.js fixed-verifier.js; do node --check "$script"; done
+          python3 -m py_compile build_fixture.py
+      - name: Read exact retained signed public T1 inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15988586388/zip > "$RUNNER_TEMP/t1.zip"
+          echo "7c036980fe3b41a4c6175b8e7fa42901fe3b6d6aa2dd3a84d6ccd29752270ea7  $RUNNER_TEMP/t1.zip" | sha256sum -c
+      - name: Prepare disposable browser and fixture
+        working-directory: rdte/cedar-t2-hosted-restart
+        env:
+          TEST_BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps "$TEST_BROWSER"
+          python3 -B build_fixture.py "$RUNNER_TEMP/t2-fixture" "$RUNNER_TEMP/t1.zip"
+      - name: Verify real HTTP, durable payloads, and browser restart
+        working-directory: rdte/cedar-t2-hosted-restart
+        env:
+          TEST_BROWSER: ${{ matrix.browser }}
+        run: node hosted.cjs "$TEST_BROWSER" "$RUNNER_TEMP/t2-fixture" "$RUNNER_TEMP" "$RUNNER_TEMP/t2-evidence"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-t2-hosted-${{ matrix.browser }}
+          path: ${{ runner.temp }}/t2-evidence/
+          retention-days: 30
+          if-no-files-found: warn
