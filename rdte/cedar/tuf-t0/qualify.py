@@ -224,11 +224,12 @@ def run() -> dict:
         })
         try:
             malformed_signer_client = client("rogue-targets-signer")
-            malformed_signer_client.refresh()
+            # TUF 7 eagerly loads the top-level Targets role during refresh.
+            # Requiring its exact signature-threshold refusal is stronger than
+            # merely expecting a later target-info lookup to fail.
             expect_refusal(controls, "unauthorizedTargetsSignerRejected",
-                           lambda: malformed_signer_client.get_targetinfo(
-                               repo.target_name),
-                           (RepositoryError, DownloadError))
+                           malformed_signer_client.refresh,
+                           UnsignedMetadataError)
         finally:
             repo.override.clear()
         expired_timestamp = Metadata(Timestamp(
