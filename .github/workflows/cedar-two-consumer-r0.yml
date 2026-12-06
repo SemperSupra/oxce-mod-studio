@@ -95,6 +95,7 @@ jobs:
         run: |
           python3 rdte/cedar/test-describe-emscripten.py "$RUNNER_TEMP/progressive-workshop/engines"
           node rdte/cedar/install-oxce.mjs "$RUNNER_TEMP/progressive-workshop" "$RUNNER_TEMP/workshop-evidence/cedar"
+          for file in rdte/cedar/r4/*.mjs; do node --check "$file"; done
           node rdte/cedar/r4/install-digest.mjs "$RUNNER_TEMP/progressive-workshop" "$RUNNER_TEMP/workshop-evidence/cedar"
           node --check "$RUNNER_TEMP/progressive-workshop/sw.js"
           cp "$RUNNER_TEMP/progressive-workshop/precache.json" "$RUNNER_TEMP/progressive-workshop/cedar-policy.json" "$RUNNER_TEMP/progressive-workshop/cedar-stock.json" "$RUNNER_TEMP/progressive-workshop/cedar-modlab.json" "$RUNNER_TEMP/workshop-evidence/cedar/"

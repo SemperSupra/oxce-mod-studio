@@ -14,7 +14,7 @@ the existing Cedar product Blueprint/profile/admission policy. A new
 scope+release-qualified CacheStorage name stores bodies by digest. Each client
 response is reconstructed using its own URL's declared MIME type and
 no-store/length metadata. The first network acquisition checks the strict
-local server header envelope. Unknown headers or MIME drift fail closed; this
+local server header envelope. Publisher MIME is canonical across HTTP origins (including YAML label variations); unknown security headers, object lengths, status and cache-policy drift still fail closed. This
 experiment is NOT a generic server/CDN-header-preserving worker.
 
 The independent real-game job exercises interrupted WASM recovery, fresh
