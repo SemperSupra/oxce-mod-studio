@@ -32,6 +32,14 @@ async function trustedFile(root,path){
  if(!st.isFile()||st.isSymbolicLink())deny('OBJECT','Not a regular immutable object');
  return readFile(normalized);
 }
+async function pinnedSourceFile(filename){
+ const path=resolve(filename),actual=await realpath(path);
+ if(actual!==path)deny('LINK','Blueprint source follows symlink');
+ const st=await lstat(path);
+ if(!st.isFile()||st.isSymbolicLink()||st.size>16*1024*1024)
+  deny('SOURCE','Unexpected Blueprint source');
+ return readFile(path);
+}
 const statePath=dir=>join(resolve(dir),'registry.json');
 const journalPath=dir=>join(resolve(dir),'journal.json');
 function checkState(s){
@@ -54,7 +62,7 @@ function checkState(s){
 }
 async function descriptor(s,release){
  const entry=s.sources[release],dir=resolve(s.storeDir),file=resolve(entry.file);
- const raw=await trustedFile(dir,file);
+ const raw=await pinnedSourceFile(file);
  if(sha(raw)!==entry.pin)deny('SOURCE_PIN','Full release Blueprint changed');
  const blueprint=JSON.parse(raw.toString('utf8'));
  if(blueprint.schema!==1||!blueprint.profiles.some(x=>x.id==='cedar.full-distribution'))
@@ -97,7 +105,7 @@ export async function initialize({dir,store,sourceV1,sourceV2,cabinV1,cabinV2}){
  dir=resolve(dir);store=await realpath(resolve(store));
  await mkdir(dir,{recursive:true});
  if(await exists(statePath(dir)))deny('ALREADY_INITIALIZED','Retention state is not replaceable');
- const p1=await trustedFile(store,sourceV1),p2=await trustedFile(store,sourceV2);
+ const p1=await pinnedSourceFile(sourceV1),p2=await pinnedSourceFile(sourceV2);
  const s={schema,generation:1,storeDir:store,
   sources:{v1:{file:resolve(sourceV1),pin:sha(p1),release:cabinV1.release,cabinPin:cabinV1.pin},
    v2:{file:resolve(sourceV2),pin:sha(p2),release:cabinV2.release,cabinPin:cabinV2.pin}},
