@@ -360,7 +360,13 @@ try {
       showError(new Error('A newer example build is available. Your existing project has been preserved; open Studio to review and build your changes before playing.'));
     } else workspace = await adoptCleanRepositorySnapshot({ ...incoming, expectedCommit: prior.commit, expectedGeneration: prior.generation });
   }
-  await requireLaunchBinding(launchIntent, await workspace.snapshot());
+  const openedSnapshot = await workspace.snapshot();
+  await requireLaunchBinding(launchIntent, openedSnapshot);
+  // Content binding alone does not establish that a build is applicable to
+  // the current working-copy generation. Refuse a stale bound launch before
+  // acknowledging readiness. Standalone recovery (including save export)
+  // remains available; prepare() independently checks again for every run.
+  if (launchIntent) requireCurrentBuild(openedSnapshot, build);
   $('project-name').textContent = project.name;
   $('project-description').textContent = 'An original example game for the OXCE tool suite. Play it, inspect it, and make it your own.';
   $('revision').textContent = (await workspace.snapshot()).commit.slice(0, 12);
