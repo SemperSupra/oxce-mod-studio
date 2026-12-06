@@ -10,10 +10,14 @@ if [ "$MODE" = ui-only ]; then
 fi
 snap ui-cue-geoscape
 : > "$evidence/ui-cue-windows.tsv"
+: > "$evidence/ui-popup-windows.tsv"
 for trial in 1 2 3; do
+  open_start="$(stat -c %s "$evidence/capture.pcm")"
   step "ui-cue-open-$trial"
   xdotool key --clearmodifiers End
   sleep 2
+  open_end="$(stat -c %s "$evidence/capture.pcm")"
+  printf '%s\t%s\t%s\n' "$trial" "$open_start" "$open_end" >> "$evidence/ui-popup-windows.tsv"
   snap "ui-cue-$trial-open"
   xdotool mousemove 256 328
   sleep 0.2
