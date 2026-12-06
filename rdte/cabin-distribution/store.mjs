@@ -104,13 +104,27 @@ async function remoteObject(base,f){
   assert.equal(size,f.size,'Object length mismatch');assert.equal(sha(bytes),f.sha256,'Object digest mismatch');
   return bytes;
 }
-export async function materialize(blueprintFile,expectedPin,source,destination){
+// Shared read-only acquisition boundary for the materializer and selective origin.
+export async function openDistribution(blueprintFile,expectedPin,source){
   assert.match(expectedPin,/^[a-f0-9]{64}$/,'Separate exact Blueprint SHA-256 pin required');
+  const metadata=await lstat(blueprintFile);
+  assert.ok(metadata.isFile()&&!metadata.isSymbolicLink()&&metadata.size<=16*1024*1024,'Invalid or oversized Blueprint');
   const raw=await readFile(blueprintFile);
   assert.ok(raw.length<=16*1024*1024,'Blueprint too large');assert.equal(sha(raw),expectedPin,'Blueprint pin mismatch');
-  const plan=distributionPlan(JSON.parse(raw.toString('utf8')));
-  const mirror=mirrorURL(source), local=mirror?null:pathResolve(source);
+  const blueprint=JSON.parse(raw.toString('utf8')),plan=distributionPlan(blueprint);
+  const mirror=mirrorURL(source),local=mirror?null:pathResolve(source);
   if(local){await directory(local);await directory(join(local,'objects'));}
+  const paths=new Map(plan.artifacts.map(f=>[f.url,f]));
+  const read=async name=>{
+    const f=paths.get(name);
+    if(!f)throw Object.assign(Error('Unknown Cabin path: '+name),{code:'UNKNOWN_CABIN_PATH'});
+    return mirror?remoteObject(mirror,f):verifiedFile(join(local,'objects',f.sha256),f);
+  };
+  return Object.freeze({plan,blueprint,local,mode:mirror?'http':'local',blueprintSha256:expectedPin,read});
+}
+export async function materialize(blueprintFile,expectedPin,source,destination){
+  const distribution=await openDistribution(blueprintFile,expectedPin,source);
+  const {plan,blueprint,local,mode}=distribution;
   const dest=pathResolve(destination), parent=dirname(dest);
   await directory(parent);
   assert.ok(await absent(dest),'Destination already exists');
@@ -123,21 +137,21 @@ export async function materialize(blueprintFile,expectedPin,source,destination){
     for(const f of plan.artifacts){
       const key=join(pool,f.sha256);
       if(!seen.has(f.sha256)){
-        const bytes=mirror?await remoteObject(mirror,f):await verifiedFile(join(local,'objects',f.sha256),f);
+        const bytes=await distribution.read(f.url);
         await writeFile(key,bytes,{flag:'wx'});seen.add(f.sha256);acquiredBytes+=bytes.length;
-        if(mirror){networkBytes+=bytes.length;objectRequests++;}
+        if(mode==='http'){networkBytes+=bytes.length;objectRequests++;}
       }
       const target=join(stage,f.url);
       await mkdir(dirname(target),{recursive:true});await copyFile(key,target,1);
     }
     const actual=await inventory(stage);
-    assert.deepEqual(toBlueprint(actual),JSON.parse(raw.toString('utf8')),'Reconstituted Cabin inventory differs');
+    assert.deepEqual(toBlueprint(actual),blueprint,'Reconstituted Cabin inventory differs');
     assert.ok(await absent(dest),'Destination appeared during staging');
     // Exclusive trusted destination parent; no in-place update or multiwriter claim.
     await rename(stage,dest);
     return {release:plan.release,blueprintSha256:expectedPin,paths:plan.artifacts.length,
       verifiedObjects:seen.size,logicalBytes:plan.materializedBytes,acquiredBytes,networkBytes,objectRequests,
-      mode:mirror?'http':'local',published:true};
+      mode,published:true};
   }finally{await rm(scratch,{recursive:true,force:true});}
 }
 async function main(args){

@@ -40,3 +40,33 @@ the existing stock/ModLab and EvoForge product oracles against restored files.
 EvoForge production smoke covers CPU Mosaic and static Arena routes, not GPU
 qualification. Both object-store artifacts are experimental and time-limited;
 do not promote them to permanent hosting or release without separate qualification.
+
+## Direct origin (R2)
+
+The same verified distribution reader can serve logical Cabin paths directly
+from the digest object store, without reconstructing the full site:
+
+```sh
+node rdte/cabin-distribution/origin.mjs BLUEPRINT.json TRUSTED_SHA256 STORE 8080
+```
+
+Open the returned loopback HTTP URL. The origin binds only 127.0.0.1, resolves
+only exact Blueprint paths, verifies object length/digest before each response,
+and uses path-specific content types. Unknown paths fail; missing or corrupted
+objects fail closed. Local and already-supported HTTPS object sources use the
+same verified reader. This is a read-only experimental static-site origin, not
+production hosting, a remote service, executable installer or a browser CAS
+cache. It does not expose a store directory listing or download arbitrary paths.
+Only GET and HEAD are supported; no Range, general SPA fallback, TLS hosting,
+authentication, untrusted concurrent filesystem writers or memory budget proof.
+
+The OXCE cloud experiment recovers the exact retained PR71 store, not an
+extracted full site. Its existing campaign/offline oracle uses the direct origin
+and reads four exact metadata files through the same verified reader. Those
+oracle-only reads are recorded separately from actual browser responses. The
+existing service worker remains path-based; no network deduplication claim is
+made for alias requests. The EvoForge regression compares identical original
+and restored builds, preserving all five Mosaic routes and 80 ready cards each.
+Static Arena routes are checked separately from live graphics admission; a
+genuinely unavailable backend must not advertise runnable actions. No synthetic
+successful GPU probe or actual GPU initialization claim.
