@@ -1,0 +1,100 @@
+name: P2 actual game viewport qualification
+on:
+  push:
+    branches: [rdte/p2-viewport-gameplay-20261206]
+    paths: ['.github/workflows/p2-viewport-gameplay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  viewport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: phone-portrait
+            width: 390
+            height: 844
+          - id: phone-landscape
+            width: 844
+            height: 390
+          - id: tablet-portrait
+            width: 768
+            height: 1024
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Acquire and independently verify exact P1 public stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15984942395/zip > "$RUNNER_TEMP/stage.zip"
+          echo "326d18ec932e50f6e7c9969a4e0aa93a53d212265ddc5f38ca6d3f30592b8c28  $RUNNER_TEMP/stage.zip" | sha256sum -c
+          python3 - <<'PY'
+          import zipfile,pathlib,os,stat
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'pages-stage'
+          root.mkdir()
+          with zipfile.ZipFile(root.parent/'stage.zip') as z:
+              assert z.testzip() is None
+              assert len(z.namelist())==len(set(z.namelist()))
+              assert sum(i.file_size for i in z.infolist())<=10**9
+              for i in z.infolist():
+                  p=pathlib.PurePosixPath(i.filename)
+                  assert not p.is_absolute() and '..' not in p.parts
+                  assert not stat.S_ISLNK(i.external_attr>>16)
+              z.extractall(root)
+          PY
+          python3 rdte/pages-preview/stage.py verify "$RUNNER_TEMP/pages-stage"
+          python3 rdte/pages-preview/transform.py rdte/runtime-host/test/browser-app.mjs
+      - name: Add observational viewport treatment to pinned real-game oracle
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('rdte/runtime-host/test/browser-pages-path-generated.mjs')
+          s=p.read_text()
+          def one(a,b):
+              global s
+              assert s.count(a)==1,a
+              s=s.replace(a,b)
+          one('viewport: { width: 1440, height: 1100 }','viewport: { width: Number(process.env.VIEW_WIDTH), height: Number(process.env.VIEW_HEIGHT) }')
+          one('async function screenshot(name) { await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true }); }','''async function screenshot(name) {
+            observations.viewportSamples??=[];
+            observations.viewportSamples.push({name,...await page.evaluate(()=>{
+              const d=document.documentElement;
+              const ids=['canvas','start-runtime','prepare-stock','prepare-debug','export-saves','offline-state'];
+              return {width:innerWidth,height:innerHeight,documentWidth:d.scrollWidth,documentHeight:d.scrollHeight,
+                horizontalOverflow:Math.max(0,d.scrollWidth-innerWidth),devicePixelRatio,
+                elements:ids.map(id=>{const e=document.getElementById(id);if(!e)return {id,missing:true};
+                  const b=e.getBoundingClientRect(),s=getComputedStyle(e);
+                  return {id,x:b.x,y:b.y,width:b.width,height:b.height,display:s.display,visibility:s.visibility,visibleInViewport:b.bottom>0&&b.top<innerHeight&&b.right>0&&b.left<innerWidth};})};
+            }).catch(error=>({error:String(error)}))});
+            await page.screenshot({path:`${evidence}/${name}.png`,fullPage:true});
+          }''')
+          p.write_text(s)
+          PY
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          npx playwright install --with-deps chromium
+      - name: Actual game in viewport treatment (desktop input emulation only)
+        env:
+          VIEW_WIDTH: ${{ matrix.width }}
+          VIEW_HEIGHT: ${{ matrix.height }}
+          PWA_DIRECTORY: ${{ runner.temp }}/pages-stage/preview
+          EVIDENCE_DIR: ${{ runner.temp }}/viewport-evidence
+          PWA_BROWSER: chromium
+          PWA_PATH_PREFIX: /oxce-mod-studio/preview/
+        run: node rdte/runtime-host/test/browser-pages-path-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: p2-actual-${{ matrix.id }}
+          path: ${{ runner.temp }}/viewport-evidence/
+          retention-days: 30
+          if-no-files-found: warn
