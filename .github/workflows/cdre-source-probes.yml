@@ -27,6 +27,7 @@ jobs:
           npx playwright install --with-deps "$BROWSER"
         env:
           BROWSER: ${{ matrix.browser }}
+      - run: node rdte/cedar/browser-source-survey/admission.test.mjs
       - name: Operational probes, not API presence alone
         env:
           BROWSER: ${{ matrix.browser }}
