@@ -9,24 +9,37 @@ import sys
 def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
-def inventory(root):
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+def inventory(root, *, exclude_inventory=False):
+    require(root.is_dir() and not root.is_symlink(), 'invalid inventory root')
     entries=[]
     for p in sorted(root.rglob('*')):
-        if p.is_symlink():
-            raise ValueError('symlink in stage')
-        if not p.is_file():
-            continue
         rel=p.relative_to(root).as_posix()
-        if rel=='preview-inventory.json':
+        require(not p.is_symlink(), 'symlink in tree: '+rel)
+        require(all(part.lower() != '.git' and part.lower() != '.env'
+                    and not part.lower().startswith('.env.')
+                    for part in p.relative_to(root).parts),
+                'unexpected repository or environment path: '+rel)
+        if p.is_dir():
             continue
-        if p.suffix.lower() in ('.sav','.asav','.pem','.key','.pfx','.p12') or p.name.lower() in ('.env','.git'):
-            raise ValueError('unexpected save or credential: '+rel)
+        require(p.is_file(), 'non-regular file in tree: '+rel)
+        require(p.suffix.lower() not in ('.sav','.asav','.pem','.key','.pfx','.p12'),
+                'unexpected save or credential: '+rel)
+        if exclude_inventory and rel=='preview-inventory.json':
+            continue
         entries.append({'path':rel,'size':p.stat().st_size,'sha256':sha(p)})
     return entries
 
 def stage(workshop,root):
+    require(not root.resolve().is_relative_to(workshop.resolve()),
+            'stage destination must be outside workshop')
+    expected=inventory(workshop)
     root.mkdir()
-    shutil.copytree(workshop,root/'preview')
+    shutil.copytree(workshop,root/'preview',symlinks=True)
+    require(inventory(root/'preview')==expected, 'source/staged file identity differs')
     (root/'.nojekyll').write_bytes(b'')
     (root/'index.html').write_text("""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -36,15 +49,18 @@ def stage(workshop,root):
 <p><a href="preview/">Open stock OXCE / ModLab workshop</a></p>
 <p>Choose stock Play or ModLab Debug / Validate in the workshop. The separate browser Studio host requires its own trusted isolated webview origin.</p></html>
 """,encoding='utf-8')
-    manifest={'scope':'CLEAN_STATIC_WORKSHOP_STAGE','deployment':'NOT_DEPLOYED','files':inventory(root)}
+    manifest={'scope':'CLEAN_STATIC_WORKSHOP_STAGE','deployment':'NOT_DEPLOYED','files':inventory(root,exclude_inventory=True)}
     (root/'preview-inventory.json').write_text(json.dumps(manifest,sort_keys=True,indent=2)+'\n')
     verify(root)
 def verify(root):
-    manifest=json.loads((root/'preview-inventory.json').read_text())
-    assert manifest['scope']=='CLEAN_STATIC_WORKSHOP_STAGE'
-    assert manifest['deployment']=='NOT_DEPLOYED'
-    assert manifest['files']==inventory(root),'staged file identity differs'
-    assert sum(e['size'] for e in manifest['files']) <= 10**9
+    manifest_path=root/'preview-inventory.json'
+    require(root.is_dir() and not root.is_symlink(), 'invalid stage root')
+    require(manifest_path.is_file() and not manifest_path.is_symlink(), 'invalid inventory file')
+    manifest=json.loads(manifest_path.read_text())
+    require(manifest['scope']=='CLEAN_STATIC_WORKSHOP_STAGE', 'invalid stage scope')
+    require(manifest['deployment']=='NOT_DEPLOYED', 'invalid deployment claim')
+    require(manifest['files']==inventory(root,exclude_inventory=True), 'staged file identity differs')
+    require(sum(e['size'] for e in manifest['files']) <= 10**9, 'stage size exceeds limit')
     print(json.dumps({'files':len(manifest['files']),'bytes':sum(e['size'] for e in manifest['files']),
           'inventorySha256':sha(root/'preview-inventory.json'),'deployment':'NOT_DEPLOYED'}))
 if __name__=='__main__':
