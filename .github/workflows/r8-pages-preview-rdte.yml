@@ -1,0 +1,128 @@
+name: R8 actual standalone preview path qualification
+on:
+  pull_request:
+    paths:
+      - 'rdte/pages-preview/**'
+      - '.github/workflows/r8-pages-preview-rdte.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: r8-pages-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    outputs:
+      inventory: ${{ steps.pin.outputs.inventory }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Rebuild exact public R8 game and preserve the diagnostic gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          host=rdte/runtime-host
+          python3 "$host/prepare-example.py" "$RUNNER_TEMP/r8-source" --commit 84ff64919384049dae8bf1391332442a0e141ce7
+          set +e
+          env -u GITHUB_TOKEN node "$host/build-content.mjs" --project-root "$RUNNER_TEMP/r8-source/project" --source-list "$RUNNER_TEMP/r8-source/source-list.json" --repository https://github.com/SemperSupra/oxce-mod-studio --commit 84ff64919384049dae8bf1391332442a0e141ce7 --out "$RUNNER_TEMP/r8-content" --trust-project yes
+          rc=$?
+          set -e
+          test "$rc" = 3
+          test ! -e "$RUNNER_TEMP/r8-content/pipeline/signal-frontier-mission-source.zip"
+          python3 - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'r8-content/content'
+          s=json.loads((p/'source-snapshot.json').read_text())
+          b=json.loads((p/'game-build.json').read_text())
+          assert s['commit']==b['source']['commit']=='84ff64919384049dae8bf1391332442a0e141ce7'
+          assert len(s['files'])==64 and len(b['files'])==99
+          assert b['archive']['sha256']=='429a410b53914c414bc9bb79886b5ef678884d6b2b6948c643354bd473448153'
+          assert b['pipeline']['exitCode']==3 and b['pipeline']['missionSourceGate']=='BLOCKED'
+          assert s['treeSha256']==b['source']['treeSha256']
+          PY
+          python3 "$host/test/prepare-browser-app.py" "$RUNNER_TEMP/r8-content/content" "$RUNNER_TEMP/r8-workshop"
+      - name: Clean immutable static publication candidate
+        id: pin
+        run: |
+          set -euo pipefail
+          python3 rdte/pages-preview/stage.py stage "$RUNNER_TEMP/r8-workshop/site" "$RUNNER_TEMP/pages-stage"
+          echo "inventory=$(sha256sum "$RUNNER_TEMP/pages-stage/preview-inventory.json" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: r8-static-preview-stage-NOT-DEPLOYED
+          path: ${{ runner.temp }}/pages-stage/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+  replay:
+    needs: stage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            prefix: /
+            id: root-chromium
+          - browser: chromium
+            prefix: /oxce-mod-studio/preview/
+            id: prefix-chromium
+          - browser: firefox
+            prefix: /oxce-mod-studio/preview/
+            id: prefix-firefox
+          - browser: webkit
+            prefix: /oxce-mod-studio/preview/
+            id: prefix-webkit
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: r8-static-preview-stage-NOT-DEPLOYED
+          path: ${{ runner.temp }}/pages-stage
+      - name: Verify identical staged files and pinned oracle
+        env:
+          EXPECTED_INVENTORY: ${{ needs.stage.outputs.inventory }}
+        run: |
+          set -euo pipefail
+          echo "$EXPECTED_INVENTORY  $RUNNER_TEMP/pages-stage/preview-inventory.json" | sha256sum -c
+          python3 rdte/pages-preview/stage.py verify "$RUNNER_TEMP/pages-stage"
+          python3 rdte/pages-preview/transform.py rdte/runtime-host/test/browser-app.mjs
+      - name: Install exact direct test dependencies
+        env:
+          TEST_BROWSER: ${{ matrix.browser }}
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          npx playwright install --with-deps "$TEST_BROWSER"
+      - name: Actual stock and ModLab WASM campaign, PWA and stale-build replay
+        env:
+          PWA_DIRECTORY: ${{ runner.temp }}/pages-stage/preview
+          EVIDENCE_DIR: ${{ runner.temp }}/pages-evidence
+          PWA_BROWSER: ${{ matrix.browser }}
+          PWA_PATH_PREFIX: ${{ matrix.prefix }}
+        run: node rdte/runtime-host/test/browser-pages-path-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: r8-preview-${{ matrix.id }}
+          path: ${{ runner.temp }}/pages-evidence/
+          retention-days: 30
+          if-no-files-found: warn
