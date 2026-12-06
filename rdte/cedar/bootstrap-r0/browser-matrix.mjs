@@ -93,10 +93,10 @@ try{
   if(!item.touch){
    const mismatch=await page.evaluate(async ()=>{
     try{await window.__CEDAR_TEST__.bootstrap({
-      pin:window.__CEDAR_TEST__.pin,profile:'browser.touch'});return 'incorrect-success';}
-    catch(e){return String(e);}
+      pin:window.__CEDAR_TEST__.pin,profile:'browser.touch'});return {code:'INCORRECT_SUCCESS'};}
+    catch(e){return {code:e.code??null,message:String(e)};}
    });
-   assert.match(mismatch,/CAPABILITY/);
+   assert.equal(mismatch.code,'CAPABILITY');
    row.controls.unavailableTouch=true;
   }
   const debug=await page.evaluate(async ()=>{
