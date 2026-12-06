@@ -1,0 +1,83 @@
+name: CDRE D3 verified driver acquisition
+on:
+  pull_request:
+    paths: ['.github/workflows/cdre-audio-package.yml']
+  push:
+    branches: [rdte/cdre-audio-package-20261206]
+    paths: ['.github/workflows/cdre-audio-package.yml']
+permissions:
+  contents: read
+jobs:
+  acquisition:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - name: Exact-byte driver selection and execution controls
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/d3"
+          cat > rdte/cedar/audio-d1/package-generated.mjs <<'JS'
+          import {chromium,firefox,webkit} from 'playwright';
+          import {createServer} from 'node:http';
+          import {readFile,writeFile} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          const hash=b=>createHash('sha256').update(b).digest('hex');
+          const modules={'standard.mjs':"export const id='standard';export function create(c){return c.createScriptProcessor(4096,1,1)}",'worklet.mjs':"export const id='worklet';export function create(c,name){return new AudioWorkletNode(c,name)}"};
+          const artifacts=Object.entries(modules).map(([url,s])=>({id:url,url,size:Buffer.byteLength(s),sha256:hash(s)}));
+          const manifest={schema:1,release:'d3:'+hash(JSON.stringify(artifacts)),artifacts,components:artifacts.map(a=>({id:a.id,requires:[],artifacts:[a.id]})),profiles:['worklet','standard'].map(id=>({id:'audio.'+id,job:'cdre.audio',requires:id==='worklet'?['audio.context','audio.worklet']:['audio.context'],roots:[id+'.mjs']}))};
+          const admission={release:manifest.release,profiles:['audio.standard','audio.worklet']};
+          const core=await readFile(new URL('../core.mjs',import.meta.url)),acquire=await readFile(new URL('./acquire.mjs',import.meta.url));
+          const requests=[];
+          const server=createServer((q,r)=>{requests.push(q.url);const s=q.url==='/core.mjs'?core:q.url==='/audio-d1/acquire.mjs'?acquire:modules[q.url.slice(1)];if(s){r.writeHead(200,{'Content-Type':'text/javascript'});r.end(s)}else{r.writeHead(200,{'Content-Type':'text/html'});r.end('<main>driver fixture</main>')}});
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));
+          const browser=await ({chromium,firefox,webkit}[process.env.BROWSER]).launch();
+          try{
+            const p=await browser.newPage();await p.goto('http://127.0.0.1:'+server.address().port);
+            const result=await p.evaluate(async({manifest,admission})=>{
+              const {importVerifiedAudio}=await import('/audio-d1/acquire.mjs');
+              const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
+              const fetched=[],fetchBytes=async path=>{fetched.push(path);return new Uint8Array(await(await fetch('/'+path)).arrayBuffer())};
+              const host=['audio.context','audio.worklet'],rows=[];
+              for(const profile of ['audio.standard','audio.worklet']){
+                const before=fetched.length;
+                const r=await importVerifiedAudio(manifest,admission,host,profile,fetchBytes,sha);
+                if(r.driver.id!==profile.split('.')[1]||fetched.length!==before+1)throw Error('wrong module or overfetch');
+                rows.push({profile,loaded:r.driver.id,fetch:fetched.at(-1)});
+              }
+              for(const [name,policy,caps,profile,fetcher] of [
+                ['corrupt',admission,host,'audio.standard',async path=>{const b=await fetchBytes(path);b[0]^=1;return b}],
+                ['unadmitted',{...admission,profiles:[]},host,'audio.standard',fetchBytes],
+                ['unsupported',admission,['audio.context'],'audio.worklet',fetchBytes],
+                ['wrong-release',{...admission,release:'wrong'},host,'audio.standard',fetchBytes]]){
+                let denied=false;try{await importVerifiedAudio(manifest,policy,caps,profile,fetcher,sha)}catch{denied=true}
+                if(!denied)throw Error('negative control accepted: '+name);rows.push({name,denied});
+              }
+              return {rows,fetched};
+            },{manifest,admission});
+            const receipt={scope:'D3_MODULE_ACQUISITION_NOT_AUDIO_OR_GAME_QUALIFICATION',browser:browser.version(),result,requests,manifest};
+            console.log(JSON.stringify(receipt,null,2));await writeFile(process.env.RUNNER_TEMP+'/d3/receipt.json',JSON.stringify(receipt,null,2));
+          }finally{await browser.close();await new Promise(r=>server.close(r))}
+          JS
+          node rdte/cedar/audio-d1/package-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cdre-d3-${{ matrix.browser }}
+          path: ${{ runner.temp }}/d3/
+          retention-days: 30
