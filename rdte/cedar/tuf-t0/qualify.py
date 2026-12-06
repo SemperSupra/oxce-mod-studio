@@ -294,6 +294,13 @@ def run() -> dict:
         raise
     finally:
         report["http"] = repo.requests
+        # Capture *all* signed stages, including the deliberately invalid
+        # but correctly TUF-signed Cedar release pin produced during the run.
+        # Earlier initial report captured only stages 1-3 before that control.
+        report["stageHashes"] = {
+            str(version): stage["metadataHashes"]
+            for version, stage in repo.stages.items()
+        }
         report["signedMetadataAndTargetsCount"] = len(repo.files)
         report["rootRotated"] = "/metadata/2.root.json" in repo.files
         (evidence / "tuf-t0.json").write_text(json.dumps(report, indent=2) + "\n")
