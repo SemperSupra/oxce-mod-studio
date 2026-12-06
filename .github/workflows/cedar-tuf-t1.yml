@@ -1,0 +1,153 @@
+name: Cedar T1 independent TUF issuer and multi-OS consumer
+on:
+  pull_request:
+    paths:
+      - 'rdte/cedar/tuf-t1/**'
+      - '.github/workflows/cedar-tuf-t1.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  issuer:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      trusted_root_sha: ${{ steps.trust.outputs.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Recover original qualified public M2 with separate archive pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-t1-issuer-evidence "$RUNNER_TEMP/qualified-m2"
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15983649101/zip > "$RUNNER_TEMP/qualified-m2.zip"
+          printf '%s  %s\n' 9a78392bf9e441774723db53eeef8b2dad07dc263fc263fd03af1b79b84526a7 "$RUNNER_TEMP/qualified-m2.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/qualified-m2.zip" -d "$RUNNER_TEMP/qualified-m2"
+      - name: Prepare official TUF reference in ephemeral Python venv
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/tuf7"
+          "$RUNNER_TEMP/tuf7/bin/python" -m pip install --disable-pip-version-check --no-cache-dir 'tuf==7.0.1' 'securesystemslib[crypto]==1.5.1' 'urllib3==2.7.0'
+          "$RUNNER_TEMP/tuf7/bin/python" -m pip freeze > .out/cedar-t1-issuer-evidence/python-dependencies.txt
+          for p in rdte/cedar/tuf-t1/*.py; do "$RUNNER_TEMP/tuf7/bin/python" -m py_compile "$p"; done
+      - name: Reproduce exact M3 immutable release pair from original M2
+        run: |
+          set -euo pipefail
+          node rdte/cedar/bootstrap-m3/fork.mjs "$RUNNER_TEMP/qualified-m2" "$RUNNER_TEMP/t1-candidates" "$RUNNER_TEMP/t1-work" .out/cedar-t1-issuer-evidence | tee .out/cedar-t1-issuer-evidence/fork-console.json
+      - name: Sign independent public TUF role metadata and Cabin targets
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/tuf7/bin/python" rdte/cedar/tuf-t1/issuer.py "$RUNNER_TEMP/t1-work/staged" .out/cedar-t1-published .out/cedar-t1-issuer-evidence | tee .out/cedar-t1-issuer-evidence/issuer-console.json
+      - name: Export out-of-channel Root hash independently of signed repository
+        id: trust
+        run: |
+          set -euo pipefail
+          sha="$(sha256sum .out/cedar-t1-published/bootstrap/1.root.json | awk '{print $1}')"
+          test "$(python -c 'import json;print(json.load(open(".out/cedar-t1-published/publisher.json"))["rootSha256"])')" = "$sha"
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+          echo "PUBLIC ROOT sha256=$sha"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: cedar-t1-signed-public-repository
+          path: .out/cedar-t1-published/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-t1-issuer-evidence
+          path: .out/cedar-t1-issuer-evidence/
+          retention-days: 30
+  consumer:
+    needs: issuer
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            label: linux-amd64
+          - os: windows-2025
+            label: windows-amd64
+          - os: macos-15
+            label: macos-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      CEDAR_T1_TRUSTED_ROOT_SHA256: ${{ needs.issuer.outputs.trusted_root_sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: cedar-t1-signed-public-repository
+          path: .out/cedar-t1-public
+      - name: Install reference client toolchain with pinned direct dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --no-cache-dir 'tuf==7.0.1' 'securesystemslib[crypto]==1.5.1' 'urllib3==2.7.0'
+          mkdir -p .out/cedar-t1-consumer-evidence
+          python -m pip freeze > .out/cedar-t1-consumer-evidence/python-dependencies.txt
+          python -c "from tuf.ngclient import Updater; print('reference TUF 7.0.1 client ready')"
+      - name: Independently pin trusted Root and verify exact signed Cabins
+        run: |
+          set -euo pipefail
+          python rdte/cedar/tuf-t1/consumer.py .out/cedar-t1-public .out/cedar-t1-consumer-evidence "$CEDAR_T1_TRUSTED_ROOT_SHA256" | tee .out/cedar-t1-consumer-evidence/console.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-t1-${{ matrix.label }}-consumer-evidence
+          path: .out/cedar-t1-consumer-evidence/
+          retention-days: 30
+  independent-reconcile:
+    needs: [issuer,consumer]
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: cedar-t1-issuer-evidence
+          path: .out/cedar-t1-os-results/issuer
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: cedar-t1-*-consumer-evidence
+          path: .out/cedar-t1-os-results/
+      - name: Require 3 distinct host receipts and same Root and release chain
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-t1-terminal
+          python rdte/cedar/tuf-t1/reconcile.py .out/cedar-t1-os-results .out/cedar-t1-terminal
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-t1-cross-os-independent-reconciliation
+          path: .out/cedar-t1-terminal/
+          retention-days: 30
