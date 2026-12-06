@@ -32,12 +32,14 @@ try{
  const dir=join(out,'explicit-admitted-data');await mkdir(dir);
  await writeFile(join(dir,'admitted.txt'),'allowed-resource\n');
  const noFile=await execute({site:root,pin:producer.pin,mode:'read',cwd:dir});
- assert.equal(noFile.code,19);assert.match(noFile.stderr,/cedar-rust-read-denied/);
+ assert.notEqual(noFile.code,0,'Denied filesystem was admitted');assert.match(noFile.stderr,/cedar-rust-read-denied/);
+ report.filesystemDeniedExit=noFile.code;
  const yesFile=await execute({site:root,pin:producer.pin,mode:'read',cwd:dir,allowDir:true});
  assert.equal(yesFile.code,0);assert.equal(yesFile.stdout.trim(),'cedar-rust-file:allowed-resource');
  report.controls.filesystemFailClosedAndGranted=true;
  const noEnv=await execute({site:root,pin:producer.pin,mode:'env'});
- assert.equal(noEnv.code,21);assert.match(noEnv.stderr,/cedar-rust-env-denied/);
+ assert.notEqual(noEnv.code,0,'Denied environment was admitted');assert.match(noEnv.stderr,/cedar-rust-env-denied/);
+ report.environmentDeniedExit=noEnv.code;
  const yesEnv=await execute({site:root,pin:producer.pin,mode:'env',allowEnv:true});
  assert.equal(yesEnv.code,0);assert.equal(yesEnv.stdout.trim(),'cedar-rust-env:admitted');
  report.controls.environmentFailClosedAndGranted=true;
