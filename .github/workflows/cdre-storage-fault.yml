@@ -1,0 +1,64 @@
+name: CDRE transactional storage fault
+on:
+  pull_request:
+    paths: ['.github/workflows/cdre-storage-fault.yml']
+  push:
+    branches: [rdte/cdre-storage-fault-20261206]
+    paths: ['.github/workflows/cdre-storage-fault.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/receipt"
+          cat > experiment.mjs <<'JS'
+          import {chromium,firefox,webkit} from 'playwright';
+          import {createServer} from 'node:http';
+          import {writeFile,readFile} from 'node:fs/promises';
+          const browser=await ({chromium,firefox,webkit}[process.env.BROWSER]).launch();
+          const receipt={browser:browser.version(),rows:[]};
+          const server=createServer((q,r)=>{r.writeHead(200,{'Content-Type':'text/html'});r.end('<main>storage fixture</main>')});
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));
+          try{
+           const p=await browser.newPage();await p.goto('http://127.0.0.1:'+server.address().port);
+           receipt.rows=await p.evaluate(async()=>{
+            const db=await new Promise((ok,no)=>{const r=indexedDB.open('cdre-state',1);r.onupgradeneeded=()=>r.result.createObjectStore('state');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+            const read=()=>new Promise((ok,no)=>{const r=db.transaction('state').objectStore('state').get('save');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+            const write=(value,abort)=>new Promise((ok,no)=>{const t=db.transaction('state','readwrite');const r=t.objectStore('state').put(value,'save');if(abort)r.onsuccess=()=>t.abort();t.oncomplete=()=>ok('committed');t.onabort=()=>ok('aborted');t.onerror=()=>no(t.error)});
+            const initial={turn:7,funds:1951980};const changed={turn:8,funds:2251980};const rows=[];
+            rows.push({name:'baseline',outcome:await write(initial,false),value:await read()});
+            rows.push({name:'abort',outcome:await write(changed,true),value:await read()});
+            rows.push({name:'retry',outcome:await write(changed,false),value:await read()});db.close();return rows;
+           });
+           await p.reload();
+           receipt.reopened=await p.evaluate(()=>new Promise((ok,no)=>{const r=indexedDB.open('cdre-state',1);r.onerror=()=>no(r.error);r.onsuccess=()=>{const db=r.result,q=db.transaction('state').objectStore('state').get('save');q.onsuccess=()=>{ok(q.result);db.close()};q.onerror=()=>no(q.error)}}));
+           const [a,b,c]=receipt.rows;if(a.outcome!=='committed'||b.outcome!=='aborted'||b.value.funds!==1951980||c.outcome!=='committed'||receipt.reopened.funds!==2251980)throw Error('transaction oracle failed');
+          }finally{console.log(JSON.stringify(receipt,null,2));await writeFile(process.env.RUNNER_TEMP+'/receipt/result.json',JSON.stringify(receipt,null,2));await browser.close();await new Promise(r=>server.close(r))}
+          JS
+          node experiment.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cdre-storage-fault-${{ matrix.browser }}
+          path: ${{ runner.temp }}/receipt/
+          retention-days: 30
