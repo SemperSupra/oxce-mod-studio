@@ -1,0 +1,78 @@
+name: WebKit debug startup version comparison
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/webkit-startup-version-comparison.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.56.1', '1.62.0']
+        repeat: [1, 2]
+
+    steps:
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Verify the exact retained stage and generate its browser oracle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15996413896/zip > "$RUNNER_TEMP/stage.zip"
+          echo "4d167ce439b719e596328b0a34fe3dbd4923b4477fde734121fc4c34217d1723  $RUNNER_TEMP/stage.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/stage.zip" -d "$RUNNER_TEMP/pages-stage"
+          echo "a6b091ca32cd184d3da98164ef03cdb5a30045713fd3c353f93ba9ff16b73f13  $RUNNER_TEMP/pages-stage/preview-inventory.json" | sha256sum -c
+          python3 rdte/pages-preview/stage.py verify "$RUNNER_TEMP/pages-stage"
+          python3 rdte/pages-preview/transform.py rdte/runtime-host/test/browser-app.mjs
+          python3 rdte/preview-browser-readiness/add_readiness.py rdte/runtime-host/test/browser-pages-path-generated.mjs
+          python3 rdte/webkit-offline-transport/a3-offline-transport.py rdte/runtime-host/test/browser-pages-path-generated.mjs
+          python3 rdte/webkit-startup-version-comparison/instrument.py rdte/runtime-host/test/browser-pages-path-generated.mjs
+
+          node --check rdte/runtime-host/test/browser-pages-path-generated.mjs
+
+      - name: Install exact Playwright and YAML
+        env:
+          PLAYWRIGHT_VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$PLAYWRIGHT_VERSION" == 1.56.1 ]]; then
+            npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+            npx --no-install playwright install --with-deps webkit
+          else
+            npm ci --prefix rdte/webkit-startup-version-comparison --ignore-scripts --no-audit --no-fund
+            rdte/webkit-startup-version-comparison/node_modules/.bin/playwright install --with-deps webkit
+            ln -s "$GITHUB_WORKSPACE/rdte/webkit-startup-version-comparison/node_modules" rdte/runtime-host/test/node_modules
+          fi
+
+      - name: Actual stock and ModLab WASM campaign, PWA and stale-build replay
+        env:
+          PWA_DIRECTORY: ${{ runner.temp }}/pages-stage/preview
+          EVIDENCE_DIR: ${{ runner.temp }}/pages-evidence
+          PWA_BROWSER: webkit
+          PWA_PATH_PREFIX: /oxce-mod-studio/preview/
+          WEBKIT_NETWORK_TREATMENT: closed-origin
+        run: node rdte/runtime-host/test/browser-pages-path-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: webkit-debug-${{ matrix.version }}-${{ matrix.repeat }}
+          path: ${{ runner.temp }}/pages-evidence/
+          retention-days: 30
+          if-no-files-found: error
+
+
+
