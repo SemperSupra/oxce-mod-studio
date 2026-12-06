@@ -45,7 +45,10 @@ for name in expected:
     value = checks[name]
     if isinstance(value, dict) and "refused" in value:
         assert value["refused"] is True, name
-        assert value["exception"] != "AssertionError", name
+        if name == "signedButWrongCedarBlueprintRejected":
+            assert value["exception"] == "CedarReleaseIdentityError", name
+        else:
+            assert value["exception"] != "AssertionError", name
     elif isinstance(value, dict):
         assert value["verifiedArtifacts"] == 11, name
         assert value["uniqueDigestObjects"] > 0

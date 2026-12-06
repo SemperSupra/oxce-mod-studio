@@ -33,6 +33,10 @@ def require(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+class CedarReleaseIdentityError(ValueError):
+    """Signed TUF target authenticated, but Cedar's own immutable release differs."""
+
+
 def verify_cabin(sites: Path, channel_target: dict) -> dict:
     require(channel_target.get("schema") == "cedar.tuf-target-t0/v1",
             "Wrong signed target contract")
@@ -42,8 +46,8 @@ def verify_cabin(sites: Path, channel_target: dict) -> dict:
     root = (sites / target).resolve(strict=True)
     require(root.is_relative_to(sites.resolve()), "Cabin escaped original source")
     manifest = (root / "blueprint.json").read_bytes()
-    require(digest(manifest) == channel_target.get("blueprintSha256"),
-            "Authenticated target did not bind actual Blueprint")
+    if digest(manifest) != channel_target.get("blueprintSha256"):
+        raise CedarReleaseIdentityError("SIGNED_TARGET_BLUEPRINT_DIGEST_MISMATCH")
     blueprint = json.loads(manifest)
     require(blueprint["schema"] == 1, "Unknown Cedar schema")
     require(blueprint["release"] == channel_target["release"],
@@ -255,7 +259,7 @@ def run() -> dict:
         expect_refusal(controls, "signedButWrongCedarBlueprintRejected",
                        lambda: verify_cabin(
                            sites, json.loads(Path(bad_download).read_bytes())),
-                       AssertionError)
+                       CedarReleaseIdentityError)
         repo.select(2)
         # Invalid root upgrade signed by too few previous threshold keys must fail.
         candidate_root2 = repo.rotate_root()
