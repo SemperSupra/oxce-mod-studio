@@ -164,9 +164,28 @@ try {
     const bytes = new TextEncoder().encode(new TextDecoder().decode(file.bytes) + '\n# Actual working-copy edit for stale-build refusal\n');
     await project.writeFile(name, bytes, { expectedSha256: file.sha256 }); store.close();
   });
-  await page.locator('#prepare-stock').click();
-  await page.locator('#error').filter({ hasText: 'Source has changed since this game artifact was built' }).waitFor({ timeout: 30000 });
+  // Observe page requests, including cache-backed fetches: a stale
+  // source refusal must not request any engine manifest or resource.
+  const refusedRequests = [];
+  const recordRequest = req => refusedRequests.push(new URL(req.url()).pathname);
+  page.on('request', recordRequest);
+  try {
+    await page.locator('#prepare-stock').click();
+    await expect(page.locator('#error')).toContainText('Source has changed since this game artifact was built');
+    await expect(page.locator('#error')).toContainText('Build generation: 0; saved generation: 1');
+    await expect(page.locator('#status')).toHaveText('Rebuild required. No new game session was started.');
+    await expect(page.locator('#start-runtime')).toBeHidden();
+    await expect(page.locator('#prepare-stock')).toBeEnabled();
+  } finally { page.off('request', recordRequest); }
+  assert.deepEqual(refusedRequests, [], 'Stale preflight requested network/cache resources');
+  const retained = await diagnostics('20-last-successful-diagnostics-after-refusal');
+  assert.deepEqual(retained, debug, 'Stale preflight discarded or changed previous run evidence');
+  const retainedSave = await exportedSave('21-save-after-refusal');
+  assert.equal(retainedSave.sha256, debugSave.sha256);
   observations.editedSourceRejectsOldBuild = true;
+  observations.stalePreflight = { engineAcquisitionRequests: refusedRequests,
+    previousDiagnosticRun: retained.receipt.runId, previousDiagnosticsUnchanged: true,
+    saveSHA256: retainedSave.sha256, saveUnchanged: true, newRuntimeStarted: false };
   await screenshot('19-edited-source-refused');
   assert.deepEqual(errors, []); observations.result = 'PASS';
 } catch (error) {
