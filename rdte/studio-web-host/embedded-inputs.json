@@ -20,8 +20,8 @@
   },
   "workshop": {
     "kind": "local-rebuild",
-    "sourceCommit": "0faa83cbee21e944f4144c30bf72a148d6fd69bd",
-    "gameArchiveSha256": "d8e1e8a3ad062b394e69673c1b2e910a36934c2420dd64321958fff83cc5d109",
+    "sourceCommit": "84ff64919384049dae8bf1391332442a0e141ce7",
+    "gameArchiveSha256": "429a410b53914c414bc9bb79886b5ef678884d6b2b6948c643354bd473448153",
     "sourceFiles": 64,
     "generatedFiles": 99
   }
