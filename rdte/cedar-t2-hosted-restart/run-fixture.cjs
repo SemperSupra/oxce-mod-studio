@@ -17,7 +17,7 @@ module.exports = async (page, input) => {
     controls.push({ name, reason, stored });
   }
   const read = () => page.evaluate(() => verifyStored());
-  await refuse('truncated TCP response', () => page.evaluate(() => prepare(2, 'truncate')), read, /Failed to fetch|NetworkError|Load failed/i);
+  await refuse('truncated TCP response', () => page.evaluate(() => prepare(2, 'truncate')), read, /Failed to fetch|NetworkError|Load failed|Content-Length header of network response exceeds response Body/i);
   await refuse('changed network target bytes', () => page.evaluate(() => prepare(2, 'tamper')), read, 'target bytes');
   await refuse('interruption after IndexedDB write', () => page.evaluate(async () => commit(await prepare(2), true)), read, 'interrupted after put');
   requireValue(controls.every(x => x.stored.sequence === 1), 'prior signed bytes lost');
