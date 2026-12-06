@@ -1,0 +1,61 @@
+name: Cedar C6 actual selective acquisition
+on:
+  pull_request:
+    paths:
+      - 'rdte/cabin-distribution/selective-acquisition-doe.mjs'
+      - '.github/workflows/cedar-selective-acquisition-c6.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stock-selective:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: f5960c2eb21d0655ff6c919a16f7a435ab3ce5a5
+          path: .out/host
+          sparse-checkout: rdte/runtime-host
+      - name: Recover reviewed public publisher fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .out/stock-acquisition-evidence
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15951330454/zip > "$RUNNER_TEMP/store.zip"
+          python3 rdte/cabin-distribution/recover-store.py "$RUNNER_TEMP/store.zip" "$RUNNER_TEMP/cas" | tee .out/stock-acquisition-evidence/store.json
+      - name: Paired full and selective digest acquisition over the same mirror
+        run: |
+          set -euo pipefail
+          node rdte/cabin-distribution/selective-acquisition-doe.mjs "$RUNNER_TEMP/cas" d48dc47894b5a15a3e113399b9267dff266362117097fa932625045d3ceff4ce "$RUNNER_TEMP/partial" .out/stock-acquisition-evidence
+      - name: Prove selected local store with no remaining full publisher fixture
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/cas" "$RUNNER_TEMP/store.zip"
+          test ! -e "$RUNNER_TEMP/cas"
+          node rdte/cabin-distribution/selected-origin-control.mjs "$RUNNER_TEMP/partial" d48dc47894b5a15a3e113399b9267dff266362117097fa932625045d3ceff4ce .out/stock-acquisition-evidence
+      - name: Execute stock engine and offline save restoration from partial store alone
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          export CHROME="$(command -v google-chrome || command -v chromium)"
+          export CEDAR_CABIN_BLUEPRINT="$RUNNER_TEMP/partial/blueprint.json"
+          export CEDAR_CABIN_PIN=d48dc47894b5a15a3e113399b9267dff266362117097fa932625045d3ceff4ce
+          export CEDAR_CABIN_SOURCE="$RUNNER_TEMP/partial/store"
+          export EVIDENCE_DIR="$GITHUB_WORKSPACE/.out/stock-acquisition-evidence/journey"
+          export RUNTIME_HOST_DIRECTORY=".out/host/rdte/runtime-host"
+          node rdte/cabin-distribution/profile-journey.mjs
+          node rdte/cabin-distribution/profile-verify.mjs "$EVIDENCE_DIR"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-c6-selective-acquisition-evidence
+          path: .out/stock-acquisition-evidence/
+          retention-days: 30
