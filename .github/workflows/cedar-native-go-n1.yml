@@ -1,0 +1,63 @@
+name: Cedar N1 native Go Cabin OS matrix
+on:
+  pull_request:
+    paths:
+      - 'rdte/cedar/native-n1/**'
+      - '.github/workflows/cedar-native-go-n1.yml'
+permissions:
+  contents: read
+jobs:
+  native-cabin:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            label: linux-amd64
+          - os: windows-2025
+            label: windows-amd64
+          - os: macos-15
+            label: macos
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.25.5'
+          cache: false
+      - name: Cross-compile four actual native Go targets and create one Blueprint
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-native-evidence
+          go version | tee .out/cedar-native-evidence/go-version.txt
+          for file in rdte/cedar/native-n1/*.mjs; do node --check "$file"; done
+          node rdte/cedar/native-n1/producer.mjs "$RUNNER_TEMP/native-dist" | tee .out/cedar-native-evidence/producer-console.json
+          cp "$RUNNER_TEMP/native-dist/producer.json" .out/cedar-native-evidence/producer.json
+      - name: Pack and re-materialize every native target using existing Cedar CAS
+        run: |
+          set -euo pipefail
+          node rdte/cabin-distribution/store.mjs pack "$RUNNER_TEMP/native-dist" "$RUNNER_TEMP/native-cas" "$RUNNER_TEMP/native-cas-blueprint.json" | tee .out/cedar-native-evidence/store.json
+          pin="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).blueprintSha256)' .out/cedar-native-evidence/store.json)"
+          node rdte/cabin-distribution/store.mjs materialize "$RUNNER_TEMP/native-cas-blueprint.json" "$pin" "$RUNNER_TEMP/native-cas" "$RUNNER_TEMP/native-restored" | tee .out/cedar-native-evidence/materialized.json
+      - name: Execute host-selected native binary with real refusal and cleanup controls
+        run: |
+          set -euo pipefail
+          node rdte/cedar/native-n1/exercise-native.mjs "$RUNNER_TEMP/native-restored" .out/cedar-native-evidence | tee .out/cedar-native-evidence/console.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-native-n1-${{ matrix.label }}-evidence
+          path: .out/cedar-native-evidence/
+          retention-days: 30
