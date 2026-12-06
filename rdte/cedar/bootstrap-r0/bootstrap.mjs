@@ -35,8 +35,9 @@ export async function bootstrap({pin,profile,diagnostic=false}={}){
  const bp=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(catalog));
  const permitted=['browser.desktop','browser.touch'];
  if(diagnostic)permitted.push('browser.diagnostic'); // Test caller, NOT authorization in production.
+ const selectedProfile=profile??(diagnostic?'browser.diagnostic':observed.touch?'browser.touch':'browser.desktop');
  const plan=resolveCedar(bp,{job:diagnostic?'cedar.diagnose':'cedar.bootstrap',
-  profile,host:observed.host,admittedProfiles:permitted,admittedRelease:bp.release});
+  profile:selectedProfile,host:observed.host,admittedProfiles:permitted,admittedRelease:bp.release});
  if(plan.artifacts.length!==1)throw Error('EXPECTED_SINGLE_LEAF_SHIM');
  const artifact=plan.artifacts[0],url=new URL(artifact.url,catalogURL);
  if(url.origin!==catalogURL.origin||!url.href.startsWith(new URL('.',catalogURL).href))
