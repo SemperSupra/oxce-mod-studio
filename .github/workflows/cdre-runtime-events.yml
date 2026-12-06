@@ -1,0 +1,76 @@
+name: CDRE runtime event sensors
+on:
+  pull_request:
+    paths: ['.github/workflows/cdre-runtime-events.yml']
+  push:
+    branches: [rdte/cdre-runtime-events-20261206]
+    paths: ['.github/workflows/cdre-runtime-events.yml']
+permissions:
+  contents: read
+jobs:
+  sensors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/events"
+          cat > events-generated.mjs <<'JS'
+          import {chromium,firefox,webkit} from 'playwright';
+          import {createServer} from 'node:http';
+          import {readFile,writeFile} from 'node:fs/promises';
+          const files=new Map();
+          for(const n of ['sensors','supervisor','admission'])files.set('/browser-source-survey/'+n+'.mjs',await readFile('rdte/cedar/browser-source-survey/'+n+'.mjs'));
+          files.set('/core.mjs',await readFile('rdte/cedar/core.mjs'));
+          const server=createServer((q,r)=>{if(files.has(q.url)){r.writeHead(200,{'Content-Type':'text/javascript'});r.end(files.get(q.url))}else{r.writeHead(200,{'Content-Type':'text/html'});r.end('<canvas id="gl"></canvas><canvas id="fallback"></canvas>')}});
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));
+          const browser=await ({chromium,firefox,webkit}[process.env.BROWSER]).launch();
+          try{
+            const p=await browser.newPage();await p.goto('http://127.0.0.1:'+server.address().port);
+            const result=await p.evaluate(async()=>{
+              const {attachSensors}=await import('/browser-source-survey/sensors.mjs');
+              const {createSupervisor}=await import('/browser-source-survey/supervisor.mjs');
+              const ids=['gl','canvas'],now=100;
+              const manifest={schema:1,release:'fixture',artifacts:ids.map(id=>({id,url:id+'.mjs',size:1,sha256:'a'.repeat(64)})),components:ids.map(id=>({id,requires:[],artifacts:[id]})),profiles:ids.map(id=>({id,job:'render',requires:[id],roots:[id]}))};
+              const supervisor=createSupervisor({manifest,options:{job:'render',admittedRelease:'fixture',admittedProfiles:ids},requirements:ids.map(id=>({id,level:'verified',oracle:'fixture'})),scope:'page',clock:()=>now});
+              const canvas=document.querySelector('#gl'),fallback=document.querySelector('#fallback'),ctx=fallback.getContext('2d');
+              const gl=canvas.getContext('webgl'),ext=gl?.getExtension('WEBGL_lose_context');
+              const state={score:42,turn:7},before=JSON.stringify(state),events=[];
+              const draw=()=>{ctx.fillStyle='rgb(42,7,0)';ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data).join(',')==='42,7,0,255'};
+              if(!draw())throw Error('canvas oracle failed');
+              supervisor.replaceEvidence((ext?ids:['canvas']).map(id=>({id,scope:'page',oracle:'fixture',observed:90,expires:110,advertised:true,authorized:true,operational:true,verified:true})));
+              const initial=supervisor.propose();supervisor.commit(initial,initial.plan.profile);
+              const dispose=attachSensors({canvas,supervisor,onEvent:e=>events.push(e)});
+              if(ext){ext.loseContext();await new Promise((ok,fail)=>{const t=setInterval(()=>{if(events.length){clearInterval(t);clearTimeout(deadline);ok()}},20);const deadline=setTimeout(()=>{clearInterval(t);fail(Error('no loss event'))},3000)});}
+              const proposal=supervisor.propose();
+              if(proposal.plan.profile!=='canvas'||!draw())throw Error('fallback failed');
+              supervisor.commit(proposal,'canvas');dispose();
+              if(before!==JSON.stringify(state))throw Error('state changed');
+              return {initial:initial.plan.profile,final:proposal.plan.profile,realContextLoss:!!ext,events,state,pixelOracle:true};
+            });
+            const receipt={scope:'FIXTURE_GRAPHICS_EVENT_NOT_GAME',browser:browser.version(),result};console.log(JSON.stringify(receipt,null,2));await writeFile(process.env.RUNNER_TEMP+'/events/receipt.json',JSON.stringify(receipt,null,2));
+          }finally{await browser.close();await new Promise(r=>server.close(r))}
+          JS
+          node events-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cdre-events-${{ matrix.browser }}
+          path: ${{ runner.temp }}/events/
+          retention-days: 30
