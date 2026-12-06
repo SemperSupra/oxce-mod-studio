@@ -162,11 +162,8 @@ def run() -> dict:
                 "Actual signed target was not downloaded")
         controls["actualFourRoleConsistentSnapshotsAndHashedTargets"] = True
         repo.select(2)
-        refreshed = client("persistent-restart")
-        # Use the same on-disk trusted metadata cache, avoiding simultaneous
-        # ngclient writers to the directory; close old object before reuse.
-        refreshed._metadata_dir = active._metadata_dir if False else refreshed._metadata_dir
-        # The real persistent cache is explicitly reused by the next Updater.
+        # Reuse the same on-disk client cache after the previous client has
+        # completed all operations. The reference updater is single-writer.
         # Avoid an untrusted TOFU initialization: always supply root.bootstrap.
         persistent_home = updater_root / "persistent"
         updated = Updater(metadata_dir=str(persistent_home / "metadata"),
