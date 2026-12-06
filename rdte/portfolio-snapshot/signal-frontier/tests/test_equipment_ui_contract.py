@@ -16,8 +16,9 @@ class EquipmentPresentationTests(unittest.TestCase):
         text=(ROOT/"Language/en-US.yml").read_text()
         lines=[l for l in text.splitlines() if l.startswith("  STR_SF_ARCHIVE_INSTRUMENT_TEXT:")]
         self.assertEqual(len(lines),1)
-        self.assertIn("left arrows move items to stores",lines[0])
-        self.assertIn("right arrows load the craft",lines[0])
-        self.assertIn("quantities are stores and craft",lines[0])
+        self.assertIn("left number is stores; right number is on craft",lines[0])
+        self.assertIn("Left arrows unload; right arrows load",lines[0])
+        self.assertIn("Right-click arrows for bulk moves",lines[0])
+        self.assertIn("Touch: select 1, 10 or 100",lines[0])
 if __name__=="__main__":
     unittest.main()
