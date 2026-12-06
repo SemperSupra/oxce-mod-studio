@@ -76,7 +76,8 @@ async function main() {
       {name: 'origin unavailable', reason: refusal}];
       const attributed = [];
       const unexpected = errors.filter(message => {
-        const match = expected.findIndex(control => control.reason.trimEnd().endsWith(message));
+        const match = expected.findIndex(control => control.reason.split('\n', 1)[0]
+          .replace(/^Error: page\.evaluate: /, '') === message);
         if (match < 0) return true;
         const [control] = expected.splice(match, 1);
         attributed.push({name: control.name, message});
