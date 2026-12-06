@@ -78,7 +78,7 @@ def run() -> None:
         "roleSeparation": ["root", "targets", "snapshot", "timestamp"],
         "consistentSnapshots": True,
         "targets": [
-            {"generation": stage["version"], "release": (v1 if stage["target"] == "v1" else v2)["release"],
+            {"generation": stage["version"], "target": stage["target"], "release": (v1 if stage["target"] == "v1" else v2)["release"],
              "pin": (v1 if stage["target"] == "v1" else v2)["pin"],
              "targetSha256": stage["targetHash"],
              "targetUri": stage["target_uri"],
