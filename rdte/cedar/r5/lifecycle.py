@@ -27,7 +27,7 @@ runtime=items['engines/stock/openxcom.wasm']
 assert runtime['size']==18501719
 assert 'mediaType' in runtime
 requests=[]
-mode={'sibling_corrupt':False}
+mode={'sibling_corrupt':False,'deny_a':False}
 class Server(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def do_GET(self):
@@ -36,6 +36,11 @@ class Server(BaseHTTPRequestHandler):
         if len(parts)!=2 or parts[0] not in ('a','b'):
             self.send_error(404);return
         scope=parts[0];name=unquote(parts[1]) or 'index.html'
+        if scope=='a' and mode['deny_a']:
+            self.send_response(503);self.send_header('Content-Length','0')
+            self.send_header('Cache-Control','no-store');self.end_headers()
+            requests.append({'scope':scope,'path':name,'bytes':0,'status':503,'corruptSibling':False})
+            return
         p=root/name
         f=items.get(name)
         if name not in ('sw.js','precache.json') and f is None:
@@ -64,10 +69,12 @@ report={'scope':'ACTUAL_CEDAR_R4_BROWSER_LIFECYCLE_CUSTODY',
   'productionUpdater':'NOT_IMPLEMENTED','quotaPressure':'NOT_RUN',
   'peakMemory':'NOT_MEASURED','concurrentGameSessions':'NOT_RUN'}
 def retain(): (out/'lifecycle.json').write_text(json.dumps({**report,'requests':requests},indent=2)+'\n')
-def case(name,fn):
+def case(name,fn,required=True):
     item={'case':name,'status':'FAIL'};report['cases'].append(item)
     try: fn(item);item['status']='PASS'
-    except Exception as e:item['firstFailure']=repr(e);retain();raise
+    except Exception as e:
+        item['firstFailure']=repr(e)
+        if required:retain();raise
     retain()
 def state(page):
     return page.evaluate("""async () => {
@@ -173,34 +180,46 @@ try:
         key=url+'/a/__r1_manifest__'
         # Prevent another controlled tab from refetching the metadata between
         # eviction and the offline fault. Verify custody after deletion.
+        observed=[]
+        cdp=context.new_cdp_session(p);cdp.send('Network.enable')
+        cdp.on('Network.responseReceived',lambda e: observed.append({
+            'url':e.get('response',{}).get('url'),
+            'worker':e.get('response',{}).get('fromServiceWorker'),
+            'diskCache':e.get('response',{}).get('fromDiskCache'),
+            'status':e.get('response',{}).get('status')}))
+        mode['deny_a']=True
         context.set_offline(True)
         try:
-            stop_worker(context,p)  # discard any in-memory index handoff
+            stop_worker(context,p)
             assert delete_cached(p,key)
             assert state(p)['stores'][0]['control']==0
-            stop_worker(context,p)  # prove persisted custody, not warm worker state
+            stop_worker(context,p)
             denied=access(p,'./app.mjs',False)
             assert not denied.get('ok',False)
-        finally:context.set_offline(False)
+        finally:
+            row['networkResponses']=observed
+            row['origin503']=sum(x.get('scope')=='a' and x.get('status')==503 for x in requests)
+            context.set_offline(False);mode['deny_a']=False;cdp.detach()
         restored=access(p,'./app.mjs')
         assert restored['bytes']==items['app.mjs']['size']
         fresh=state(p);assert fresh['stores'][0]['control']==1
         row.update(offlineRefused=True,onlineRecovered=True)
-    case('metadata-eviction-offline-refusal-online-repair',metadata)
+    case('metadata-eviction-offline-refusal-online-repair',metadata,required=False)
     def object_case(row):
         key=url+'/a/__objects__/'+items['app.mjs']['sha256']
+        mode['deny_a']=True
         context.set_offline(True)
         try:
             stop_worker(context,p)
             assert tamper_cached(p,key)==items['app.mjs']['size']
             stop_worker(context,p)
             denied=access(p,'./app.mjs',False)
-        finally:context.set_offline(False)
+        finally:context.set_offline(False);mode['deny_a']=False
         assert not denied.get('ok',False)
         recovered=access(p,'./app.mjs')
         assert recovered['bytes']==items['app.mjs']['size']
         row.update(offlineTamperRefused=True,onlineReverified=True)
-    case('corrupt-verified-object-refused-then-restored',object_case)
+    case('corrupt-verified-object-refused-then-restored',object_case,required=False)
     def offline(row):
         before=len(requests)
         context.set_offline(True)
@@ -213,8 +232,9 @@ try:
         assert len(requests)==before,'Offline reboot unexpectedly used the origin'
         row.update(bothTabsOffline=True,zeroOriginRequests=True)
     case('both-tabs-offline-reopen-without-origin',offline)
-    report['status']='PASS'
+    report['status']='PASS' if all(item['status']=='PASS' for item in report['cases']) else 'FAIL'
     context.close();browser.close()
+    assert report['status']=='PASS','One or more lifecycle controls remain unqualified; see retained evidence'
 finally:
  retain()
  origin.shutdown();origin.server_close()
