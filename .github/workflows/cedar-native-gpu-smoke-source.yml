@@ -1,0 +1,44 @@
+name: Cedar native GPU smoke donor source qualification
+on:
+  pull_request:
+    paths:
+      - 'rdte/cabin-distribution/native-gpu-smoke.mjs'
+      - '.github/workflows/cedar-native-gpu-smoke-source.yml'
+permissions:
+  contents: read
+jobs:
+  source-qualification:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: SemperSupra/EvoForge
+          persist-credentials: false
+          ref: d7921292749802f470f2c4452b3c24690e3ed08b
+          path: .out/evoforge
+      - name: Verify the exact donor and generated syntax, refuse donor drift
+        run: |
+          set -euo pipefail
+          mkdir -p .out/native-gpu-source-evidence
+          node rdte/cabin-distribution/native-gpu-smoke.mjs check .out/evoforge | tee .out/native-gpu-source-evidence/check.json
+          test -z "$(git -C .out/evoforge status --porcelain)"
+          printf '\n// negative control\n' >> .out/evoforge/scripts/arena-smoke.mjs
+          if node rdte/cabin-distribution/native-gpu-smoke.mjs check .out/evoforge > .out/native-gpu-source-evidence/negative.log 2>&1; then
+            echo "Modified donor accepted" >&2; exit 1
+          fi
+          grep -q 'Unreviewed donor smoke source' .out/native-gpu-source-evidence/negative.log
+          git -C .out/evoforge restore -- scripts/arena-smoke.mjs
+          test -z "$(git -C .out/evoforge status --porcelain)"
+          printf '%s\n' 'SOURCE_ONLY: GPU execution, hardware admission and performance NOT_RUN'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-native-gpu-source-evidence
+          path: .out/native-gpu-source-evidence/
+          retention-days: 30
