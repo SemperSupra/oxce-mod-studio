@@ -11,7 +11,18 @@ const launchCheck=new Promise(resolve=>{finishLaunchCheck=resolve;});
 window.addEventListener('message',event=>{
   if(window.parent===window||event.source!==window.parent||event.ports.length!==1||!validLaunchProbe(event.data))return;
   const probe=event.data,port=event.ports[0];
-  launchCheck.then(ok=>{port.postMessage(answerLaunchProbe(probe,launchIntent,ok));port.close();});
+  launchCheck.then(ok=>{
+    const ack=answerLaunchProbe(probe,launchIntent,ok);
+    // The verified parent probe distinguishes an embedded Studio launch from
+    // standalone navigation or an unacknowledged fragment. This is UI context,
+    // not authentication or a new grant of launch authority.
+    if(ack.accepted){
+      $('open-studio').hidden=true;
+      $('studio-status').hidden=false;
+      $('studio-status').textContent='Bound Studio launch. Edit the project in Studio, then rebuild before playing changes.';
+    }
+    port.postMessage(ack);port.close();
+  });
 });
 let release, sourceManifest, build, project, workspace, store, session, mode, selectedSaveId;
 let sessionHashes = new Map(), latestCapture, syncing = false, saveConflict = false, saveTimer;
