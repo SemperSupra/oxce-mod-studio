@@ -77,6 +77,7 @@ assert.ok(firstPacked.newObjects>0&&secondPacked.newObjects>0);
 assert.ok(secondPacked.newObjects<=4,'Unexpected changes to inactive artifacts');
 assert.ok(secondPacked.newBytes<40000,'Release update requires unexpectedly large new objects');
 assert.ok(secondPacked.reusedObjects>=13,'Unchanged immutable objects not reused');
+await mkdir(join(work,'staged'),{recursive:true});
 await materialize(join(work,'full-v1-blueprint.json'),firstPacked.blueprintSha256,
  store,join(work,'staged','v1'));
 await materialize(join(work,'full-v2-blueprint.json'),secondPacked.blueprintSha256,
