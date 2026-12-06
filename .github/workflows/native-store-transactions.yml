@@ -1,0 +1,56 @@
+name: Native save-store transaction differentials
+on:
+  pull_request:
+    paths:
+      - 'rdte/native-store-transactions/**'
+      - '.github/workflows/native-store-transactions.yml'
+permissions:
+  contents: read
+jobs:
+  transaction:
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [restore, commit]
+    runs-on: windows-2022
+    timeout-minutes: 12
+    env:
+      EXACT_HEAD: ${{ github.event.pull_request.head.sha }}
+      LEG: ${{ matrix.leg }}
+    steps:
+      - name: Extract exact public source and independently owned test inputs
+        shell: pwsh
+        run: |
+          @'
+          import os,pathlib,re,tarfile,urllib.request
+          head=os.environ["EXACT_HEAD"]
+          if not re.fullmatch("[0-9a-f]{40}",head): raise ValueError("invalid head")
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"store-recipe"
+          root.mkdir()
+          archive=root/"source.tar.gz"
+          urllib.request.urlretrieve("https://codeload.github.com/SemperSupra/oxce-mod-studio/tar.gz/"+head,archive)
+          with tarfile.open(archive,"r:gz") as src:
+              prefix=src.getmembers()[0].name.split("/")[0]+"/"
+              for name in ("rdte/native-windows-launcher/Launcher.cs","rdte/native-store-contract/qualify.py","rdte/native-store-transactions/transactions.py","rdte/native-store-transactions/StoreTransactionProbe.cs"):
+                  member=src.getmember(prefix+name)
+                  if not member.isfile() or member.size>200000: raise ValueError("unexpected source member")
+                  (root/pathlib.PurePosixPath(name).name).write_bytes(src.extractfile(member).read())
+          archive.unlink()
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Execute isolated transaction differential
+        shell: pwsh
+        run: |
+          python "$env:RUNNER_TEMP/store-recipe/transactions.py" "$env:RUNNER_TEMP/store-evidence" "$env:LEG"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain original and candidate observations
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: native-store-transactions-${{ matrix.leg }}
+          path: |
+            ${{ runner.temp }}/store-evidence/*.log
+            ${{ runner.temp }}/store-evidence/*.json
+            ${{ runner.temp }}/store-evidence/*.patch
+          retention-days: 30
+          if-no-files-found: warn
