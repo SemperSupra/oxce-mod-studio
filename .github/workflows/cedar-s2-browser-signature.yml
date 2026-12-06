@@ -1,0 +1,56 @@
+name: Cedar S2 actual browser-side Ed25519 release admission
+on:
+  pull_request:
+    paths:
+      - 'rdte/cedar/channel-s2/**'
+      - '.github/workflows/cedar-s2-browser-signature.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser-signature:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - name: Recover source-qualified exact public M2 Cabin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-s2-evidence "$RUNNER_TEMP/qualified-m2"
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/15983649101/zip > "$RUNNER_TEMP/qualified-m2.zip"
+          printf '%s  %s\n' 9a78392bf9e441774723db53eeef8b2dad07dc263fc263fd03af1b79b84526a7 "$RUNNER_TEMP/qualified-m2.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/qualified-m2.zip" -d "$RUNNER_TEMP/qualified-m2"
+          for file in rdte/cedar/channel-s2/*.mjs; do node --check "$file"; done
+      - name: Reproduce actual immutable v1/v2 releases and verify unchanged native/WASI source
+        run: |
+          set -euo pipefail
+          node rdte/cedar/bootstrap-m3/fork.mjs "$RUNNER_TEMP/qualified-m2" "$RUNNER_TEMP/s2-candidates" "$RUNNER_TEMP/s2-work" .out/cedar-s2-evidence | tee .out/cedar-s2-evidence/fork-console.json
+      - name: Qualify real first-party browser signature verification on three independent engines
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium firefox webkit
+          for engine in chromium firefox webkit; do
+            mkdir -p ".out/cedar-s2-evidence/$engine"
+            node rdte/cedar/channel-s2/exercise-browser.mjs "$RUNNER_TEMP/s2-work/staged" "$engine" ".out/cedar-s2-evidence/$engine" | tee ".out/cedar-s2-evidence/$engine/console.json"
+          done
+      - name: Independently reconcile signed release browser receipts and negative gates
+        run: |
+          set -euo pipefail
+          node rdte/cedar/channel-s2/reconcile.mjs .out/cedar-s2-evidence
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-s2-real-browser-signed-release-evidence
+          path: .out/cedar-s2-evidence/
+          retention-days: 30
