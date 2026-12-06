@@ -25,6 +25,7 @@ jobs:
           persist-credentials: false
           ref: ee273b1083838174879656139c4597a769fb292c
           path: .out/native-donor
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
             rdte/cedar/native-n1
             rdte/cedar/core.mjs
@@ -126,6 +127,7 @@ jobs:
           persist-credentials: false
           ref: ee273b1083838174879656139c4597a769fb292c
           path: .out/native-donor
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
             rdte/cedar/native-n1
             rdte/cedar/core.mjs
