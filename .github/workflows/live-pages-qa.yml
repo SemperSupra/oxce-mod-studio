@@ -1,0 +1,52 @@
+name: Live Pages QA (read-only)
+on:
+  push:
+    branches: [rdte/live-pages-qa-20261206]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-origin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe public HTTPS publication without changing it
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, urllib.request, urllib.error, urllib.parse
+          from html.parser import HTMLParser
+          class Assets(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.refs=[]
+              def handle_starttag(self, tag, attrs):
+                  a=dict(attrs)
+                  if tag=='script' and a.get('src'): self.refs.append(a['src'])
+                  if tag=='link' and a.get('href') and a.get('rel') in ('stylesheet','manifest','modulepreload'): self.refs.append(a['href'])
+          origin='https://sempersupra.github.io'
+          roots=[origin+'/oxce-mod-studio/',origin+'/oxce-mod-studio/preview/']
+          def probe(url, cap=16*1024*1024):
+              try:
+                  req=urllib.request.Request(url,headers={'User-Agent':'OXCE-publication-QA/1','Cache-Control':'no-cache'})
+                  with urllib.request.urlopen(req,timeout=20) as r:
+                      b=r.read(cap+1)
+                      result={'url':url,'final_url':r.url,'status':r.status,'type':r.headers.get('Content-Type'),'bytes_read':len(b),'complete':len(b)<=cap,'sha256':hashlib.sha256(b).hexdigest() if len(b)<=cap else None,'cache_control':r.headers.get('Cache-Control'),'etag':r.headers.get('ETag')}
+                      print(json.dumps(result)); return result,b
+              except (OSError,ValueError) as e:
+                  print(json.dumps({'url':url,'status':getattr(e,'code',None),'error':str(e)})); return {},b''
+          candidates=0
+          for root in roots:
+              r,b=probe(root)
+              if r.get('status')!=200 or not r.get('complete') or not (r.get('type') or '').startswith('text/html'): continue
+              if not r.get('final_url','').startswith(root): continue
+              p=Assets(); p.feed(b.decode('utf-8','replace'))
+              refs=sorted(set(urllib.parse.urljoin(root,x) for x in p.refs))
+              local=[x for x in refs if x.startswith(root)]
+              print(json.dumps({'root':root,'declared_assets':refs,'same_path_assets':len(local)}))
+              if not local: continue
+              checks=[probe(x)[0] for x in local[:20]]
+              if all(x.get('status')==200 and x.get('complete') and x.get('final_url','').startswith(root) and not (x.get('type') or '').startswith('text/html') for x in checks):
+                  candidates+=1
+          print(json.dumps({'reachable_static_candidates':candidates,'game_identity':'NOT_VERIFIED','browser_play':'NOT_RUN','deployment_mutation':False}))
+          if not candidates: raise SystemExit('No candidate static application with reachable declared assets; retain publication boundary')
+          PY
