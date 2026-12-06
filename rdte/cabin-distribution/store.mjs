@@ -32,7 +32,7 @@ async function verifiedFile(p,f){
   assert.equal(bytes.length,f.size);assert.equal(sha(bytes),f.sha256,'Object digest mismatch: '+f.url);
   return bytes;
 }
-function toBlueprint(rows){
+export function toBlueprint(rows){
   const release='cedar:sha256:'+hashJSON(rows);
   const artifacts=rows.map((r,i)=>({id:'artifact:'+i,url:r.path,size:r.size,sha256:r.sha256}));
   return {schema:1,release,artifacts,

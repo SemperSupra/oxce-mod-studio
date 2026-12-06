@@ -17,7 +17,7 @@ edit("for (const name of ['PWA_DIRECTORY','EVIDENCE_DIR','RUNTIME_HOST_DIRECTORY
   "const {selectStock}=await import("+JSON.stringify(selectURL)+");\n"+
   "const {createCabinHandler}=await import("+JSON.stringify(originURL)+");\n"+
   "const cabin=await openDistribution(process.env.CEDAR_CABIN_BLUEPRINT,process.env.CEDAR_CABIN_PIN,process.env.CEDAR_CABIN_SOURCE);\n"+
-  "const selection=await selectStock(cabin);\n"+
+  "const selection=process.env.CEDAR_PROFILE_REPORT ? {allowed:new Set(cabin.plan.artifacts.map(f=>f.url)),report:JSON.parse(await readFile(process.env.CEDAR_PROFILE_REPORT,'utf8'))} : await selectStock(cabin);\n"+
   "const oracleReads=[];const readMetadata=async name=>{assert.ok(selection.allowed.has(name),name);const bytes=await cabin.read(name);oracleReads.push({path:name,bytes:bytes.length});return bytes.toString('utf8');};");
 const start=source.indexOf('const server = createServer(async (req,res) => {');
 const end=source.indexOf("await new Promise(ok => server.listen(0,'127.0.0.1',ok));",start);
