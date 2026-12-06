@@ -1,0 +1,77 @@
+name: Cedar M1 one mixed browser and WASI Cabin
+on:
+  pull_request:
+    paths:
+      - 'rdte/cedar/bootstrap-m1/**'
+      - '.github/workflows/cedar-m1-multi-host.yml'
+permissions:
+  contents: read
+jobs:
+  mixed-host:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - name: Pin and verify official Wasmtime and wasm-tools
+        run: |
+          set -euo pipefail
+          mkdir -p .out/cedar-m1-evidence "$RUNNER_TEMP/tools"
+          curl -fsSL --proto '=https' --tlsv1.2 https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.11/wasmtime-v48.0.11-x86_64-linux.tar.xz -o "$RUNNER_TEMP/wasmtime.tar.xz"
+          printf '%s  %s\n' 662d75719d9619feb70f4b365592c195dc9f62adf9707d4c7f10b0feac938192 "$RUNNER_TEMP/wasmtime.tar.xz" | sha256sum -c -
+          curl -fsSL --proto '=https' --tlsv1.2 https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz -o "$RUNNER_TEMP/wasm-tools.tar.gz"
+          printf '%s  %s\n' cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1 "$RUNNER_TEMP/wasm-tools.tar.gz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/wasmtime.tar.xz" -C "$RUNNER_TEMP/tools"
+          tar -xzf "$RUNNER_TEMP/wasm-tools.tar.gz" -C "$RUNNER_TEMP/tools"
+          find "$RUNNER_TEMP/tools" -type f -name wasmtime -exec cp {} "$RUNNER_TEMP/tools/wasmtime" \;
+          find "$RUNNER_TEMP/tools" -type f -name wasm-tools -exec cp {} "$RUNNER_TEMP/tools/wasm-tools" \;
+          chmod +x "$RUNNER_TEMP/tools/wasmtime" "$RUNNER_TEMP/tools/wasm-tools"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/tools/wasmtime" --version | tee .out/cedar-m1-evidence/wasmtime.txt
+          "$RUNNER_TEMP/tools/wasm-tools" --version | tee .out/cedar-m1-evidence/wasm-tools.txt
+      - name: Compile real original Rust component and extract WIT
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.90.0 --profile minimal
+          rustup target add wasm32-wasip2 --toolchain 1.90.0
+          rustc +1.90.0 -Vv > .out/cedar-m1-evidence/rustc.txt
+          rustc +1.90.0 --edition 2021 -O --target wasm32-wasip2 rdte/cedar/bootstrap-m1/command.rs -o "$RUNNER_TEMP/cedar-command.wasm"
+          wasm-tools validate "$RUNNER_TEMP/cedar-command.wasm"
+          wasm-tools component wit "$RUNNER_TEMP/cedar-command.wasm" > "$RUNNER_TEMP/cedar-command.wit"
+          grep -q 'wasi:cli' "$RUNNER_TEMP/cedar-command.wit"
+          sha256sum "$RUNNER_TEMP/cedar-command.wasm" "$RUNNER_TEMP/cedar-command.wit" | tee .out/cedar-m1-evidence/component-inputs.txt
+      - name: Build, pin, pack and re-materialize one real multi-host Cabin
+        run: |
+          set -euo pipefail
+          for f in rdte/cedar/bootstrap-m1/*.mjs; do node --check "$f"; done
+          node rdte/cedar/bootstrap-r0/assemble.mjs "$RUNNER_TEMP/base-browser-cabin" | tee .out/cedar-m1-evidence/b0-producer.json
+          node rdte/cedar/bootstrap-m1/assemble-m1.mjs "$RUNNER_TEMP/base-browser-cabin" "$RUNNER_TEMP/cedar-command.wasm" "$RUNNER_TEMP/cedar-command.wit" "$RUNNER_TEMP/mixed-cabin" | tee .out/cedar-m1-evidence/m1-producer.json
+          node rdte/cabin-distribution/store.mjs pack "$RUNNER_TEMP/mixed-cabin" "$RUNNER_TEMP/mixed-store" "$RUNNER_TEMP/mixed-store-blueprint.json" | tee .out/cedar-m1-evidence/store.json
+          pin="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).blueprintSha256)' .out/cedar-m1-evidence/store.json)"
+          node rdte/cabin-distribution/store.mjs materialize "$RUNNER_TEMP/mixed-store-blueprint.json" "$pin" "$RUNNER_TEMP/mixed-store" "$RUNNER_TEMP/restored-mixed-cabin" | tee .out/cedar-m1-evidence/restored.json
+      - name: Execute host-admitted WASI and refuse cross-target capability and corrupt bytes
+        run: |
+          set -euo pipefail
+          node rdte/cedar/bootstrap-m1/exercise-host.mjs "$RUNNER_TEMP/restored-mixed-cabin" .out/cedar-m1-evidence | tee .out/cedar-m1-evidence/host-console.json
+      - name: Exercise all browser shim profiles in Chromium Firefox and WebKit
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium firefox webkit
+          for b in chromium firefox webkit; do
+            mkdir -p ".out/cedar-m1-evidence/$b"
+            node rdte/cedar/bootstrap-r0/browser-matrix.mjs "$RUNNER_TEMP/restored-mixed-cabin" "$b" ".out/cedar-m1-evidence/$b" | tee ".out/cedar-m1-evidence/$b/console.json"
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: cedar-m1-multi-host-browser-wasi-evidence
+          path: .out/cedar-m1-evidence/
+          retention-days: 30
