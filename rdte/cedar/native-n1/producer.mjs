@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {resolve as plan} from '../core.mjs';
 const [dstArg]=process.argv.slice(2);
 assert.ok(dstArg,'Usage: producer.mjs DISTRIBUTION_DIRECTORY');
@@ -26,7 +27,7 @@ const artifacts=[];
 for(const item of targets){
  const path=join(dst,'native',item.file);
  const env={...process.env,GOOS:item.goos,GOARCH:item.arch,CGO_ENABLED:'0'};
- const processResult=spawnSync('go',['build',...receipt.flags,'-o',path,source.pathname],
+ const processResult=spawnSync('go',['build',...receipt.flags,'-o',path,fileURLToPath(source)],
   {encoding:'utf8',timeout:120000,env});
  assert.equal(processResult.status,0,item.name+': '+String(processResult.stderr).slice(0,2000));
  const bytes=await readFile(path);
