@@ -51,6 +51,8 @@ jobs:
           if [[ "${{ matrix.browser }}" == webkit ]]; then
             python3 rdte/preview-browser-readiness/add_readiness.py rdte/runtime-host/test/browser-pages-path-generated.mjs
             python3 rdte/webkit-offline-transport/a3-offline-transport.py rdte/runtime-host/test/browser-pages-path-generated.mjs
+            python3 rdte/webkit-startup-version-comparison/instrument.py rdte/runtime-host/test/browser-pages-path-generated.mjs
+            python3 rdte/webkit-debug-document-lifecycle/document-control.py rdte/runtime-host/test/browser-pages-path-generated.mjs
           fi
           node --check rdte/runtime-host/test/browser-pages-path-generated.mjs
 
@@ -78,6 +80,7 @@ jobs:
           PWA_BROWSER: ${{ matrix.browser }}
           PWA_PATH_PREFIX: ${{ matrix.prefix }}
           WEBKIT_NETWORK_TREATMENT: closed-origin
+          WEBKIT_DEBUG_DOCUMENT: same-document
         run: node rdte/runtime-host/test/browser-pages-path-generated.mjs
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
