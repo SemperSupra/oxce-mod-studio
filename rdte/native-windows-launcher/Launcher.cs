@@ -37,9 +37,15 @@ namespace OxceNativeSuite
         public const string Status = "Strategic preview — the first mission is unavailable in this build.";
         public static string LastRun;
 
+        static bool WindowsDeviceName(string name)
+        {
+            string first = name.Split('.')[0].TrimEnd(' ');
+            return Regex.IsMatch(first, @"\A(?:CON|PRN|AUX|NUL|COM[1-9\u00B9\u00B2\u00B3]|LPT[1-9\u00B9\u00B2\u00B3]|CONIN\$|CONOUT\$)\z",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        }
         public static string Id(string value)
         {
-            if (!Regex.IsMatch(value ?? "", "^[a-z0-9][a-z0-9_-]{0,47}$"))
+            if (!Regex.IsMatch(value ?? "", @"\A[a-z0-9][a-z0-9_-]{0,47}\z") || WindowsDeviceName(value))
                 throw new InvalidDataException("Use a save name of 1–48 lowercase letters, digits, hyphens or underscores.");
             return value;
         }
@@ -130,8 +136,9 @@ namespace OxceNativeSuite
         {
             string pointer = Path.Combine(SlotRoot(slot), "current.json");
             if (!File.Exists(pointer)) return null;
+            NoLink(pointer);
             string version = Read<SavePointer>(pointer).version;
-            if (!Regex.IsMatch(version ?? "", "^[A-Za-z0-9-]{1,80}$")) throw new InvalidDataException("Invalid save version.");
+            if (!Regex.IsMatch(version ?? "", @"\A[A-Za-z0-9-]{1,80}\z")) throw new InvalidDataException("Invalid save version.");
             return version;
         }
         public static string Restore(string slot, string destination)
@@ -139,17 +146,34 @@ namespace OxceNativeSuite
             Directory.CreateDirectory(destination); string current = Current(slot);
             if (current == null) return null;
             string root = Path.Combine(SlotRoot(slot), "versions", current); NoLink(root);
-            SaveVersion version = Read<SaveVersion>(Path.Combine(root, "manifest.json"));
-            if (version.id != current || version.game_sha256 != GameHash) throw new InvalidDataException("Save version belongs to a different game package.");
+            string manifestPath = Path.Combine(root, "manifest.json"); NoLink(manifestPath);
+            SaveVersion version = Read<SaveVersion>(manifestPath);
+            if (version == null || version.id != current || version.game_sha256 != GameHash) throw new InvalidDataException("Save version belongs to a different game package.");
+            if (version.files == null || version.files.Length > 100) throw new InvalidDataException("Invalid save snapshot count.");
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            long total = 0;
             foreach (FileRecord file in version.files)
             {
-                SaveName(file.path); CheckedCopy(Below(root, file.path), Below(destination, file.path), file);
+                if (file == null) throw new InvalidDataException("Missing save record.");
+                SaveName(file.path);
+                if (!names.Add(file.path) || file.bytes < 0 || file.bytes > 64L * 1024 * 1024 ||
+                    !Regex.IsMatch(file.sha256 ?? "", @"\A[0-9a-f]{64}\z"))
+                    throw new InvalidDataException("Invalid or duplicate save record.");
+                total += file.bytes;
+                if (total > 256L * 1024 * 1024) throw new InvalidDataException("Save snapshot exceeds budget.");
+                string source = Below(root, file.path); NoLink(source);
+                if (!File.Exists(source) || new FileInfo(source).Length != file.bytes)
+                    throw new InvalidDataException("Save snapshot file length differs.");
             }
+            foreach (FileRecord file in version.files)
+                CheckedCopy(Below(root, file.path), Below(destination, file.path), file);
             return current;
         }
         public static void SaveName(string name)
         {
-            if (Path.GetFileName(name) != name || name.Contains("/") || name.Contains("\\") || name.Contains(":")) throw new InvalidDataException("Invalid save filename.");
+            if (String.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                Path.GetFileName(name) != name || name.Contains("/") || name.Contains("\\") || name.Contains(":") ||
+                name.TrimEnd(' ', '.') != name || WindowsDeviceName(name)) throw new InvalidDataException("Invalid save filename.");
             string ext = Path.GetExtension(name).ToLowerInvariant();
             if (ext != ".sav" && ext != ".asav") throw new InvalidDataException("Select a native .sav or .asav file.");
         }
