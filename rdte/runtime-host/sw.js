@@ -1,5 +1,5 @@
 /* Cache only the exact public static release. No API/auth/source-write routes. */
-const PREFIX = 'oxce-workshop-release-';
+const PREFIX = 'oxce-workshop-release-' + encodeURIComponent(self.registration.scope) + '-';
 const RELEASE_ID = '__RELEASE_ID__'; // replaced by the release packager
 const activeCache = PREFIX + RELEASE_ID;
 async function report(type, detail) {
