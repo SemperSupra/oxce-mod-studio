@@ -37,6 +37,30 @@ jobs:
           archive.unlink()
           '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify the adopted launcher equals the exact tested correction
+        shell: pwsh
+        run: |
+          @'
+          import hashlib, os, pathlib, runpy, urllib.request
+          root = pathlib.Path(os.environ['RUNNER_TEMP']) / 'launcher-recipe'
+          base = 'https://raw.githubusercontent.com/SemperSupra/oxce-mod-studio/cc1709fedbb8190b7eb95d629693e2b8113e301f/'
+          def fetch(path, blob):
+              data = urllib.request.urlopen(base + path, timeout=60).read()
+              if hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest() != blob:
+                  raise ValueError('baseline blob mismatch: ' + path)
+              return data
+          original = fetch('rdte/native-windows-launcher/Launcher.cs', 'aacf8e18093a4ccecd97eb0f8f8c321e77ec3cb5')
+          generator = fetch('rdte/native-store-contract/qualify.py', '28b385323a52d33fd75cc398eaa9180d96af23f3')
+          generator_path = root / 'verify-correction.py'
+          generator_path.write_bytes(generator)
+          expected = runpy.run_path(str(generator_path))['candidate'](original.decode('utf-8')).encode('utf-8')
+          actual = (root / 'Launcher.cs').read_bytes()
+          if actual != expected:
+              raise ValueError('adopted source differs from exact tested correction')
+          print('exact tested correction SHA256', hashlib.sha256(actual).hexdigest())
+          generator_path.unlink()
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Fetch verified stock engine candidate
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
