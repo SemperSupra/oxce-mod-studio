@@ -217,6 +217,8 @@ async function prepare(engineId, requestedMode) {
       if (result.error || result.exitCode !== 0 || result.traceError) {
         status('This run needs attention. Your captured saves and diagnostics can be exported.');
         showError(result.error || result.traceError || `The engine exited with status ${result.exitCode}.`);
+      } else if (saveConflict || preferenceConflict) {
+        status('Session ended with unsaved state. Export your saved games or diagnostics before starting another session.');
       } else status(mode === 'validate' ? 'Validation complete. The engine loaded the project successfully.' : 'Session ended. Your saved games are kept in this browser.');
       finalizing = false; controls();
     }).catch(showError);

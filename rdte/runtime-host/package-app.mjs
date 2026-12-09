@@ -90,8 +90,11 @@ for (const directory of config.engineDirectories) {
     stagedFiles, engine: identity, engineFiles: resources, saveId: 'package-check', runId: 'package-check',
     mode: 'play', allowDiagnostic: config.allowDiagnostic === true });
   for (const file of verified) {
-    if (file.path === 'corresponding-source.tar.gz') sourceDownloads.push(await emitDownload(
-      `engines/${raw.variant}/${file.path}`, file.bytes, raw.variant === 'stock' ? 'OXCE source' : 'ModLab source'));
+    if (file.path === 'corresponding-source.tar.gz') {
+      const downloadName = raw.variant === 'stock' ? 'oxce-stock-corresponding-source.tar.gz' : 'oxce-modlab-corresponding-source.tar.gz';
+      sourceDownloads.push(await emitDownload(
+        `engines/${raw.variant}/${downloadName}`, file.bytes, raw.variant === 'stock' ? 'OXCE source' : 'ModLab source'));
+    }
     else {
       if (file.bytes.length > 25 * 1024 * 1024) throw new Error(`Runtime asset exceeds the static host limit: ${file.path}`);
       await emit(`engines/${raw.variant}/${file.path}`, file.bytes);
