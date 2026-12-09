@@ -29,7 +29,7 @@
       "repository": "SemperSupra/oxce-mod-studio",
       "commit": "84ff64919384049dae8bf1391332442a0e141ce7",
       "sourcePrefix": "rdte/portfolio-snapshot/signal-frontier/",
-      "archiveSha256": null,
+      "archiveSha256": "b468ccec08284beea97f84774ae78acabe6b572234ce28312404d8bb1f655a1c",
       "files": {
         "cmd/native-stage/main.go": "f254a6f7402cc672cfb57c7ebf36a9d9a4394ac5",
         "cmd/native-stage/mission_coherence.go": "95ba8f9a15a030869da8ef9fb39fb9acfb355cb7",
@@ -96,7 +96,7 @@
         "user/mods/signal-frontier/SoldierName/sf-names.nam": "a9a8aae11e3860563d2a4dbb3be1a4b1807dee79",
         "user/mods/signal-frontier/metadata.yml": "b31e86e01dfcbf8b0ea94a6bfacbee5b8d00bbb8"
       },
-      "archive_identity": "MEASURE_ENVELOPE_AFTER_EXACT_BLOB_AND_PROVENANCE_PREFLIGHT"
+      "archive_identity": "PINNED_MEASURED_ENVELOPE_AND_EXACT_GIT_BLOBS_AND_PIPELINE_PROVENANCE"
     },
     "pipeline_receipt_sha256": "da20e6e150fd7c2ca2326a4e27e3503ca2f92f4fb65c88caf233c5a7da39902f",
     "source_provenance_sha256": "68e85a26b2f74a1263f25225a12ada9ff33ff30d1ba62b97e7685a8218aca1fa",
