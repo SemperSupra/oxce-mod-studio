@@ -1,0 +1,35 @@
+name: Native Windows retained release candidate readback
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/native-windows-release-readback.yml'
+      - 'rdte/native-windows-release-readback/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [package, runtime]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify the exact retained Windows package and runtime witnesses
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -O rdte/native-windows-release-readback/verify.py "${{ matrix.group }}" "$RUNNER_TEMP/native-readback"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: native-windows-readback-${{ matrix.group }}
+          path: ${{ runner.temp }}/native-readback/receipt.json
+          retention-days: 30
+          if-no-files-found: warn
