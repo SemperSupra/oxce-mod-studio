@@ -12,6 +12,9 @@ import probe_windows
 R8_ROOT = pathlib.Path(
     r"C:\Users\Mark\.gemini\antigravity-cli\brain\5443b1a3-83d5-40f2-aa57-e400edb9ee61\scratch\r8-evidence\evidence"
 )
+R8_ROOT_2 = pathlib.Path(
+    r"C:\Users\Mark\.gemini\antigravity-cli\brain\5443b1a3-83d5-40f2-aa57-e400edb9ee61\scratch\r8-evidence-2\evidence"
+)
 PR141_ROOT = pathlib.Path(
     r"C:\Users\Mark\.gemini\antigravity-cli\brain\5443b1a3-83d5-40f2-aa57-e400edb9ee61\scratch\pr141-evidence\evidence"
 )
@@ -80,6 +83,8 @@ class ProbeOracleTests(unittest.TestCase):
             (R8_ROOT / "stock-pause.png", "pause"),
             (R8_ROOT / "stock-live-native-files" / "screen002.png", "save-list"),
         ]
+        if (R8_ROOT_2 / "stock-live-native-files" / "screen006.png").exists():
+            r8_cases.append((R8_ROOT_2 / "stock-live-native-files" / "screen006.png", "options"))
         for path, kind in r8_cases:
             with Image.open(path) as img:
                 probe_windows.verify_native_screenshot(img, kind, path.name)

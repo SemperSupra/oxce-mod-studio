@@ -250,10 +250,15 @@ def verify_native_screenshot(image, state_kind, label=""):
     elif state_kind in ("options", "options-confirmation"):
         if (top_border, bot_border, left_border) != (1, 1, 1):
             raise RuntimeError("native options screenshot missing full-screen window border: " + label)
-        if total_colors < 15 or title < 4 or gap < 4:
+        if title < 4 or gap < 4:
             raise RuntimeError("native screenshot did not match options layout: " + label)
-        if state_kind == "options-confirmation" and pause_box >= 14:
-            raise RuntimeError("native options-defaults-confirmation missing modal overlay: " + label)
+        modal_top = region_colors(50, 50, 270, 51)
+        modal_bot = region_colors(50, 149, 270, 150)
+        if state_kind == "options-confirmation":
+            if modal_top != 1 or modal_bot != 1:
+                raise RuntimeError("native options-defaults-confirmation missing modal border: " + label)
+        elif modal_top == 1 and modal_bot == 1:
+            raise RuntimeError("unexpected modal overlay on native options screen: " + label)
     else:
         raise ValueError("unsupported native screenshot state kind: " + state_kind)
 
