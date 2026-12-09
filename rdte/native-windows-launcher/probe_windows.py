@@ -178,13 +178,97 @@ def native_time(path):
     return datetime.datetime(*(stamp[k] for k in ("year", "month", "day", "hour", "minute", "second")))
 
 
-def native_snapshot(hwnd, saves, evidence, label, healthy):
+def _screen_kind_from_label(label):
+    if label.endswith("-options-defaults-confirmation"):
+        return "options-confirmation"
+    if "-options-" in label:
+        return "options"
+    for suffix, kind in (
+        ("-after-menu-load", "geoscape"),
+        ("-after-options", "geoscape"),
+        ("-returned-geoscape", "geoscape"),
+        ("-geoscape", "geoscape"),
+        ("-pause-before-settings", "pause"),
+        ("-pause-after-settings", "pause"),
+        ("-pause", "pause"),
+        ("-save-list", "save-list"),
+        ("-save-name", "save-name"),
+        ("-load-list", "load-list"),
+        ("-restored-audio", "options"),
+    ):
+        if label.endswith(suffix):
+            return kind
+    raise ValueError("unknown native screenshot state for label: " + label)
+
+
+def verify_native_screenshot(image, state_kind, label=""):
+    """Verify 320x200@3x native rendering and state-specific UI geometry."""
+    if image.size != (960, 600):
+        raise RuntimeError("unexpected native screenshot size for " + label)
+    rgb = image.convert("RGB")
+    total_colors = len(rgb.getcolors(rgb.width * rgb.height) or [])
+    if total_colors < 10:
+        raise RuntimeError("blank or near-blank native screenshot " + label)
+    px = rgb.load()
+    for by in range(0, 600, 3):
+        for bx in range(0, 960, 3):
+            c = px[bx, by]
+            if (
+                px[bx + 1, by] != c or px[bx + 2, by] != c
+                or px[bx, by + 1] != c or px[bx + 1, by + 1] != c or px[bx + 2, by + 1] != c
+                or px[bx, by + 2] != c or px[bx + 1, by + 2] != c or px[bx + 2, by + 2] != c
+            ):
+                raise RuntimeError("occluded or non-native 3x3 grid in screenshot " + label)
+
+    def region_colors(x0, y0, x1, y1):
+        return len({px[x * 3, y * 3] for y in range(y0, y1) for x in range(x0, x1)})
+
+    top_border = region_colors(2, 0, 318, 1)
+    bot_border = region_colors(2, 199, 318, 200)
+    left_border = region_colors(0, 2, 1, 198)
+    pause_top = region_colors(25, 22, 230, 23)
+    pause_box = region_colors(38, 52, 218, 92)
+    center = region_colors(60, 40, 200, 160)
+    title = region_colors(60, 6, 260, 24)
+    left_btn = region_colors(60, 176, 90, 184)
+    right_btn = region_colors(180, 176, 260, 184)
+    gap = region_colors(145, 176, 175, 184)
+
+    if state_kind == "geoscape":
+        if total_colors < 40 or top_border <= 1 or pause_top <= 1 or pause_box < 20 or center < 30:
+            raise RuntimeError("native screenshot did not match geoscape state: " + label)
+    elif state_kind == "pause":
+        if top_border <= 1 or pause_top != 1 or not (4 <= pause_box < 20):
+            raise RuntimeError("native screenshot did not match pause modal state: " + label)
+    elif state_kind in ("save-list", "save-name", "load-list"):
+        if (top_border, bot_border, left_border) != (1, 1, 1):
+            raise RuntimeError("native save/load screenshot missing full-screen window border: " + label)
+        if title < 4 or left_btn < 4 or right_btn < 4 or gap > 2:
+            raise RuntimeError("native screenshot did not match save/load list layout: " + label)
+        if state_kind == "save-name" and region_colors(16, 42, 100, 50) < 4:
+            raise RuntimeError("native save-name screenshot missing typed name input: " + label)
+    elif state_kind in ("options", "options-confirmation"):
+        if (top_border, bot_border, left_border) != (1, 1, 1):
+            raise RuntimeError("native options screenshot missing full-screen window border: " + label)
+        if title < 4 or gap < 4:
+            raise RuntimeError("native screenshot did not match options layout: " + label)
+        modal_top = region_colors(50, 50, 270, 51)
+        modal_bot = region_colors(50, 149, 270, 150)
+        if state_kind == "options-confirmation":
+            if modal_top != 1 or modal_bot != 1:
+                raise RuntimeError("native options-defaults-confirmation missing modal border: " + label)
+        elif modal_top == 1 and modal_bot == 1:
+            raise RuntimeError("unexpected modal overlay on native options screen: " + label)
+    else:
+        raise ValueError("unsupported native screenshot state kind: " + state_kind)
+
+
+def native_snapshot(hwnd, saves, evidence, label, healthy, state_kind=None):
     healthy(); existing = set(saves.glob("screen*.png"))
     key(hwnd, 0x7B)
     shot = wait_for(lambda: healthy() and next(iter(sorted(set(saves.glob("screen*.png")) - existing)), None), 15, "native screenshot " + label)
     image = Image.open(shot); image.load()
-    if image.size != (960, 600) or len(image.convert("RGB").getcolors(image.width * image.height) or []) < 20:
-        raise RuntimeError("blank or unexpected native screenshot " + label)
+    verify_native_screenshot(image, state_kind or _screen_kind_from_label(label), label)
     shutil.copyfile(shot, evidence / (label + ".png"))
     return shot
 

@@ -1,0 +1,213 @@
+name: Native Windows R8 matched package and per-user replay
+on:
+  pull_request:
+    paths:
+      - 'rdte/native-windows-r8/**'
+      - 'rdte/native-windows-launcher/**'
+      - '.github/workflows/native-windows-r8-matched.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: native-windows-r8-matched-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      RECIPE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Fetch exact public launcher source without a Git transport
+        shell: pwsh
+        run: |
+          @'
+          import os, pathlib, tarfile, urllib.request
+          root = pathlib.Path(os.environ['RUNNER_TEMP']) / 'launcher-recipe'
+          root.mkdir()
+          archive = root / 'recipe.tar.gz'
+          urllib.request.urlretrieve('https://codeload.github.com/SemperSupra/oxce-mod-studio/tar.gz/' + os.environ['RECIPE_COMMIT'], archive)
+          names = ['Launcher.cs', 'launcher.manifest', 'installer.nsi', 'package_windows.py', 'probe_windows.py', 'test_probe_oracle.py', 'inputs.lock.json', 'README.md']
+          with tarfile.open(archive, 'r:gz') as source:
+              prefix = source.getmembers()[0].name.split('/')[0] + '/rdte/native-windows-launcher/'
+              for name in names:
+                  member = source.getmember(prefix + name)
+                  if not member.isfile(): raise RuntimeError('source is not a regular file')
+                  (root / name).write_bytes(source.extractfile(member).read())
+          with tarfile.open(archive, 'r:gz') as source:
+              prefix = source.getmembers()[0].name.split('/')[0] + '/rdte/native-windows-r8/'
+              member = source.getmember(prefix + 'inputs.lock.json')
+              if not member.isfile() or member.size > 200000: raise RuntimeError('invalid R8 lock template')
+              (root / 'inputs.lock.json').write_bytes(source.extractfile(member).read())
+          archive.unlink()
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify the adopted launcher equals the exact tested correction
+        shell: pwsh
+        run: |
+          @'
+          import hashlib, os, pathlib, runpy, urllib.request
+          root = pathlib.Path(os.environ['RUNNER_TEMP']) / 'launcher-recipe'
+          base = 'https://raw.githubusercontent.com/SemperSupra/oxce-mod-studio/cc1709fedbb8190b7eb95d629693e2b8113e301f/'
+          def fetch(path, blob):
+              data = urllib.request.urlopen(base + path, timeout=60).read()
+              if hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest() != blob:
+                  raise ValueError('baseline blob mismatch: ' + path)
+              return data
+          original = fetch('rdte/native-windows-launcher/Launcher.cs', 'aacf8e18093a4ccecd97eb0f8f8c321e77ec3cb5')
+          generator = fetch('rdte/native-store-contract/qualify.py', '28b385323a52d33fd75cc398eaa9180d96af23f3')
+          generator_path = root / 'verify-correction.py'
+          generator_path.write_bytes(generator)
+          expected = runpy.run_path(str(generator_path))['candidate'](original.decode('utf-8')).encode('utf-8')
+          actual = (root / 'Launcher.cs').read_bytes()
+          if actual != expected:
+              raise ValueError('adopted source differs from exact tested correction')
+          print('exact tested correction SHA256', hashlib.sha256(actual).hexdigest())
+          generator_path.unlink()
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Fetch verified stock engine candidate
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-stock
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-stock
+      - name: Fetch verified ModLab engine candidate
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-modlab
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-modlab
+      - name: Fetch exact generated game package
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 47634279492
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-inputs/sf-source-stage
+      - name: Fetch actual native baseline save for cross-target probe
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: strategic-primary-menus-stock
+          run-id: 47634279492
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/native-baseline
+      - name: Verify the exact R8 stage and public source before finalizing the input lock
+        shell: pwsh
+        run: |
+          @'
+          import hashlib, json, os, pathlib, tarfile, urllib.request, zipfile
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          recipe = root / 'launcher-recipe'
+          path = recipe / 'inputs.lock.json'
+          lock = json.loads(path.read_text(encoding='utf-8'))
+          game, src = lock['game'], lock['game']['source']
+          def digest(data):
+              return hashlib.sha256(data).hexdigest()
+          def require(ok, msg):
+              if not ok: raise ValueError(msg)
+          stage = root / 'fixed-inputs/sf-source-stage'
+          pipeline = (stage / 'pipeline-receipt.json').read_bytes()
+          provenance_raw = (stage / 'source-provenance.json').read_bytes()
+          provenance = json.loads(provenance_raw)
+          receipt = json.loads(pipeline)
+          require(digest(pipeline) == game['pipeline_receipt_sha256'], 'pipeline receipt mismatch')
+          require(digest(provenance_raw) == game['source_provenance_file_sha256'], 'provenance file mismatch')
+          canonical = digest(json.dumps(provenance, sort_keys=True, separators=(',', ':')).encode())
+          require(canonical == game['source_provenance_sha256'] == receipt['sourceProvenanceSHA256'], 'provenance identity mismatch')
+          provenance_map = {r['path']:r['sha256'] for r in provenance}
+          require(len(provenance) == len(provenance_map) == 54, 'unexpected source provenance membership')
+          require(receipt['missionSourceGate'] == 'BLOCKED' and receipt['sourceFileCount'] == game['files'] == 99, 'game scope mismatch')
+          game_zip = stage / 'signal-frontier-source.zip'
+          require(digest(game_zip.read_bytes()) == game['archive_sha256'] == receipt['sourceArchiveSHA256'], 'stage digest mismatch')
+          with zipfile.ZipFile(game_zip) as z:
+              require(len(z.infolist()) == len(set(z.namelist())) == 99 and z.testzip() is None, 'game archive member or CRC mismatch')
+              require(all(n.startswith(('data/SF_ORIGINAL/', 'user/mods/signal-frontier/')) for n in z.namelist()), 'unexpected stage path')
+          baseline = root / 'native-baseline'
+          require((baseline / 'pipeline-receipt.json').read_bytes() == pipeline, 'native baseline belongs to another stage')
+          require(digest((baseline / lock['native_save_probe']['file']).read_bytes()) == lock['native_save_probe']['sha256'], 'native baseline mismatch')
+          require(src['repository'] == 'SemperSupra/oxce-mod-studio' and src['commit'] == '84ff64919384049dae8bf1391332442a0e141ce7', 'source donor mismatch')
+          require(src['archiveSha256'] == 'b468ccec08284beea97f84774ae78acabe6b572234ce28312404d8bb1f655a1c' and len(src['files']) == 64, 'unexpected lock template')
+          url = 'https://codeload.github.com/' + src['repository'] + '/tar.gz/' + src['commit']
+          archive = root / 'r8-pinned-source.tar.gz'
+          urllib.request.urlretrieve(url, archive)
+          require(archive.stat().st_size <= 64 * 1024**2, 'source envelope too large')
+          with tarfile.open(archive, 'r:gz') as tar:
+              members = tar.getmembers()
+              prefix = members[0].name.split('/')[0] + '/' + src['sourcePrefix']
+              selected = [m for m in members if m.isfile() and m.name.startswith(prefix)]
+              require(len(selected) == 64 and {m.name[len(prefix):] for m in selected} == set(src['files']), 'source membership mismatch')
+              for member in selected:
+                  name = member.name[len(prefix):]
+                  require(member.size <= 2 * 1024**2, 'source member too large')
+                  data = tar.extractfile(member).read()
+                  blob = hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
+                  require(blob == src['files'][name], 'Git blob mismatch: ' + name)
+                  if name in provenance_map:
+                      require(digest(data) == provenance_map[name], 'pipeline provenance mismatch: ' + name)
+              require(set(provenance_map).issubset(src['files']), 'missing provenance member')
+          # First run measured this envelope after all selected bytes matched.
+          require(digest(archive.read_bytes()) == src['archiveSha256'], 'source envelope digest mismatch')
+          path.write_text(json.dumps(lock, indent=2) + '\n', encoding='utf-8')
+          (recipe / 'source-provenance.json').write_bytes(provenance_raw)
+          launcher = recipe / 'Launcher.cs'
+          original = launcher.read_bytes()
+          require(digest(original) == '2c74ea81694ffb781ac3ffb2d252f032c43c66f4de387295949932d47f013fd9', 'unexpected launcher baseline')
+          old_pin = b'public const string GameHash = "ee79622513430605c5d4ee7575d60caf6300877eee43f7d2e93ff4ad67a4dd32";'
+          require(game['archive_sha256'] == '429a410b53914c414bc9bb79886b5ef678884d6b2b6948c643354bd473448153', 'unexpected target game')
+          new_pin = b'public const string GameHash = "' + game['archive_sha256'].encode('ascii') + b'";'
+          require(original.count(old_pin) == 1 and new_pin not in original, 'launcher pin seam changed')
+          bound = original.replace(old_pin, new_pin, 1)
+          require(bound.replace(new_pin, old_pin, 1) == original, 'unexpected launcher change')
+          launcher.write_bytes(bound)
+          binding = {'format':'oxce/launcher-game-binding/v1', 'base_source_sha256':digest(original), 'bound_source_sha256':digest(bound),
+                     'game_sha256':game['archive_sha256'], 'change':'exact GameHash constant only', 'mission_gate':'BLOCKED'}
+          (recipe / 'game-binding-receipt.json').write_text(json.dumps(binding, indent=2) + '\n', encoding='utf-8')
+          print(json.dumps(binding))
+          readme = recipe / 'README.md'
+          content = readme.read_text(encoding='utf-8')
+          require(content.count('49 public raw project source') == 1, 'README source count seam changed')
+          readme.write_text(content.replace('49 public raw project source', '64 public raw project source') +
+              '\nThis R8 build uses the same pinned 99-entry original game archive as the retained R8 browser preview. The source transport digest is pinned after verification against 64 Git blobs and 54 actual source-provenance entries. The launcher source differs from the qualified predecessor only in its exact compile-time GameHash constant; see game-binding-receipt.json. Package identity checks and native save version gates remain unchanged. Tactical qualification remains BLOCKED.\n', encoding='utf-8')
+          print(json.dumps({'scope':'MATCHED_R8_INPUT_PREFLIGHT','game_sha256':game['archive_sha256'],'source_blobs':64,'provenance_entries':54,'native_baseline_sha256':lock['native_save_probe']['sha256'],'source_archive_sha256':src['archiveSha256'],'mission_gate':'BLOCKED'}))
+          archive.unlink()
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build native launcher, portable package and per-user NSIS installer
+        shell: pwsh
+        run: |
+          python "$env:RUNNER_TEMP/launcher-recipe/package_windows.py" --inputs "$env:RUNNER_TEMP/fixed-inputs" --work "$env:RUNNER_TEMP/native-suite"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install package and exercise actual native launcher and engines
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check PyYAML==6.0.2 Pillow==11.1.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python "$env:RUNNER_TEMP/launcher-recipe/test_probe_oracle.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python "$env:RUNNER_TEMP/launcher-recipe/probe_windows.py" --work "$env:RUNNER_TEMP/native-suite" --baseline "$env:RUNNER_TEMP/native-baseline/strategic-new-game.asav"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve portable package and installable candidate with source
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: native-windows-r8-matched-candidate
+          path: |
+            ${{ runner.temp }}/native-suite/oxce-signal-frontier-windows-x64.zip
+            ${{ runner.temp }}/native-suite/oxce-signal-frontier-windows-x64.zip.sha256
+            ${{ runner.temp }}/native-suite/oxce-signal-frontier-setup-x64.exe
+            ${{ runner.temp }}/native-suite/oxce-signal-frontier-setup-x64.exe.sha256
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Preserve raw Windows installation and native runtime evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: native-windows-r8-matched-evidence
+          path: |
+            ${{ runner.temp }}/native-suite/evidence/
+            ${{ runner.temp }}/native-suite/isolated-user-state/runs/**/diagnostics/
+          retention-days: 30
+          if-no-files-found: warn
