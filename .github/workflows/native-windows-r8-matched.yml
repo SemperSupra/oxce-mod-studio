@@ -128,7 +128,7 @@ jobs:
           require((baseline / 'pipeline-receipt.json').read_bytes() == pipeline, 'native baseline belongs to another stage')
           require(digest((baseline / lock['native_save_probe']['file']).read_bytes()) == lock['native_save_probe']['sha256'], 'native baseline mismatch')
           require(src['repository'] == 'SemperSupra/oxce-mod-studio' and src['commit'] == '84ff64919384049dae8bf1391332442a0e141ce7', 'source donor mismatch')
-          require(src['archiveSha256'] is None and len(src['files']) == 64, 'unexpected lock template')
+          require(src['archiveSha256'] == 'b468ccec08284beea97f84774ae78acabe6b572234ce28312404d8bb1f655a1c' and len(src['files']) == 64, 'unexpected lock template')
           url = 'https://codeload.github.com/' + src['repository'] + '/tar.gz/' + src['commit']
           archive = root / 'r8-pinned-source.tar.gz'
           urllib.request.urlretrieve(url, archive)
@@ -147,17 +147,29 @@ jobs:
                   if name in provenance_map:
                       require(digest(data) == provenance_map[name], 'pipeline provenance mismatch: ' + name)
               require(set(provenance_map).issubset(src['files']), 'missing provenance member')
-          # The transport envelope is newly measured only after all selected
-          # bytes match immutable Git blobs and actual pipeline provenance.
-          # The existing packager fetches it again and checks this exact SHA.
-          src['archiveSha256'] = digest(archive.read_bytes())
+          # First run measured this envelope after all selected bytes matched.
+          require(digest(archive.read_bytes()) == src['archiveSha256'], 'source envelope digest mismatch')
           path.write_text(json.dumps(lock, indent=2) + '\n', encoding='utf-8')
           (recipe / 'source-provenance.json').write_bytes(provenance_raw)
+          launcher = recipe / 'Launcher.cs'
+          original = launcher.read_bytes()
+          require(digest(original) == '2c74ea81694ffb781ac3ffb2d252f032c43c66f4de387295949932d47f013fd9', 'unexpected launcher baseline')
+          old_pin = b'public const string GameHash = "ee79622513430605c5d4ee7575d60caf6300877eee43f7d2e93ff4ad67a4dd32";'
+          require(game['archive_sha256'] == '429a410b53914c414bc9bb79886b5ef678884d6b2b6948c643354bd473448153', 'unexpected target game')
+          new_pin = b'public const string GameHash = "' + game['archive_sha256'].encode('ascii') + b'";'
+          require(original.count(old_pin) == 1 and new_pin not in original, 'launcher pin seam changed')
+          bound = original.replace(old_pin, new_pin, 1)
+          require(bound.replace(new_pin, old_pin, 1) == original, 'unexpected launcher change')
+          launcher.write_bytes(bound)
+          binding = {'format':'oxce/launcher-game-binding/v1', 'base_source_sha256':digest(original), 'bound_source_sha256':digest(bound),
+                     'game_sha256':game['archive_sha256'], 'change':'exact GameHash constant only', 'mission_gate':'BLOCKED'}
+          (recipe / 'game-binding-receipt.json').write_text(json.dumps(binding, indent=2) + '\n', encoding='utf-8')
+          print(json.dumps(binding))
           readme = recipe / 'README.md'
           content = readme.read_text(encoding='utf-8')
           require(content.count('49 public raw project source') == 1, 'README source count seam changed')
           readme.write_text(content.replace('49 public raw project source', '64 public raw project source') +
-              '\nThis R8 build uses the same pinned 99-entry original game archive as the retained R8 browser preview. Source transport digest was measured after verification against 64 Git blobs and 54 actual source-provenance entries. Tactical qualification remains BLOCKED.\n', encoding='utf-8')
+              '\nThis R8 build uses the same pinned 99-entry original game archive as the retained R8 browser preview. The source transport digest is pinned after verification against 64 Git blobs and 54 actual source-provenance entries. The launcher source differs from the qualified predecessor only in its exact compile-time GameHash constant; see game-binding-receipt.json. Package identity checks and native save version gates remain unchanged. Tactical qualification remains BLOCKED.\n', encoding='utf-8')
           print(json.dumps({'scope':'MATCHED_R8_INPUT_PREFLIGHT','game_sha256':game['archive_sha256'],'source_blobs':64,'provenance_entries':54,'native_baseline_sha256':lock['native_save_probe']['sha256'],'source_archive_sha256':src['archiveSha256'],'mission_gate':'BLOCKED'}))
           archive.unlink()
           '@ | python -
