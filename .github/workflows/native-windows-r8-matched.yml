@@ -26,7 +26,7 @@ jobs:
           root.mkdir()
           archive = root / 'recipe.tar.gz'
           urllib.request.urlretrieve('https://codeload.github.com/SemperSupra/oxce-mod-studio/tar.gz/' + os.environ['RECIPE_COMMIT'], archive)
-          names = ['Launcher.cs', 'launcher.manifest', 'installer.nsi', 'package_windows.py', 'probe_windows.py', 'inputs.lock.json', 'README.md']
+          names = ['Launcher.cs', 'launcher.manifest', 'installer.nsi', 'package_windows.py', 'probe_windows.py', 'test_probe_oracle.py', 'inputs.lock.json', 'README.md']
           with tarfile.open(archive, 'r:gz') as source:
               prefix = source.getmembers()[0].name.split('/')[0] + '/rdte/native-windows-launcher/'
               for name in names:
@@ -183,6 +183,8 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install --disable-pip-version-check PyYAML==6.0.2 Pillow==11.1.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python "$env:RUNNER_TEMP/launcher-recipe/test_probe_oracle.py" -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python "$env:RUNNER_TEMP/launcher-recipe/probe_windows.py" --work "$env:RUNNER_TEMP/native-suite" --baseline "$env:RUNNER_TEMP/native-baseline/strategic-new-game.asav"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
