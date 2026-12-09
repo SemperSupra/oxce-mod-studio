@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'rdte/native-windows-r8/**'
+      - 'rdte/native-windows-launcher/**'
       - '.github/workflows/native-windows-r8-matched.yml'
 permissions:
   contents: read
