@@ -1,0 +1,35 @@
+name: R8 retained browser evidence readback
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/r8-evidence-readback.yml'
+      - 'rdte/preview-evidence-readback/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [original, followup]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Independently read and verify pinned public evidence archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -O rdte/preview-evidence-readback/verify.py "${{ matrix.group }}" "$RUNNER_TEMP/r8-readback"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: r8-evidence-readback-${{ matrix.group }}
+          path: ${{ runner.temp }}/r8-readback/receipt.json
+          retention-days: 30
+          if-no-files-found: warn
