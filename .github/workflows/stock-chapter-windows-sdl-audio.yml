@@ -1,0 +1,49 @@
+name: Signal Frontier Windows SDL capture control
+on:
+  push:
+    branches:
+      - rdte/chapter-windows-sdl-audio-20261210
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capture:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [audible, muted]
+    env:
+      CONTROL: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-stock
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/stock-bundle
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: fresh-stock-checkpoint
+          run-id: 48560134098
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/checkpoint
+      - name: Verify the exact stock and chapter archives
+        shell: pwsh
+        run: |
+          python rdte/stock-chapter-windows/verify-package.py --install "$env:RUNNER_TEMP/stock-bundle/oxce-stock-windows-x64.zip" "$env:RUNNER_TEMP/sf-native"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Capture the stock geoscape audio control
+        shell: pwsh
+        run: ./rdte/stock-chapter-windows/native-audio.ps1 -Root "$env:RUNNER_TEMP/sf-native" -Checkpoint "$env:RUNNER_TEMP/checkpoint/initial-campaign.asav" -Evidence "$env:RUNNER_TEMP/audio-evidence" -Mode $env:CONTROL
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: stock-windows-sdl-${{ matrix.mode }}
+          path: ${{ runner.temp }}/audio-evidence
+          retention-days: 7
+          if-no-files-found: warn
