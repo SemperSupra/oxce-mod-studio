@@ -17,6 +17,8 @@ public static class ChapterInput {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int height, bool repaint);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref Point p);
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, ref Rect p);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
@@ -186,6 +188,13 @@ try {
     }
 
     Save-Image '01-stock-menu'
+    $foreground = [ChapterInput]::GetForegroundWindow()
+    if ($foreground -ne $window) {
+        [uint32]$owner = 0
+        [ChapterInput]::GetWindowThreadProcessId($foreground, [ref]$owner) | Out-Null
+        $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
+        throw "The stock game did not receive foreground input. Foreground process: $($process.ProcessName)"
+    }
     Click-Game 350 360
     Click-Game 505 186
     Press-Game '{ENTER}'

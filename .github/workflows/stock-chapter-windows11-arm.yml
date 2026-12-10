@@ -97,6 +97,26 @@ jobs:
           if ($os.ProductType -ne 1 -or [int]$os.BuildNumber -lt 22000 -or $architecture -ne 'Arm64') {
             throw 'Expected a Windows 11 Arm64 client'
           }
+      - name: Prepare the disposable runner desktop
+        shell: pwsh
+        run: |
+          $policy = 'HKCU:/Software/Policies/Microsoft/Windows/OOBE'
+          New-Item -Path $policy -Force | Out-Null
+          New-ItemProperty -LiteralPath $policy -Name DisablePrivacyExperience -PropertyType DWord -Value 1 -Force | Out-Null
+          $session = (Get-Process -Id $PID).SessionId
+          $experience = @(Get-CimInstance Win32_Process | Where-Object {
+            $_.SessionId -eq $session -and (
+              $_.Name -in @('CloudExperienceHostBroker.exe', 'UserOOBEBroker.exe') -or
+              ($_.Name -in @('WWAHost.exe', 'RuntimeBroker.exe') -and $_.CommandLine -match 'Microsoft.Windows.CloudExperienceHost')
+            )
+          })
+          foreach ($process in $experience) {
+            $running = Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue
+            if ($running) {
+              Write-Output "Closing the first-run experience process: $($running.ProcessName)"
+              Stop-Process -InputObject $running -Force
+            }
+          }
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           name: windows11-arm-${{ matrix.delivery }}-input
