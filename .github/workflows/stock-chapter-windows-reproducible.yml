@@ -1,0 +1,103 @@
+name: Signal Frontier Windows repeat-build control
+on:
+  push:
+    branches:
+      - rdte/chapter-windows-reproducible-20261210
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [first, second]
+    env:
+      RECIPE_COMMIT: ${{ github.sha }}
+      REPLICA: ${{ matrix.replica }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: repo-${{ matrix.replica }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-stock
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-stock
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-modlab
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-modlab
+      - name: Build the locked chapter in an independent root
+        shell: pwsh
+        run: |
+          Set-Location "repo-$env:REPLICA"
+          python rdte/stock-chapter-windows/verify-package.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python rdte/native-windows-launcher/package_windows.py --inputs "$env:RUNNER_TEMP/fixed-inputs" --chapter rdte/stock-chapter-windows/input --work "$env:RUNNER_TEMP/chapter-$env:REPLICA"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain the checked archives and exact build receipts
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: reproducible-windows-${{ matrix.replica }}
+          path: |
+            ${{ runner.temp }}/chapter-${{ matrix.replica }}/evidence/package-result.json
+            ${{ runner.temp }}/chapter-${{ matrix.replica }}/evidence/launcher-toolchain.json
+            ${{ runner.temp }}/chapter-${{ matrix.replica }}/evidence/nsis-version.log
+            ${{ runner.temp }}/chapter-${{ matrix.replica }}/oxce-signal-frontier-windows-x64.zip
+            ${{ runner.temp }}/chapter-${{ matrix.replica }}/oxce-signal-frontier-setup-x64.exe
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+  compare:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: reproducible-windows-*
+          path: ${{ runner.temp }}/repeats
+      - run: |
+          set -o pipefail
+          python3 rdte/stock-chapter-windows/compare-windows-builds.py "$RUNNER_TEMP/repeats" |
+            tee "$GITHUB_STEP_SUMMARY"
+  installed:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: reproducible-windows-first
+          path: ${{ runner.temp }}/chapter-package
+      - name: Exercise the rebuilt launcher with stock OXCE
+        shell: pwsh
+        run: |
+          $work = "$env:RUNNER_TEMP/chapter-package"
+          $package = Get-Content -Raw "$work/evidence/package-result.json" | ConvertFrom-Json
+          if ((Get-FileHash -LiteralPath (Join-Path $work $package.installer.path)).Hash -ine $package.installer.sha256) {
+            throw 'Transferred installer does not match the recorded build'
+          }
+          python -m pip install --disable-pip-version-check PyYAML==6.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./rdte/native-windows-launcher/qualify_installed.ps1 -Work $work -Evidence "$env:RUNNER_TEMP/rebuilt-evidence"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: rebuilt-launcher-stock-evidence
+          path: ${{ runner.temp }}/rebuilt-evidence
+          retention-days: 7
+          if-no-files-found: warn
