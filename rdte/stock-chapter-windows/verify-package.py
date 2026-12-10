@@ -7,6 +7,13 @@ from zipfile import ZipFile
 FIXTURE = Path(__file__).parent / "input"
 ENGINE_ARCHIVE = "e0746025008ccd072ce6b410f0ea4a097a1fc35a381712aae253c7e60076f49b"
 ENGINE_BINARY = "705f4aacbc15c8c28c01818617187454a077b8dfd432adfd95bb77e8443dab8c"
+ENGINES = {
+    "stock": (ENGINE_ARCHIVE, ENGINE_BINARY),
+    "modlab": (
+        "ef0772148da88255d91b6901f6fecd1e0e741c130666e9e542d1b20053bd24bb",
+        "eea9bcf6640a57374c3498d591c6a4006b36332825918423c7a859d979d479b3",
+    ),
+}
 
 
 def digest(data):
@@ -31,13 +38,14 @@ def verify_chapter():
     return path
 
 
-def install(engine_zip, root, game_zip):
-    assert digest(engine_zip.read_bytes()) == ENGINE_ARCHIVE
+def install(engine_zip, root, game_zip, runtime):
+    archive_sha256, executable_sha256 = ENGINES[runtime]
+    assert digest(engine_zip.read_bytes()) == archive_sha256
     root.mkdir()
     with ZipFile(engine_zip) as archive:
         archive.extractall(root)
-    engine = root / "oxce-stock-windows-x64"
-    assert digest((engine / "OpenXcom.exe").read_bytes()) == ENGINE_BINARY
+    engine = root / f"oxce-{runtime}-windows-x64"
+    assert digest((engine / "OpenXcom.exe").read_bytes()) == executable_sha256
     assert (engine / "LICENSE.txt").is_file() and (engine / "corresponding-source.tar.gz").is_file()
     assert not (engine / "data/UFO").exists() and not (engine / "data/TFTD").exists()
     with ZipFile(game_zip) as archive:
@@ -46,13 +54,14 @@ def install(engine_zip, root, game_zip):
                 archive.extract(name, engine)
             else:
                 archive.extract(name, root)
-    print(json.dumps({"stock_executable_sha256": ENGINE_BINARY, "commercial_data_present": False}))
+    print(json.dumps({f"{runtime}_executable_sha256": executable_sha256, "commercial_data_present": False}))
 
 
 if __name__ == "__main__":
     parser = ArgumentParser()
     parser.add_argument("--install", nargs=2, type=Path, metavar=("ENGINE_ZIP", "ROOT"))
+    parser.add_argument("--runtime", choices=ENGINES, default="stock")
     args = parser.parse_args()
     fixture = verify_chapter()
     if args.install:
-        install(*args.install, fixture)
+        install(*args.install, fixture, args.runtime)

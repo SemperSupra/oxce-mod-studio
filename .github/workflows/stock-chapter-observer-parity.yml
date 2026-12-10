@@ -1,0 +1,112 @@
+name: Signal Frontier Windows observer parity
+on:
+  push:
+    branches:
+      - rdte/stock-chapter-observer-parity-20261210
+permissions:
+  contents: read
+  actions: read
+jobs:
+  common-save:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-stock
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/engine-bundle
+      - name: Make a fresh game-generated checkpoint
+        shell: pwsh
+        run: |
+          python rdte/stock-chapter-windows/verify-package.py --install "$env:RUNNER_TEMP/engine-bundle/oxce-stock-windows-x64.zip" "$env:RUNNER_TEMP/sf-native"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install --disable-pip-version-check PyYAML==6.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./rdte/stock-chapter-windows/native.ps1 -Root "$env:RUNNER_TEMP/sf-native" -Evidence "$env:RUNNER_TEMP/checkpoint" -CaptureInitialCampaign
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: fresh-stock-checkpoint
+          path: |
+            ${{ runner.temp }}/checkpoint/initial-campaign.asav
+            ${{ runner.temp }}/checkpoint/start.json
+          retention-days: 7
+          if-no-files-found: error
+  replay:
+    needs: common-save
+    runs-on: windows-2022
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: stock
+            runtime: stock
+            observer: 'false'
+          - mode: modlab-off
+            runtime: modlab
+            observer: 'false'
+          - mode: modlab-on
+            runtime: modlab
+            observer: 'true'
+    env:
+      RUNTIME: ${{ matrix.runtime }}
+      OBSERVER: ${{ matrix.observer }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-${{ matrix.runtime }}
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/engine-bundle
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: fresh-stock-checkpoint
+          path: ${{ runner.temp }}/checkpoint
+      - name: Replay the actual campaign from the same checkpoint
+        shell: pwsh
+        run: |
+          python rdte/stock-chapter-windows/verify-package.py --runtime $env:RUNTIME --install "$env:RUNNER_TEMP/engine-bundle/oxce-$env:RUNTIME-windows-x64.zip" "$env:RUNNER_TEMP/sf-native"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install --disable-pip-version-check PyYAML==6.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $checkpoint = "$env:RUNNER_TEMP/checkpoint/initial-campaign.asav"
+          $expected = (Get-Content -Raw "$env:RUNNER_TEMP/checkpoint/start.json" | ConvertFrom-Json).save_sha256
+          if ((Get-FileHash -LiteralPath $checkpoint -Algorithm SHA256).Hash -ine $expected) {
+            throw 'Stock checkpoint digest mismatch'
+          }
+          ./rdte/stock-chapter-windows/native.ps1 -Root "$env:RUNNER_TEMP/sf-native" -Evidence "$env:RUNNER_TEMP/replay" -Runtime $env:RUNTIME -InitialCampaign $checkpoint -ObserverTrace:($env:OBSERVER -eq 'true')
+      - name: Retain game captures and bounded receipts
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: observer-parity-${{ matrix.mode }}
+          path: ${{ runner.temp }}/replay
+          retention-days: 7
+          if-no-files-found: warn
+  compare:
+    needs: replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: observer-parity-*
+          path: ${{ runner.temp }}/comparison
+      - run: python3 rdte/stock-chapter-windows/compare-replays.py "$RUNNER_TEMP/comparison" | tee "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: observer-parity-comparison
+          path: ${{ runner.temp }}/comparison/parity.json
+          retention-days: 7
+          if-no-files-found: error

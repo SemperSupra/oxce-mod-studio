@@ -1,9 +1,15 @@
 param(
     [Parameter(Mandatory)][string]$Root,
     [Parameter(Mandatory)][string]$Evidence,
-    [ValidateSet('relay','second-signal','expiry')][string]$Target = 'relay'
+    [ValidateSet('relay','second-signal','expiry')][string]$Target = 'relay',
+    [ValidateSet('stock','modlab')][string]$Runtime = 'stock',
+    [string]$InitialCampaign,
+    [switch]$CaptureInitialCampaign,
+    [switch]$ObserverTrace
 )
 $ErrorActionPreference = 'Stop'
+if ($CaptureInitialCampaign -and $InitialCampaign) { throw 'Choose a fresh capture or an initial campaign' }
+if ($ObserverTrace -and $Runtime -ne 'modlab') { throw 'Observer tracing requires ModLab' }
 New-Item -ItemType Directory -Force $Evidence | Out-Null
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 Add-Type @"
@@ -22,7 +28,7 @@ public static class ChapterInput {
 }
 "@
 [ChapterInput]::SetProcessDPIAware() | Out-Null
-$engine = Join-Path $Root 'oxce-stock-windows-x64'
+$engine = Join-Path $Root "oxce-$Runtime-windows-x64"
 $config = Join-Path $Root 'config'
 $user = Join-Path $Root 'user'
 $profile = Join-Path $user 'signal-frontier'
@@ -124,7 +130,19 @@ function Wait-Research([string]$Stage) {
 }
 
 $env:SDL_AUDIODRIVER = 'dummy'
-$game = Start-Process -FilePath (Join-Path $engine 'OpenXcom.exe') -WorkingDirectory $Root -ArgumentList "-data `"$engine/data`" -user `"$user`" -cfg `"$config`" -master signal-frontier" -PassThru
+$trace = Join-Path $Root 'compile-trace.jsonl'
+$correlation = 'sf-windows-chapter-parity'
+$env:OXCE_COMPILE_TRACE = if ($ObserverTrace) { $trace } else { $null }
+$env:OXCE_CORRELATION_ID = if ($ObserverTrace) { $correlation } else { $null }
+$env:OXCE_VALIDATE_RULESETS = $null
+$arguments = "-data `"$engine/data`" -user `"$user`" -cfg `"$config`" -master signal-frontier"
+if ($InitialCampaign) {
+    Copy-Item -LiteralPath $InitialCampaign -Destination $save
+    (Get-FileHash -LiteralPath $save -Algorithm SHA256).Hash.ToLowerInvariant() |
+        Set-Content (Join-Path $Evidence 'initial-campaign-sha256.txt')
+    $arguments += ' -load _quick_.asav'
+}
+$game = Start-Process -FilePath (Join-Path $engine 'OpenXcom.exe') -WorkingDirectory $Root -ArgumentList $arguments -PassThru
 try {
     $deadline = (Get-Date).AddSeconds(65)
     do {
@@ -145,13 +163,19 @@ try {
         throw 'The Windows runner could not provide a complete stock game viewport'
     }
 
-    Save-Image '01-stock-menu'
-    Click-Game 350 360
-    Click-Game 505 186
-    Press-Game '{ENTER}'
-    Click-Game 432 400
-    Press-Game 'Aster{ENTER}'
+    Save-Image '01-engine-entry'
+    if (!$InitialCampaign) {
+        Click-Game 350 360
+        Click-Game 505 186
+        Press-Game '{ENTER}'
+        Click-Game 432 400
+        Press-Game 'Aster{ENTER}'
+    }
     Assert-Stage 'start'
+    if ($CaptureInitialCampaign) {
+        Copy-Item -LiteralPath $save -Destination (Join-Path $Evidence 'initial-campaign.asav')
+        return
+    }
     Press-Game '{F9}'
     Assert-Stage 'start'
     Save-Image '02-reloaded-fresh-campaign'
@@ -212,12 +236,15 @@ try {
     Assert-Stage 'withdrawn'
     Save-Image '09-return-with-other-site-available'
 } finally {
+    if (!$game.HasExited) { Stop-Process -Id $game.Id }
     if (Test-Path -LiteralPath $log) {
         $lines = @(Get-Content -LiteralPath $log)
         @{
             warnings = @($lines | Select-String '\[WARN(?:ING)?\]').Count
             errors = @($lines | Select-String '\[(ERROR|FATAL)\]').Count
-            stock = 'OpenXcom Extended 8.6.5'
+            runtime = $Runtime
+            engine_executable_sha256 = (Get-FileHash -LiteralPath (Join-Path $engine 'OpenXcom.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+            observer_trace_requested = [bool]$ObserverTrace
             scope = if ($Target -eq 'expiry') {
                 'fresh campaign, passive research, both follow-up sites, expiry and reload'
             } else {
@@ -228,5 +255,8 @@ try {
             tactical = 'see tactical and withdrawal state receipts'
         } | ConvertTo-Json | Set-Content (Join-Path $Evidence 'runtime-summary.json')
     }
-    if (!$game.HasExited) { Stop-Process -Id $game.Id }
+    if ($InitialCampaign) {
+        & python (Join-Path $PSScriptRoot 'check-trace.py') $trace $correlation $Evidence ([int][bool]$ObserverTrace)
+        if ($LASTEXITCODE -ne 0) { throw 'Observer trace did not match the requested mode' }
+    }
 }
