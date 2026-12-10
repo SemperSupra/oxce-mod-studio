@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/16408733161/zip > "$RUNNER_TEMP/r8-stage.zip"
-          python3 scripts/prepare-r8-pages.py "$RUNNER_TEMP/r8-stage.zip" +            "$RUNNER_TEMP/pages" "$RUNNER_TEMP/r8-readback.json"
+          python3 scripts/prepare-r8-pages.py "$RUNNER_TEMP/r8-stage.zip" "$RUNNER_TEMP/pages" "$RUNNER_TEMP/r8-readback.json"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with:
           path: ${{ runner.temp }}/pages
