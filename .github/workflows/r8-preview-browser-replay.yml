@@ -1,0 +1,71 @@
+name: R8 corrected preview Firefox and WebKit controls
+on:
+  push:
+    branches:
+      - rdte/r8-preview-browser-replay-20261210
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Verify the exact corrected stage and prepare the browser oracle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/16408733161/zip > "$RUNNER_TEMP/preview.zip"
+          echo "d35ee4c28c4ac3e9d4e3dc20c0cd1f5a6bc103419e7319954151954c6ec2dd45  $RUNNER_TEMP/preview.zip" | sha256sum -c
+          python3 -m zipfile -e "$RUNNER_TEMP/preview.zip" "$RUNNER_TEMP/preview"
+          echo "4ce1505212d50fbbe463e2ccc36a8a81e85ebffb2ff874317c72313885a79655  $RUNNER_TEMP/preview/preview-inventory.json" | sha256sum -c
+          python3 -O rdte/pages-preview/stage.py verify "$RUNNER_TEMP/preview"
+          python3 rdte/pages-preview/transform.py rdte/runtime-host/test/browser-app.mjs
+          generated=rdte/runtime-host/test/browser-pages-path-generated.mjs
+          if [[ "$TEST_BROWSER" == webkit ]]; then
+            python3 rdte/preview-browser-readiness/add_readiness.py "$generated"
+            python3 rdte/webkit-offline-transport/a3-offline-transport.py "$generated"
+            python3 rdte/webkit-startup-version-comparison/instrument.py "$generated"
+            python3 rdte/webkit-debug-document-lifecycle/document-control.py "$generated"
+            python3 rdte/webkit-first-failure/preserve.py "$generated"
+          fi
+          node --check "$generated"
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          npx --no-install playwright install --with-deps "$TEST_BROWSER"
+      - name: Provide the qualified Firefox virtual audio device
+        if: matrix.browser == 'firefox'
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=cdre_test
+          pactl set-default-sink cdre_test
+          test "$(pactl get-default-sink)" = cdre_test
+      - name: Replay actual stock and ModLab WASM with the existing save and audio checks
+        env:
+          PWA_DIRECTORY: ${{ runner.temp }}/preview/preview
+          EVIDENCE_DIR: ${{ runner.temp }}/browser-evidence
+          PWA_BROWSER: ${{ matrix.browser }}
+          PWA_PATH_PREFIX: /oxce-mod-studio/preview/
+          WEBKIT_NETWORK_TREATMENT: closed-origin
+          WEBKIT_DEBUG_DOCUMENT: fresh-document
+        run: node rdte/runtime-host/test/browser-pages-path-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: r8-corrected-${{ matrix.browser }}-replay
+          path: ${{ runner.temp }}/browser-evidence
+          retention-days: 7
+          if-no-files-found: warn
