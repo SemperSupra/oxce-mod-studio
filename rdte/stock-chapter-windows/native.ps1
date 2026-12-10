@@ -1,7 +1,9 @@
 param(
     [Parameter(Mandatory)][string]$Root,
     [Parameter(Mandatory)][string]$Evidence,
-    [ValidateSet('relay','second-signal','expiry')][string]$Target = 'relay'
+    [ValidateSet('relay','second-signal','expiry')][string]$Target = 'relay',
+    [string]$InstalledRoot,
+    [switch]$Resume
 )
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Evidence | Out-Null
@@ -28,8 +30,14 @@ $user = Join-Path $Root 'user'
 $profile = Join-Path $user 'signal-frontier'
 $save = Join-Path $profile '_quick_.asav'
 $log = Join-Path $user 'openxcom.log'
-New-Item -ItemType Directory -Force $config,$profile | Out-Null
-@'
+if ($InstalledRoot) {
+    $config = Join-Path $Root 'settings/stock/chapter'
+    New-Item -ItemType Directory -Force $config | Out-Null
+} else {
+    New-Item -ItemType Directory -Force $config,$profile | Out-Null
+}
+if (!$Resume) {
+    @'
 mods:
   - active: true
     id: signal-frontier
@@ -45,6 +53,7 @@ options:
   soundVolume: 0
   uiVolume: 0
 '@ | Set-Content (Join-Path $config 'options.cfg')
+}
 
 function Click-Game([int]$X, [int]$Y, [switch]$Right) {
     $left = 2
@@ -124,9 +133,33 @@ function Wait-Research([string]$Stage) {
 }
 
 $env:SDL_AUDIODRIVER = 'dummy'
-$game = Start-Process -FilePath (Join-Path $engine 'OpenXcom.exe') -WorkingDirectory $Root -ArgumentList "-data `"$engine/data`" -user `"$user`" -cfg `"$config`" -master signal-frontier" -PassThru
+$game = $null
+$launcher = $null
+$replayComplete = $false
 try {
     $deadline = (Get-Date).AddSeconds(65)
+    if ($InstalledRoot) {
+        $receiptName = if ($Resume) { 'reopen.json' } else { 'first-open.json' }
+        $launchReceipt = Join-Path $Root $receiptName
+        $arguments = "--data-home `"$Root`" --mode play --variant stock --slot chapter --result `"$launchReceipt`""
+        if ($Resume) { $arguments += ' --load _quick_.asav' }
+        $launcher = Start-Process -FilePath (Join-Path $InstalledRoot 'Launcher.exe') -ArgumentList $arguments -PassThru
+        while (!(Test-Path -LiteralPath $launchReceipt) -and (Get-Date) -lt $deadline) {
+            if ($launcher.HasExited) { throw "Installed launcher exited during startup ($($launcher.ExitCode))" }
+            Start-Sleep -Milliseconds 250
+        }
+        $started = Get-Content -Raw -LiteralPath $launchReceipt | ConvertFrom-Json
+        if ($started.status -ne 'running' -or
+            $started.engine_sha256 -ne '705f4aacbc15c8c28c01818617187454a077b8dfd432adfd95bb77e8443dab8c') {
+            throw 'The installed launcher did not start the pinned stock engine'
+        }
+        $game = Get-Process -Id $started.pid
+        $user = Join-Path $started.profile 'user'
+        $save = Join-Path $user 'signal-frontier/_quick_.asav'
+        $log = Join-Path $user 'openxcom.log'
+    } else {
+        $game = Start-Process -FilePath (Join-Path $engine 'OpenXcom.exe') -WorkingDirectory $Root -ArgumentList "-data `"$engine/data`" -user `"$user`" -cfg `"$config`" -master signal-frontier" -PassThru
+    }
     do {
         $game.Refresh()
         if ($game.HasExited) { throw "OpenXcom exited during startup ($($game.ExitCode))" }
@@ -143,6 +176,13 @@ try {
     if (![ChapterInput]::ClientToScreen($window,[ref]$script:origin) -or
         ![ChapterInput]::GetClientRect($window,[ref]$rect) -or $rect.right -lt 960 -or $rect.bottom -lt 600) {
         throw 'The Windows runner could not provide a complete stock game viewport'
+    }
+
+    if ($Resume) {
+        Assert-Stage 'withdrawn'
+        Save-Image '01-restored-campaign'
+        $replayComplete = $true
+        return
     }
 
     Save-Image '01-stock-menu'
@@ -211,6 +251,7 @@ try {
     Click-Game 135 621
     Assert-Stage 'withdrawn'
     Save-Image '09-return-with-other-site-available'
+    $replayComplete = $true
 } finally {
     if (Test-Path -LiteralPath $log) {
         $lines = @(Get-Content -LiteralPath $log)
@@ -228,5 +269,30 @@ try {
             tactical = 'see tactical and withdrawal state receipts'
         } | ConvertTo-Json | Set-Content (Join-Path $Evidence 'runtime-summary.json')
     }
-    if (!$game.HasExited) { Stop-Process -Id $game.Id }
+    if ($launcher -and $replayComplete) {
+        if (!$game.CloseMainWindow() -or !$game.WaitForExit(20000) -or !$launcher.WaitForExit(30000)) {
+            throw 'The installed game and launcher did not close normally'
+        }
+        $finished = Get-Content -Raw -LiteralPath $launchReceipt | ConvertFrom-Json
+        if ($finished.exit_code -ne 0 -or $launcher.ExitCode -ne 0 -or $finished.status -ne 'exited') {
+            throw 'The installed launcher did not commit a normal session'
+        }
+        $persisted = Join-Path $Root "saves/signal-frontier/chapter/versions/$($finished.save_version)/_quick_.asav"
+        $receipt = Get-Content -Raw (Join-Path $Evidence 'withdrawn.json') | ConvertFrom-Json
+        if ((Get-FileHash -LiteralPath $persisted).Hash -ne $receipt.save_sha256) {
+            throw 'The installer save store did not preserve the checked native save bytes'
+        }
+        @{
+            engine_sha256 = $finished.engine_sha256
+            game_sha256 = $finished.game_sha256
+            parent_save_version = $finished.parent_save_version
+            save_version = $finished.save_version
+            save_sha256 = $receipt.save_sha256
+            engine_exit = $finished.exit_code
+            warnings = $finished.engine_warning_lines
+            errors = $finished.engine_error_fatal_lines
+        } | ConvertTo-Json | Set-Content (Join-Path $Evidence 'installed-session.json')
+    } elseif ($game -and !$game.HasExited) {
+        Stop-Process -Id $game.Id
+    }
 }

@@ -1,0 +1,19 @@
+{
+  "engines": {
+    "repository": "SemperSupra/oxce-mod-studio",
+    "run_id": 47527774193,
+    "upstream": "668880bb756852f0734cfe92e438e400080a2f4d",
+    "stock": {
+      "archive_sha256": "e0746025008ccd072ce6b410f0ea4a097a1fc35a381712aae253c7e60076f49b",
+      "exe_sha256": "705f4aacbc15c8c28c01818617187454a077b8dfd432adfd95bb77e8443dab8c"
+    },
+    "modlab": {
+      "archive_sha256": "ef0772148da88255d91b6901f6fecd1e0e741c130666e9e542d1b20053bd24bb",
+      "exe_sha256": "eea9bcf6640a57374c3498d591c6a4006b36332825918423c7a859d979d479b3"
+    }
+  },
+  "game": {
+    "archive_sha256": "fd931ffcadefd7ee148541e319c8085c344aa357dfa92e0ec62d18be9d889bf2",
+    "files": 117
+  }
+}
