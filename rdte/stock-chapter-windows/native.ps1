@@ -113,6 +113,8 @@ function Wait-Research([string]$Stage) {
         Click-Game 409 532
         Click-Game 509 566
         Click-Game 842 419
+        # A completion dialog can open Current Research when a new project is available.
+        Click-Game 742 616
         if (Save-Check $Stage) { return }
     }
     throw "The stock clock did not reach $Stage"
