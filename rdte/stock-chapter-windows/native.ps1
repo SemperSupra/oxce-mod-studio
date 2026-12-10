@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Root,
     [Parameter(Mandatory)][string]$Evidence,
-    [ValidateSet('relay','second-signal')][string]$Target = 'relay'
+    [ValidateSet('relay','second-signal','expiry')][string]$Target = 'relay'
 )
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Evidence | Out-Null
@@ -81,7 +81,8 @@ function Save-Check([string]$Stage) {
     if (!(Test-Path -LiteralPath $save) -or (Get-Item -LiteralPath $save).LastWriteTimeUtc -eq $before) {
         return $false
     }
-    & python (Join-Path $PSScriptRoot 'check-save.py') $save $Stage $receipt $Target
+    $clockArgument = if ($Stage -eq 'expired') { @('--not-before', $script:expiryMinimum) } else { @() }
+    & python (Join-Path $PSScriptRoot 'check-save.py') $save $Stage $receipt $Target @clockArgument
     if ($LASTEXITCODE -eq 0) { return $true }
     if ($LASTEXITCODE -eq 3) { return $false }
     throw "Unable to parse the stock save at $Stage"
@@ -166,6 +167,19 @@ try {
     Save-Image '04-reloaded-research-and-sites'
 
     $state = Get-Content -Raw (Join-Path $Evidence 'followups.json') | ConvertFrom-Json
+    if ($Target -eq 'expiry') {
+        $time = $state.time
+        $detectedAt = [datetime]::new($time.year,$time.month,$time.day,$time.hour,$time.minute,$time.second)
+        $script:expiryMinimum = $detectedAt.AddHours(60).ToString('s')
+        Wait-Research 'expired'
+        Copy-Item -LiteralPath (Join-Path $Evidence 'expired.json') -Destination (Join-Path $Evidence 'expired-before-reload.json')
+        Save-Image '05-expired-before-reload'
+        Press-Game '{F9}'
+        Assert-Stage 'expired'
+        Save-Image '06-expired-after-reload'
+        return
+    }
+
     for ($turn = 0; !$state.target_marker.visible -and $turn -lt 3; $turn++) {
         $centerX = if ($state.target_marker.center_toward -eq 'east') { 602 } else { 220 }
         Click-Game $centerX 363 -Right
@@ -203,7 +217,11 @@ try {
             warnings = @($lines | Select-String '\[WARN(?:ING)?\]').Count
             errors = @($lines | Select-String '\[(ERROR|FATAL)\]').Count
             stock = 'OpenXcom Extended 8.6.5'
-            scope = 'fresh campaign, passive research, both follow-up sites, tactical reload and withdrawal'
+            scope = if ($Target -eq 'expiry') {
+                'fresh campaign, passive research, both follow-up sites, expiry and reload'
+            } else {
+                'fresh campaign, passive research, both follow-up sites, tactical reload and withdrawal'
+            }
             target = $Target
             audio = 'not evaluated'
             tactical = 'see tactical and withdrawal state receipts'

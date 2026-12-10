@@ -1,4 +1,5 @@
 from argparse import ArgumentParser
+from datetime import datetime
 import hashlib
 import json
 import math
@@ -18,7 +19,7 @@ def report(path, target):
     craft = base["crafts"][0]
     battle = campaign.get("battleGame")
     site = next((site for site in campaign.get("missionSites", [])
-                 if site["deployment"] == DEPLOYMENTS[target]), None)
+                 if site["deployment"] == DEPLOYMENTS.get(target)), None)
     marker = None
     if site and campaign.get("globeZoom", 0) == 0:
         # Stock zoom-0 orthographic projection and the probe's 3x viewport.
@@ -54,7 +55,7 @@ def report(path, target):
     }
 
 
-def check(stage, data):
+def check(stage, data, not_before=None):
     detected = {site["type"] for site in data["sites"] if site["detected"]}
     research = set(data["research"])
     if stage == "start":
@@ -68,17 +69,26 @@ def check(stage, data):
         return research == {"STR_SF_SURVEY_SHELL", "STR_SF_PASSIVE_SURVEY"}
     if stage == "followups":
         return required <= research and set(DEPLOYMENTS.values()) <= detected
+    unearned = not (research & {"STR_SF_RESURVEY_RESULT", "STR_SF_SECOND_SIGNAL_RESULT"})
+    sites = {site["type"] for site in data["sites"]}
+    if stage == "expired":
+        clock = datetime(**{key: data["time"][key] for key in
+                           ("year", "month", "day", "hour", "minute", "second")})
+        return (clock >= not_before and required <= research and unearned
+                and not (set(DEPLOYMENTS.values()) & sites)
+                and data["battle"] is None and data["survivors"] == 4
+                and data["craft"]["status"] == "STR_READY" and data["craft"]["fuel"] == 1600
+                and data["craft"]["dest"] is None)
     target = DEPLOYMENTS[data["target"]]
     if stage == "tactical":
         return required <= research and data["battle"] == {
             "mission": target, "turn": 1, "surveyors": 4,
         }
     if stage == "withdrawn":
-        sites = {site["type"] for site in data["sites"]}
         return (required <= research and data["battle"] is None and data["survivors"] == 4
                 and set(DEPLOYMENTS.values()) - {target} <= detected and target not in sites
                 and (data["craft"]["dest"] or {}).get("type") == "STR_BASE"
-                and not (research & {"STR_SF_RESURVEY_RESULT", "STR_SF_SECOND_SIGNAL_RESULT"}))
+                and unearned)
     raise ValueError(stage)
 
 
@@ -87,9 +97,12 @@ if __name__ == "__main__":
     parser.add_argument("save", type=Path)
     parser.add_argument("stage")
     parser.add_argument("receipt", type=Path)
-    parser.add_argument("target", choices=DEPLOYMENTS)
+    parser.add_argument("target", choices=(*DEPLOYMENTS, "expiry"))
+    parser.add_argument("--not-before", type=datetime.fromisoformat)
     args = parser.parse_args()
     data = report(args.save, args.target)
-    if not check(args.stage, data):
+    if args.stage == "expired" and args.not_before is None:
+        parser.error("--not-before is required for expiry verification")
+    if not check(args.stage, data, args.not_before):
         raise SystemExit(3)
     args.receipt.write_text(json.dumps(data, indent=2) + "\n")
