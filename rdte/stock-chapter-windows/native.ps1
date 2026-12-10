@@ -200,6 +200,16 @@ try {
             [ChapterInput]::SetForegroundWindow($window) | Out-Null
             Start-Sleep -Milliseconds 850
             $foreground = [ChapterInput]::GetForegroundWindow()
+            $owner = 0
+            [ChapterInput]::GetWindowThreadProcessId($foreground, [ref]$owner) | Out-Null
+            $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
+        }
+        if ($process.ProcessName -in @('SearchHost', 'StartMenuExperienceHost')) {
+            Save-Image '00-runner-start-menu'
+            Press-Game '{ESC}'
+            [ChapterInput]::SetForegroundWindow($window) | Out-Null
+            Start-Sleep -Milliseconds 850
+            $foreground = [ChapterInput]::GetForegroundWindow()
         }
     }
     Save-Image '01-stock-menu'
