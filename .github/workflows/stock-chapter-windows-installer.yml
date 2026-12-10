@@ -1,13 +1,14 @@
-name: Signal Frontier opening chapter installed Windows control
+name: Signal Frontier opening chapter Windows package control
 on:
   push:
     branches:
       - rdte/chapter-windows-installer-20261210
+      - rdte/chapter-windows-portable-20261210
 permissions:
   contents: read
   actions: read
 jobs:
-  installed:
+  native:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -26,25 +27,33 @@ jobs:
           run-id: 47527774193
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-modlab
-      - name: Verify the chapter and build the existing per-user installer
+      - name: Verify the chapter and build the Windows package
         env:
           RECIPE_COMMIT: ${{ github.sha }}
+          PORTABLE_ONLY: ${{ github.ref_name == 'rdte/chapter-windows-portable-20261210' }}
         shell: pwsh
         run: |
           python rdte/stock-chapter-windows/verify-package.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python rdte/native-windows-launcher/package_windows.py --inputs "$env:RUNNER_TEMP/fixed-inputs" --chapter rdte/stock-chapter-windows/input --work "$env:RUNNER_TEMP/chapter-install"
+          $buildOptions = @()
+          if ($env:PORTABLE_ONLY -eq 'true') { $buildOptions += '--portable-only' }
+          python rdte/native-windows-launcher/package_windows.py --inputs "$env:RUNNER_TEMP/fixed-inputs" --chapter rdte/stock-chapter-windows/input --work "$env:RUNNER_TEMP/chapter-install" @buildOptions
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pip install --disable-pip-version-check PyYAML==6.0.2
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Exercise install, stock campaign, cold reopen and uninstall
+        if: github.ref_name == 'rdte/chapter-windows-installer-20261210'
         shell: pwsh
         run: ./rdte/native-windows-launcher/qualify_installed.ps1 -Work "$env:RUNNER_TEMP/chapter-install" -Evidence "$env:RUNNER_TEMP/chapter-install-evidence"
+      - name: Exercise portable extraction, stock campaign and relocated cold reopen
+        if: github.ref_name == 'rdte/chapter-windows-portable-20261210'
+        shell: pwsh
+        run: ./rdte/native-windows-launcher/qualify_portable.ps1 -Work "$env:RUNNER_TEMP/chapter-install" -Evidence "$env:RUNNER_TEMP/chapter-install-evidence"
       - name: Retain game captures and bounded state receipts
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: chapter-installer-stock-evidence
+          name: ${{ github.ref_name == 'rdte/chapter-windows-portable-20261210' && 'chapter-portable-stock-evidence' || 'chapter-installer-stock-evidence' }}
           path: ${{ runner.temp }}/chapter-install-evidence
           retention-days: 7
           if-no-files-found: warn

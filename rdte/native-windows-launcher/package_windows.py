@@ -113,11 +113,31 @@ def add_crt(work, stage, evidence):
           copied_license_files=len(terms), deployment="app-local", rebuilt=False))
 
 
+def build_installer(work, stage, evidence, recipe):
+    uninstall = work / "uninstall-files.nsh"
+    lines = []
+    for path in sorted(stage.rglob("*")):
+        if path.is_file():
+            name = str(path.relative_to(stage)).replace("$", "$$").replace('"', '$\\"')
+            lines.append('Delete "$INSTDIR\\' + name + '"')
+    for path in sorted((p for p in stage.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+        name = str(path.relative_to(stage)).replace("$", "$$").replace('"', '$\\"')
+        lines.append('RMDir "$INSTDIR\\' + name + '"')
+    uninstall.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    nsis = Path(os.environ["ProgramFiles(x86)"]) / "NSIS/makensis.exe"
+    logged([nsis, "/VERSION"], evidence, "nsis-version")
+    installer = work / "oxce-signal-frontier-setup-x64.exe"
+    logged([nsis, "/V3", "/DSTAGE=" + str(stage), "/DOUTPUT=" + str(installer),
+            "/DUNINSTALL_FILES=" + str(uninstall), recipe / "installer.nsi"], evidence, "compile-installer", timeout=600)
+    return installer
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--inputs", type=Path, required=True)
     parser.add_argument("--chapter", type=Path, required=True)
     parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--portable-only", action="store_true")
     args = parser.parse_args()
     recipe = Path(__file__).resolve().parent
     lock = json.loads((recipe / "inputs.lock.json").read_text())
@@ -181,29 +201,21 @@ def main():
     with zipfile.ZipFile(portable, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for path in sorted(stage.rglob("*")):
             if path.is_file(): archive.write(path, "OXCE-SignalFrontier/" + path.relative_to(stage).as_posix())
-    uninstall = work / "uninstall-files.nsh"
-    lines = []
-    for path in sorted(stage.rglob("*")):
-        if path.is_file():
-            name = str(path.relative_to(stage)).replace("$", "$$").replace('"', '$\\"')
-            lines.append('Delete "$INSTDIR\\' + name + '"')
-    for path in sorted((p for p in stage.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
-        name = str(path.relative_to(stage)).replace("$", "$$").replace('"', '$\\"')
-        lines.append('RMDir "$INSTDIR\\' + name + '"')
-    uninstall.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    nsis = Path(os.environ["ProgramFiles(x86)"]) / "NSIS/makensis.exe"
-    logged([nsis, "/VERSION"], evidence, "nsis-version")
-    installer = work / "oxce-signal-frontier-setup-x64.exe"
-    logged([nsis, "/V3", "/DSTAGE=" + str(stage), "/DOUTPUT=" + str(installer),
-            "/DUNINSTALL_FILES=" + str(uninstall), recipe / "installer.nsi"], evidence, "compile-installer", timeout=600)
-    write(evidence / "package-result.json", dict(format="oxce/native-suite-package/v1", recipe_commit=os.environ.get("RECIPE_COMMIT"),
-          inputs=lock, portable=record(portable, work), installer=record(installer, work),
+    result = dict(format="oxce/native-suite-package/v1", recipe_commit=os.environ.get("RECIPE_COMMIT"),
+          inputs=lock, portable=record(portable, work),
           launcher=record(stage / "Launcher.exe", stage), files=len(entries) + 1,
-          installation="PER_USER", elevation="NOT_REQUESTED", signature="UNSIGNED_CANDIDATE",
-          scope="OPENING_CHAPTER_RDTE", windows_11="NOT_RUN", audio="NOT_QUALIFIED"))
-    for path in (portable, installer):
+          installation="PORTABLE_ONLY" if args.portable_only else "PER_USER",
+          elevation="NOT_REQUESTED", signature="UNSIGNED_CANDIDATE",
+          scope="OPENING_CHAPTER_RDTE", windows_11="NOT_RUN", audio="NOT_QUALIFIED")
+    outputs = [portable]
+    if not args.portable_only:
+        installer = build_installer(work, stage, evidence, recipe)
+        result["installer"] = record(installer, work)
+        outputs.append(installer)
+    write(evidence / "package-result.json", result)
+    for path in outputs:
         path.with_suffix(path.suffix + ".sha256").write_text(sha(path) + "  " + path.name + "\n", encoding="utf-8")
-    print(json.dumps(dict(package="BUILT", portable_sha256=sha(portable), installer_sha256=sha(installer))), flush=True)
+    print(json.dumps({entry.name: sha(entry) for entry in outputs}), flush=True)
 
 
 if __name__ == "__main__":

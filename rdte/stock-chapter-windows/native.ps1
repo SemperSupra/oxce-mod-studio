@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][string]$Root,
     [Parameter(Mandatory)][string]$Evidence,
     [ValidateSet('relay','second-signal','expiry')][string]$Target = 'relay',
-    [string]$InstalledRoot,
+    [Alias('LauncherRoot')][string]$InstalledRoot,
     [switch]$Resume
 )
 $ErrorActionPreference = 'Stop'
