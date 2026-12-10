@@ -7,7 +7,64 @@ permissions:
   contents: read
   actions: read
 jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        delivery: [installer, portable]
+    env:
+      DELIVERY: ${{ matrix.delivery }}
+      RECIPE_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-stock
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-stock
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-modlab
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-modlab
+      - name: Assemble on the existing x64 Windows build image
+        shell: pwsh
+        run: |
+          python rdte/stock-chapter-windows/verify-package.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $buildOptions = @()
+          if ($env:DELIVERY -eq 'portable') { $buildOptions += '--portable-only' }
+          $work = "$env:RUNNER_TEMP/chapter-package"
+          python rdte/native-windows-launcher/package_windows.py --inputs "$env:RUNNER_TEMP/fixed-inputs" --chapter rdte/stock-chapter-windows/input --work $work @buildOptions
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $result = Get-Content -Raw "$work/evidence/package-result.json" | ConvertFrom-Json
+          $payload = $result.($env:DELIVERY)
+          $source = Join-Path $work $payload.path
+          if ((Get-FileHash -LiteralPath $source).Hash -ine $payload.sha256) { throw 'Built package digest mismatch' }
+          $transfer = "$env:RUNNER_TEMP/arm-runner-input/evidence"
+          New-Item -ItemType Directory -Force $transfer | Out-Null
+          Copy-Item -LiteralPath $source -Destination "$env:RUNNER_TEMP/arm-runner-input"
+          Copy-Item -LiteralPath "$work/evidence/package-result.json" -Destination $transfer
+          if ($env:DELIVERY -eq 'portable') {
+            $manifest = "$env:RUNNER_TEMP/arm-runner-input/OXCE-SignalFrontier"
+            New-Item -ItemType Directory -Force $manifest | Out-Null
+            Copy-Item -LiteralPath "$work/OXCE-SignalFrontier/package-manifest.json" -Destination $manifest
+          }
+      - name: Transfer the checked package to the recipient job
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: windows11-arm-${{ matrix.delivery }}-input
+          path: ${{ runner.temp }}/arm-runner-input
+          retention-days: 1
+          if-no-files-found: error
   replay:
+    needs: package
     runs-on: windows-11-arm
     timeout-minutes: 18
     strategy:
@@ -42,25 +99,18 @@ jobs:
           }
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          name: engine-windows-x64-stock
-          run-id: 47527774193
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-stock
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: engine-windows-x64-modlab
-          run-id: 47527774193
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-modlab
-      - name: Build with the existing Windows package recipe
+          name: windows11-arm-${{ matrix.delivery }}-input
+          path: ${{ runner.temp }}/chapter-package
+      - name: Verify the transferred package and prepare save readback
         shell: pwsh
         run: |
-          python rdte/stock-chapter-windows/verify-package.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $buildOptions = @()
-          if ($env:DELIVERY -eq 'portable') { $buildOptions += '--portable-only' }
-          python rdte/native-windows-launcher/package_windows.py --inputs "$env:RUNNER_TEMP/fixed-inputs" --chapter rdte/stock-chapter-windows/input --work "$env:RUNNER_TEMP/chapter-package" @buildOptions
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $work = "$env:RUNNER_TEMP/chapter-package"
+          $result = Get-Content -Raw "$work/evidence/package-result.json" | ConvertFrom-Json
+          $payload = $result.($env:DELIVERY)
+          if ($result.recipe_commit -ne $env:RECIPE_COMMIT -or
+              (Get-FileHash -LiteralPath (Join-Path $work $payload.path)).Hash -ine $payload.sha256) {
+            throw 'Transferred package does not match the public build receipt'
+          }
           python -m pip install --disable-pip-version-check --only-binary=:all: PyYAML==6.0.4
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Exercise install, stock gameplay, cold reload and uninstall
