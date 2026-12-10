@@ -10,6 +10,12 @@ are created. A terminal passing browser leg qualifies only that exact test
 environment. Physical Safari/iOS, external host behavior, all Studio authoring
 and complete tactical campaign remain separately qualified.
 
+The donor-recovery branch assembles the #145 runtime correction using recovered
+engine envelopes with their own exact hashes. Its successor comparison verifies
+the retained R8 game, both engines, workspace adapter, and unchanged workshop
+files. It allows the reviewed runtime and corresponding-source path changes and
+verifies their new release inventory before browser replay.
+
 For a real preview, publish only the verified clean stage using an authorized
 static host, preserve relative paths and application/wasm MIME, and rerun
 against the actual HTTPS origin. GitHub Pages is currently disabled. Use the

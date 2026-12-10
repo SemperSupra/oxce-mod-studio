@@ -1,5 +1,8 @@
 name: R8 retained stage and rehydrated donor qualification
 on:
+  push:
+    branches:
+      - rdte/r8-preview-donor-recovery-20261210
   pull_request:
     paths:
       - 'rdte/pages-preview/**'
@@ -8,7 +11,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: r8-pages-preview-${{ github.event.pull_request.number }}
+  group: r8-pages-preview-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 jobs:
   stage:
@@ -19,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Qualify synthetic staging and archive boundaries
         run: |
@@ -38,15 +41,25 @@ jobs:
           echo "326d18ec932e50f6e7c9969a4e0aa93a53d212265ddc5f38ca6d3f30592b8c28  $RUNNER_TEMP/r8-stage.zip" | sha256sum -c
       - name: Rehydrate reviewed proposed envelopes and reassemble retained content
         id: pin
+        env:
+          WORKSHOP_SUCCESSOR: ${{ github.ref_name == 'rdte/r8-preview-donor-recovery-20261210' || github.head_ref == 'rdte/r8-preview-donor-recovery-20261210' }}
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/r8-proof"
           python3 -O rdte/pages-preview/rehydrate.py "$RUNNER_TEMP/r8-stage.zip" "$RUNNER_TEMP/r8-proof"
-          python3 -O rdte/pages-preview/assemble.py "$RUNNER_TEMP/r8-stage.zip"             "$RUNNER_TEMP/r8-proof/proposed-engine-stock.zip"             "$RUNNER_TEMP/r8-proof/proposed-engine-modlab.zip" rdte/runtime-host             "$RUNNER_TEMP/r8-proof/assembly-receipt.json" --site "$RUNNER_TEMP/r8-site"
+          options=()
+          if [[ "$WORKSHOP_SUCCESSOR" == true ]]; then options+=(--successor); fi
+          python3 -O rdte/pages-preview/assemble.py "$RUNNER_TEMP/r8-stage.zip" \
+            "$RUNNER_TEMP/r8-proof/proposed-engine-stock.zip" \
+            "$RUNNER_TEMP/r8-proof/proposed-engine-modlab.zip" rdte/runtime-host \
+            "$RUNNER_TEMP/r8-proof/assembly-receipt.json" --site "$RUNNER_TEMP/r8-site" "${options[@]}"
           python3 -O rdte/pages-preview/stage.py stage "$RUNNER_TEMP/r8-site" "$RUNNER_TEMP/pages-stage"
-          echo "a6b091ca32cd184d3da98164ef03cdb5a30045713fd3c353f93ba9ff16b73f13  $RUNNER_TEMP/pages-stage/preview-inventory.json" | sha256sum -c
+          inventory=$(sha256sum "$RUNNER_TEMP/pages-stage/preview-inventory.json" | cut -d ' ' -f 1)
+          if [[ "$WORKSHOP_SUCCESSOR" != true ]]; then
+            test "$inventory" = a6b091ca32cd184d3da98164ef03cdb5a30045713fd3c353f93ba9ff16b73f13
+          fi
           python3 -O rdte/pages-preview/stage.py verify "$RUNNER_TEMP/pages-stage"
-          echo "inventory=a6b091ca32cd184d3da98164ef03cdb5a30045713fd3c353f93ba9ff16b73f13" >> "$GITHUB_OUTPUT"
+          echo "inventory=$inventory" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
@@ -84,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:

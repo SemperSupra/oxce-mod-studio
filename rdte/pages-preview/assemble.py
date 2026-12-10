@@ -12,6 +12,8 @@ import tarfile
 import tempfile
 import zipfile
 
+from successor import compare_successor
+
 STAGE_SHA = "326d18ec932e50f6e7c9969a4e0aa93a53d212265ddc5f38ca6d3f30592b8c28"
 GAME_COMMIT = "84ff64919384049dae8bf1391332442a0e141ce7"
 BUILD_SHA = "429a410b53914c414bc9bb79886b5ef678884d6b2b6948c643354bd473448153"
@@ -173,6 +175,7 @@ def main():
     parser.add_argument("runtime_host", type=Path)
     parser.add_argument("receipt", type=Path)
     parser.add_argument("--site", type=Path)
+    parser.add_argument("--successor", action="store_true")
     args = parser.parse_args()
     require(sha(args.stage) == STAGE_SHA, "Unexpected retained stage digest")
     with tempfile.TemporaryDirectory(prefix="oxce-assemble-retained-") as directory:
@@ -196,18 +199,24 @@ def main():
             }
             (scratch / "config.json").write_text(json.dumps(config), encoding="utf-8")
             packaging, tar_site = package(scratch)
-            count = compare_tar(stage, tar_site) if tar_site else compare(stage, scratch / "site")
+            if args.successor:
+                require(tar_site is None, "Successor comparison requires the Linux qualification runner")
+                comparison = compare_successor(stage, scratch / "site", runtime)
+            else:
+                count = compare_tar(stage, tar_site) if tar_site else compare(stage, scratch / "site")
+                comparison = {"workshopFilesByteIdentical": count}
             if args.site:
                 require(tar_site is None, "Site export is supported on the qualification runner")
                 shutil.copytree(scratch / "site", args.site)
             receipt = {
-                "scope": "exact retained content reassembly using proposed engine envelopes",
+                "scope": ("corrected workshop with exact retained game and engine inputs" if args.successor
+                          else "exact retained content reassembly using proposed engine envelopes"),
                 "status": "PASS",
                 "stageSha256": STAGE_SHA,
                 "gameCommit": GAME_COMMIT,
                 "gameArchiveSha256": BUILD_SHA,
                 "sourceGate": "BLOCKED",
-                "workshopFilesByteIdentical": count,
+                **comparison,
                 "packaging": packaging,
                 "freshGameRebuild": "NOT_RUN",
                 "hostedBrowser": "NOT_RUN",
