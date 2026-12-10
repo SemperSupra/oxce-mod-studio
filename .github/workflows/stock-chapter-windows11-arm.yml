@@ -1,0 +1,81 @@
+name: Signal Frontier Windows 11 Arm64 compatibility
+on:
+  push:
+    branches:
+      - rdte/chapter-windows11-arm-20261210
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: windows-11-arm
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        delivery: [installer, portable]
+    env:
+      DELIVERY: ${{ matrix.delivery }}
+      RECIPE_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Record actual Windows client and architecture
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          $architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+          $evidence = "$env:RUNNER_TEMP/chapter-evidence"
+          New-Item -ItemType Directory -Force $evidence | Out-Null
+          @{
+            os = $os.Caption
+            build = $os.BuildNumber
+            product_type = $os.ProductType
+            host_architecture = $architecture
+            powershell_architecture = [System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString()
+            delivery = $env:DELIVERY
+          } | ConvertTo-Json | Set-Content "$evidence/host.json"
+          Get-Content "$evidence/host.json"
+          if ($os.ProductType -ne 1 -or [int]$os.BuildNumber -lt 22000 -or $architecture -ne 'Arm64') {
+            throw 'Expected a Windows 11 Arm64 client'
+          }
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-stock
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-stock
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-modlab
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-modlab
+      - name: Build with the existing Windows package recipe
+        shell: pwsh
+        run: |
+          python rdte/stock-chapter-windows/verify-package.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $buildOptions = @()
+          if ($env:DELIVERY -eq 'portable') { $buildOptions += '--portable-only' }
+          python rdte/native-windows-launcher/package_windows.py --inputs "$env:RUNNER_TEMP/fixed-inputs" --chapter rdte/stock-chapter-windows/input --work "$env:RUNNER_TEMP/chapter-package" @buildOptions
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install --disable-pip-version-check --only-binary=:all: PyYAML==6.0.4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exercise install, stock gameplay, cold reload and uninstall
+        if: matrix.delivery == 'installer'
+        shell: pwsh
+        run: ./rdte/native-windows-launcher/qualify_installed.ps1 -Work "$env:RUNNER_TEMP/chapter-package" -Evidence "$env:RUNNER_TEMP/chapter-evidence"
+      - name: Exercise portable stock gameplay and relocated cold reload
+        if: matrix.delivery == 'portable'
+        shell: pwsh
+        run: ./rdte/native-windows-launcher/qualify_portable.ps1 -Work "$env:RUNNER_TEMP/chapter-package" -Evidence "$env:RUNNER_TEMP/chapter-evidence"
+      - name: Retain game captures and bounded state receipts
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: windows11-arm-${{ matrix.delivery }}-evidence
+          path: ${{ runner.temp }}/chapter-evidence
+          retention-days: 7
+          if-no-files-found: warn
