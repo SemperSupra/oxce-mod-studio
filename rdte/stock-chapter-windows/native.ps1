@@ -110,6 +110,7 @@ function Wait-Research([string]$Stage) {
         Start-Sleep -Milliseconds 350
         Save-Image "$Stage-clock-$step"
         Click-Game 409 532
+        Click-Game 409 532
         Click-Game 509 566
         Click-Game 842 419
         if (Save-Check $Stage) { return }

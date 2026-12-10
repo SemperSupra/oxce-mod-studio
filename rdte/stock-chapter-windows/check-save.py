@@ -17,7 +17,7 @@ def report(path):
         "craft": {key: craft.get(key) for key in ("status", "fuel", "dest")},
         "survivors": len(base["soldiers"]),
         "supplies": base["items"],
-        "research": sorted(topic for topic in campaign["discovered"] if topic.startswith("STR_SF_")),
+        "research": sorted(topic for topic in campaign.get("discovered", []) if topic.startswith("STR_SF_")),
         "projects": [project["project"] for project in base.get("research", []) if "project" in project],
         "sites": [{"type": site["deployment"], "mission": site["type"]}
                   for site in campaign.get("missionSites", [])],
