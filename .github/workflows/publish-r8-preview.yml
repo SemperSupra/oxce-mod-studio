@@ -1,0 +1,81 @@
+name: Publish the qualified Signal Frontier R8 preview
+
+on:
+  push:
+    branches:
+      - rdte/r8-preview-pages-publication-20261210
+  pull_request:
+    paths:
+      - '.github/workflows/publish-r8-preview.yml'
+      - 'scripts/prepare-r8-pages.py'
+      - 'scripts/check-r8-live.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r8-preview-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Fetch and verify the exact public preview stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/16408733161/zip > "$RUNNER_TEMP/r8-stage.zip"
+          python3 scripts/prepare-r8-pages.py "$RUNNER_TEMP/r8-stage.zip" +            "$RUNNER_TEMP/pages" "$RUNNER_TEMP/r8-readback.json"
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
+        with:
+          path: ${{ runner.temp }}/pages
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: r8-pages-readback-plan
+          path: ${{ runner.temp }}/r8-readback.json
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'SemperSupra/oxce-mod-studio'
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page-url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+
+  verify-live:
+    needs: [prepare, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: r8-pages-readback-plan
+          path: ${{ runner.temp }}/r8-readback
+      - name: Verify the deployed project path and core static bytes
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page-url }}
+        run: python3 scripts/check-r8-live.py "$PAGE_URL" "$RUNNER_TEMP/r8-readback/r8-readback.json"
