@@ -19,6 +19,8 @@ public static class ChapterInput {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
     [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref Point p);
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, ref Rect p);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
@@ -57,7 +59,30 @@ options:
 '@ | Set-Content (Join-Path $config 'options.cfg')
 }
 
+function Confirm-GameForeground {
+    if (!$script:guardGameInput -or [ChapterInput]::GetForegroundWindow() -eq $script:gameWindow) { return }
+    $script:focusRecoveryCount++
+    Save-Image "runner-focus-interruption-$script:focusRecoveryCount"
+    [ChapterInput]::SetForegroundWindow($script:gameWindow) | Out-Null
+    Start-Sleep -Milliseconds 250
+    if ([ChapterInput]::GetForegroundWindow() -eq $script:gameWindow) { return }
+    # Click the visible game title bar only if the OS confirms the hit targets the game.
+    $title = [ChapterInput+Point]::new()
+    $title.x = $script:origin.x + 15
+    $title.y = $script:origin.y - 12
+    if ([ChapterInput]::GetAncestor([ChapterInput]::WindowFromPoint($title), 2) -eq $script:gameWindow) {
+        [ChapterInput]::SetCursorPos($title.x,$title.y) | Out-Null
+        [ChapterInput]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
+        [ChapterInput]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 300
+    }
+    if ([ChapterInput]::GetForegroundWindow() -ne $script:gameWindow) {
+        throw 'A runner window blocked gameplay input. See the focus interruption capture.'
+    }
+}
+
 function Click-Game([int]$X, [int]$Y, [switch]$Right) {
+    Confirm-GameForeground
     $left = 2
     $up = 4
     if ($Right) { $left = 8; $up = 16 }
@@ -69,6 +94,7 @@ function Click-Game([int]$X, [int]$Y, [switch]$Right) {
 }
 
 function Press-Game([string]$Keys) {
+    Confirm-GameForeground
     [System.Windows.Forms.SendKeys]::SendWait($Keys)
     Start-Sleep -Milliseconds 550
 }
@@ -181,6 +207,8 @@ try {
     }
 
     if ($Resume) {
+        $script:gameWindow = $window
+        $script:guardGameInput = $env:WINDOWS11_ARM_RDTE -eq 'true'
         Assert-Stage 'withdrawn'
         Save-Image '01-restored-campaign'
         $replayComplete = $true
@@ -219,6 +247,8 @@ try {
         $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
         throw "The stock game did not receive foreground input. Foreground process: $($process.ProcessName)"
     }
+    $script:gameWindow = $window
+    $script:guardGameInput = $env:WINDOWS11_ARM_RDTE -eq 'true'
     Click-Game 350 360
     Click-Game 505 186
     Press-Game '{ENTER}'
