@@ -1,0 +1,473 @@
+{
+  "archive_sha256": "fd931ffcadefd7ee148541e319c8085c344aa357dfa92e0ec62d18be9d889bf2",
+  "files": {
+    "data/SF_ORIGINAL/GEODATA/BACKPALS.DAT": {
+      "sha256": "e1aa54a517fb4deab17a2a9cc944f4445ba522b92266dee57e4fb090299f8d7f",
+      "size": 384
+    },
+    "data/SF_ORIGINAL/GEODATA/INTERWIN.DAT": {
+      "sha256": "fc383c555afcbf5852fef8df5b5ea668cafed1733059d1fd779d58c16836a77f",
+      "size": 96000
+    },
+    "data/SF_ORIGINAL/GEODATA/LOFTEMPS.DAT": {
+      "sha256": "1129aff0ed23c4900a92c2a7701c115dd0daa42767112e72119d7e7283101474",
+      "size": 2208
+    },
+    "data/SF_ORIGINAL/GEODATA/PALETTES.DAT": {
+      "sha256": "55518fb332a3eafa379df2b6c4be9fd12e2269fa27d4d6607f986684cbed69ff",
+      "size": 3870
+    },
+    "data/SF_ORIGINAL/GEODATA/SCANG.DAT": {
+      "sha256": "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb",
+      "size": 16
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK00.SCR": {
+      "sha256": "c0e1cc8c30806cea80c9ff04276de92927e55d3d17d8fd0025da224a7d60f7d3",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK01.SCR": {
+      "sha256": "7a8e470bcc0ccf6c2e852cca0138b18814bc12fd945230be9c32a9f490295854",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK02.SCR": {
+      "sha256": "dc92e011e0e1b5c51a42e408f77ddbcf1b32de4217937d624ba12808bb34190f",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK03.SCR": {
+      "sha256": "bb497809360d96b89fed42480aae050caf613faa794e1ea8985e49d459bc6d06",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK04.SCR": {
+      "sha256": "181289dd5c124607c25c4774f117f3ef781705046fb6110d2548916004205254",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK05.SCR": {
+      "sha256": "4b06b79248af43e5db90ef47308b6060919ea9662762c7b0d247008b1aba3cc0",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK06.SCR": {
+      "sha256": "27458c1a0410e7bb7a0e00296aadcf3a96f27ff8be4418cfeaba931cd960bfb9",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK07.SCR": {
+      "sha256": "f33f60150f4ec62a4a29408fc9286d2188ec27928b245784b60126070c436e41",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK08.SCR": {
+      "sha256": "57ca7e6ff872b475b33c5a11e055ec6aabcc5dbd2f35ad4b9bd2d57e3ca595bf",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK09.SCR": {
+      "sha256": "003d9cc457d1940c65b65d5900defa993a60650799767f3d9dd100b91e42d439",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK10.SCR": {
+      "sha256": "3a71d160aff156e16cf54895953dec3933e39beed002a69617280994cd0fdc97",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK11.SCR": {
+      "sha256": "a5b1fabc6602185e47b3feba7344b1fb15bf83ff00e381db1a1eaa45137472f8",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK12.SCR": {
+      "sha256": "c98b80d5f26239e4a7e52d23592cb06bad4dc045fa0834028c42bdc93b4d56af",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK13.SCR": {
+      "sha256": "714185cceae065a70dc4b1bde6cfbd58541826a6f7824d51d62996016814b6ab",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK14.SCR": {
+      "sha256": "63073290250628b4096b84f94b79c247984024fd0739501bbeb58ce8fc8e87d3",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK15.SCR": {
+      "sha256": "2b525834cd6cc80d3be3bd4157e9f4381d63d24ca815a72928084e1f47c1a07a",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK16.SCR": {
+      "sha256": "1a5bee735a4f980e55c23916d29a2722fe9fb0b96db90a159293d966cfa9553c",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK17.SCR": {
+      "sha256": "61fb47d90a4c1ecb0e64126fb5db223545eb8888507986941569b1888d230e9c",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK18.SCR": {
+      "sha256": "5fc7e619a1ccf6c75823320977eeab8665a1728f8119254c28536120f3ae3ef6",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BACK19.SCR": {
+      "sha256": "bee2f4efd261063add9a4e64eb87f1df4a4cfdb1e47b939edae8bfcc22b0b22c",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BASEBITS.PCK": {
+      "sha256": "a1c07c204513d7f42af3b9209c5f4749f466d206d81e94478cd8e12bddd0c729",
+      "size": 11372
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/BASEBITS.TAB": {
+      "sha256": "8e55d78f55387998e76020d659b760f3fd49e0d491ccefa90cc0ad3e45a064da",
+      "size": 2048
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/GEOBORD.SCR": {
+      "sha256": "ad0a63297d33215df1b7483adcbad370736b6d667ea7d81d504174c43a00ccb1",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/GRAPHS.SPK": {
+      "sha256": "aadb9a6ed1b05bcbf60bc3cda200d04b50f45f3db3f923e8b6a9528a4108b4e9",
+      "size": 64004
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/INTICON.PCK": {
+      "sha256": "a454791aeb03e0ecf0c763b756e48398055027e7d9144b61d0525304cc2ba215",
+      "size": 1568
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/INTICON.TAB": {
+      "sha256": "dd426aa5b246ea2d78a0f2177f50c82ef6ecc77d0b6e00ad3a5c3b97a858c265",
+      "size": 2048
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/SFARC01.SCR": {
+      "sha256": "56395c28bf0d55f77d378870e476a3d3e2a791e4b8220f9a503aa036b1aa3927",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/SFARC02.SCR": {
+      "sha256": "e2c4d2ae5e1ee7712faa1b93a113ea31cc2e443fd2dc43d7828714884e3545de",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/SFARC03.SCR": {
+      "sha256": "4ecc75a776f39fbc28577adee92264703bf544dc722758171b6d4d781707b2f2",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/SFARC04.SCR": {
+      "sha256": "e6453e797a42e015866d78730ef039f5bc24ccdd21a2483ca69d12e70a12ce19",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/GEOGRAPH/TEXTURE.DAT": {
+      "sha256": "8fd6cb2d701a8677ec51305c8b4abedc5c3fa37dd76834264ec47b298edaa3ab",
+      "size": 18432
+    },
+    "data/SF_ORIGINAL/MAPS/SFBASE00.MAP": {
+      "sha256": "0b2334c37796d2dacf62ab8cb34ab374eb791fa29742ce36603f7c82585c3f71",
+      "size": 403
+    },
+    "data/SF_ORIGINAL/MAPS/SFREL00.MAP": {
+      "sha256": "0b2334c37796d2dacf62ab8cb34ab374eb791fa29742ce36603f7c82585c3f71",
+      "size": 403
+    },
+    "data/SF_ORIGINAL/MAPS/SF_ROOM10.MAP": {
+      "sha256": "bc6a30898268cd9baa3eb255ad33a9fcfa882160a48e2a68439fe110afab07bb",
+      "size": 403
+    },
+    "data/SF_ORIGINAL/ROUTES/SFREL00.RMP": {
+      "sha256": "d4773adc271676e139a212b11d2264b313648134256efa02a9c1e70624dd2480",
+      "size": 144
+    },
+    "data/SF_ORIGINAL/ROUTES/SF_ROOM10.RMP": {
+      "sha256": "7a0ae266d55d931881e1b86b3ed4615cc226e3cf2cdde37ba2904189c4f380a9",
+      "size": 144
+    },
+    "data/SF_ORIGINAL/SOUND/SAMPLE.CAT": {
+      "sha256": "73db02e59e40534632a1f2222bf64e8ebb040623d9afc68f33ea1c50a48f93df",
+      "size": 85710
+    },
+    "data/SF_ORIGINAL/SOUND/SAMPLE2.CAT": {
+      "sha256": "c53f02f0a4648f0fceeb7d23d64cdac13988e924d46fb5c2f5c9d88806f63ef4",
+      "size": 195200
+    },
+    "data/SF_ORIGINAL/SOUND/gmenbase.wav": {
+      "sha256": "f635cfb8b22ff16ed3d71a03a31848c47e7a3b8742f2812f030249d0b24af9f5",
+      "size": 1411244
+    },
+    "data/SF_ORIGINAL/SOUND/gmgeo1.wav": {
+      "sha256": "938fe34235fbe8e6534a582c85904f326eeff39ac13114cae7847440d846d811",
+      "size": 1411244
+    },
+    "data/SF_ORIGINAL/SOUND/gminter.wav": {
+      "sha256": "877c74d50a42a5c535eb60617bac7c7bf72bf1063ce1ddee266b90a94af5b9fc",
+      "size": 1058444
+    },
+    "data/SF_ORIGINAL/SOUND/gmtactic1.wav": {
+      "sha256": "b3ab6d03ab98a4c500ec6400e4551aecd0e02f9ca6370a22e9a4589cd52acaa8",
+      "size": 1411244
+    },
+    "data/SF_ORIGINAL/TERRAIN/BLANKS.MCD": {
+      "sha256": "c56a1b1e068a370025211bcacedbeb6064567f986225aa527b3d8f9fb23f8865",
+      "size": 124
+    },
+    "data/SF_ORIGINAL/TERRAIN/BLANKS.PCK": {
+      "sha256": "8366ce7f1f9b2aba5048af390e228250025d7ff28302675e6b5a72847d641803",
+      "size": 279
+    },
+    "data/SF_ORIGINAL/TERRAIN/BLANKS.TAB": {
+      "sha256": "2fcd151b8295e8b3bf8ec64ede173523417960a8db6cbc569de9a25a458f9135",
+      "size": 8
+    },
+    "data/SF_ORIGINAL/TERRAIN/SFROOM.MCD": {
+      "sha256": "c44d238cd467147558e9282c2c358ba7bb881807f7d8c074946dce6a525fe215",
+      "size": 434
+    },
+    "data/SF_ORIGINAL/TERRAIN/SFROOM.PCK": {
+      "sha256": "e67112ea2f2dd39bd12edb47a8202dff649953024f078e3e6c41daf59cc445b0",
+      "size": 8974
+    },
+    "data/SF_ORIGINAL/TERRAIN/SFROOM.TAB": {
+      "sha256": "f78de72ae64504a4ede00aa499d7c7b9a05423e76753552d8c2f59dc870afa03",
+      "size": 28
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/CURSOR.PCK": {
+      "sha256": "635c64cb769ecb04872c3ab890660316344f329428522a0a1a217039edf9ac44",
+      "size": 1865
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/CURSOR.TAB": {
+      "sha256": "67d620a0c08bac13d25b88c998e444148ca271e7f8012319001154a2a45cf0a4",
+      "size": 2048
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/DETBLOB.DAT": {
+      "sha256": "eaa6637cc8474b76266b3b19623ac5dbd4b3a81d98c73692638a120f47a4e4df",
+      "size": 256
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/DETBORD.PCK": {
+      "sha256": "40b81084276a7c7788585036c0170bc58f58be5865fd6cc5e323dbf6ae87639b",
+      "size": 4
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/DETBORD2.PCK": {
+      "sha256": "40b81084276a7c7788585036c0170bc58f58be5865fd6cc5e323dbf6ae87639b",
+      "size": 4
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/HIT.PCK": {
+      "sha256": "0b3b4eba5c7d53beec5ac1aa3b64c56188bcbf52906e124e5ab3e77a96fdd9cd",
+      "size": 1024
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/HIT.TAB": {
+      "sha256": "9a91f80d92d326c27cdba8696f290feacb69149186766b6d5b232df320cc3824",
+      "size": 2048
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/ICONS.PCK": {
+      "sha256": "5a4785783cf77f2cd05b53a9fb1e88443110bcfe4c7be9acb081953accc45fd6",
+      "size": 17928
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/MEDIBITS.DAT": {
+      "sha256": "6ef28df400c9f3ddc840e713ae59d1ab5b49c1fc9540637447d66b66482eee28",
+      "size": 3016
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/MEDIBORD.PCK": {
+      "sha256": "40b81084276a7c7788585036c0170bc58f58be5865fd6cc5e323dbf6ae87639b",
+      "size": 4
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/SCANBORD.PCK": {
+      "sha256": "40b81084276a7c7788585036c0170bc58f58be5865fd6cc5e323dbf6ae87639b",
+      "size": 4
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/SMOKE.PCK": {
+      "sha256": "0b3b4eba5c7d53beec5ac1aa3b64c56188bcbf52906e124e5ab3e77a96fdd9cd",
+      "size": 1024
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/SMOKE.TAB": {
+      "sha256": "9a91f80d92d326c27cdba8696f290feacb69149186766b6d5b232df320cc3824",
+      "size": 2048
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/SPICONS.DAT": {
+      "sha256": "e75d0f92a86387fedb64276ec40ff4bd8c6951a4d0fba9b463097d82a900a73e",
+      "size": 1536
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/TAC00.SCR": {
+      "sha256": "aa418a63f41bf890ee62fd54cce52f544d955c9297a71ea56566fc62f338b4dc",
+      "size": 64000
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/TAC01.SCR": {
+      "sha256": "b0b2273121ca643e181f2e07412b2da57907dcb4751a9f4b99a17abe694d8a6c",
+      "size": 64004
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/UNIBORD.PCK": {
+      "sha256": "40b81084276a7c7788585036c0170bc58f58be5865fd6cc5e323dbf6ae87639b",
+      "size": 4
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/X1.PCK": {
+      "sha256": "0b3b4eba5c7d53beec5ac1aa3b64c56188bcbf52906e124e5ab3e77a96fdd9cd",
+      "size": 1024
+    },
+    "data/SF_ORIGINAL/UFOGRAPH/X1.TAB": {
+      "sha256": "9a91f80d92d326c27cdba8696f290feacb69149186766b6d5b232df320cc3824",
+      "size": 2048
+    },
+    "data/SF_ORIGINAL/UNITS/BIGOBS.PCK": {
+      "sha256": "5b74f54b61fe3b5b46963340d284551f6f5e934fa217f3bb394d6a0e4d91e1f7",
+      "size": 656384
+    },
+    "data/SF_ORIGINAL/UNITS/BIGOBS.TAB": {
+      "sha256": "a1efc904394b17d22c66a726bd9097bf6a982a79e43fd4e1baa440f611748956",
+      "size": 2048
+    },
+    "data/SF_ORIGINAL/UNITS/FLOOROB.PCK": {
+      "sha256": "4f76b7040f35ea487e64b705d8b7a90c8f8bba4e0f25146abc38393204af0eb4",
+      "size": 656384
+    },
+    "data/SF_ORIGINAL/UNITS/FLOOROB.TAB": {
+      "sha256": "a1efc904394b17d22c66a726bd9097bf6a982a79e43fd4e1baa440f611748956",
+      "size": 2048
+    },
+    "data/SF_ORIGINAL/UNITS/HANDOB.PCK": {
+      "sha256": "8001106a1c0975a21b5a3b5b442a5dd08cca49204f9439caa2b89d1ef1db1544",
+      "size": 656384
+    },
+    "data/SF_ORIGINAL/UNITS/HANDOB.TAB": {
+      "sha256": "a1efc904394b17d22c66a726bd9097bf6a982a79e43fd4e1baa440f611748956",
+      "size": 2048
+    },
+    "data/SF_ORIGINAL/UNITS/SFPROBE.PCK": {
+      "sha256": "d30e7d1d37e73660c4ffeba4e4015ed49d70916bf6d7727cb5a105da584ef04f",
+      "size": 656384
+    },
+    "data/SF_ORIGINAL/UNITS/SFPROBE.TAB": {
+      "sha256": "a1efc904394b17d22c66a726bd9097bf6a982a79e43fd4e1baa440f611748956",
+      "size": 2048
+    },
+    "data/SF_ORIGINAL/UNITS/SFSURVEY.PCK": {
+      "sha256": "d79e65abff099ca5f95698263d9c0f55a771b4d8eab347419892f213fdc25fa1",
+      "size": 656384
+    },
+    "data/SF_ORIGINAL/UNITS/SFSURVEY.TAB": {
+      "sha256": "a1efc904394b17d22c66a726bd9097bf6a982a79e43fd4e1baa440f611748956",
+      "size": 2048
+    },
+    "data/SF_ORIGINAL/multiplayer/sf-equipment-panel.png": {
+      "sha256": "56c2a7c955d76faed48639f7d82dcfa03e1c8c1a26657bd1eb8a20e491e5475a",
+      "size": 1308
+    },
+    "data/SF_ORIGINAL/multiplayer/sf-expedition-ended.png": {
+      "sha256": "d768eaf7a0ab551608423cd1aeee34852d9a45d34cb6196b6e4c603a49454f82",
+      "size": 1301
+    },
+    "data/SF_ORIGINAL/multiplayer/sf-globe-markers.png": {
+      "sha256": "6f96ae06b7f94331517938a0fd4e68c1ae63e2a4d0848e8a6035c833ceb9c59b",
+      "size": 907
+    },
+    "data/SF_ORIGINAL/multiplayer/sf-kneel-button.png": {
+      "sha256": "e1b1d1049fee4672e339eaa64ae43591c94db0b84aacd8019622983b24811805",
+      "size": 973
+    },
+    "data/SF_ORIGINAL/multiplayer/sf-relay-indicator.png": {
+      "sha256": "e3baf63f25d4aac5698ac784d1ee68d57a87943d2a5868d708642614310f9db7",
+      "size": 959
+    },
+    "data/SF_ORIGINAL/multiplayer/sf-survey-paperdoll.png": {
+      "sha256": "325243111b26bc5bb6a64e1b74e253ddac4777f4181494529c827a75f2b6a4d1",
+      "size": 1262
+    },
+    "data/SF_ORIGINAL/multiplayer/sf-tiny-ranks.png": {
+      "sha256": "3ea50c9a0e0b288d940aa1e10cd0c0096c2308fa67e3fdb2869c296e8f913363",
+      "size": 882
+    },
+    "data/SF_ORIGINAL/multiplayer/sf-touch-controls.png": {
+      "sha256": "50c97f4aad5be8e8c5e6ffe21a1a0834150fb1a84649c47ff7e0ed753c9a3b6e",
+      "size": 1130
+    },
+    "data/SF_ORIGINAL/multiplayer/sf-transfer-panel.png": {
+      "sha256": "1fa6f88e6559b8624e6b0a1441830a11501fd142c40fb9c47385812ea9143a9e",
+      "size": 1311
+    },
+    "user/mods/signal-frontier/Language/en-US.yml": {
+      "sha256": "945ca3b6660d723f390a21621fd9bc6344132aa4c49521793843e3494883b69e",
+      "size": 39161
+    },
+    "user/mods/signal-frontier/Resources/BulletSprites/BulletSprites.png": {
+      "sha256": "9b6a90d5fc43bacecea9454bf44f6bded693886cae39e22e243713bc2d583639",
+      "size": 1149
+    },
+    "user/mods/signal-frontier/Resources/Extended/Pedia/PAL_BASESCAPE/background-ufo.png": {
+      "sha256": "c6e687bb6671cac8730f1148a2527cba438278bb3c156b2e17bd98f79c96ef92",
+      "size": 1872
+    },
+    "user/mods/signal-frontier/Resources/Extended/Pedia/PAL_BASESCAPE/info-button-ufo.png": {
+      "sha256": "68772a1b1eb528baf4b50cfe92066c345ae58a7526e4e2a9b4163ed3f7fedd69",
+      "size": 1025
+    },
+    "user/mods/signal-frontier/Resources/Extended/Pedia/PAL_BATTLEPEDIA/background-ufo.png": {
+      "sha256": "00a2d4cc05eeeae4337f4fe5eb7ed45b66c0e5dcf6c6a08b2dea4ffe53d3e3e8",
+      "size": 2215
+    },
+    "user/mods/signal-frontier/Resources/Extended/Pedia/PAL_BATTLEPEDIA/info-button-ufo.png": {
+      "sha256": "0beb048b86ee671ca8873522075559656c1901909b0b7d1b6df6ef5a07d67b53",
+      "size": 1025
+    },
+    "user/mods/signal-frontier/Resources/Extended/Pedia/PAL_GEOSCAPE/background-ufo.png": {
+      "sha256": "73157b26f183fa27e67ba23d79ecba41da412268231a745468ecf24d747160d3",
+      "size": 2360
+    },
+    "user/mods/signal-frontier/Resources/Extended/Pedia/PAL_GEOSCAPE/info-button-ufo.png": {
+      "sha256": "2eead1627d61956c970cc113e6c3d2ec8dde252575db7c362470de1ed2751547",
+      "size": 1023
+    },
+    "user/mods/signal-frontier/Resources/Extended/Pedia/PAL_UFOPAEDIA/background-ufo.png": {
+      "sha256": "ab28b9d16a0ef779c8996149254d5c8def906774c625958890897fe8ce3d4375",
+      "size": 2456
+    },
+    "user/mods/signal-frontier/Resources/Extended/Pedia/PAL_UFOPAEDIA/info-button-ufo.png": {
+      "sha256": "c09f3905ffdbc87e9d6ddba9bfd0c2885f0563fdb60b75d6dc7fd3feffeb5ea8",
+      "size": 1027
+    },
+    "user/mods/signal-frontier/Resources/Extended/oxceLinks.png": {
+      "sha256": "4f36f4ce14884ee607059d3a4f59973a38041a1605ac05fe9d5beb49087bd2c2",
+      "size": 3743
+    },
+    "user/mods/signal-frontier/Resources/Extended/oxceLinksInv.png": {
+      "sha256": "b300d24081cfd69d1d148af5085678e20fd69bf73b58f240db9b941cfb10fbc7",
+      "size": 3755
+    },
+    "user/mods/signal-frontier/Resources/UI/invcopy.png": {
+      "sha256": "360e394192ddabb8a52f332dc91541ffbf1c886646cf65a1b8737a2bbdbc80b0",
+      "size": 1118
+    },
+    "user/mods/signal-frontier/Resources/UI/invcopy_active.png": {
+      "sha256": "e1bb3620a1c16ca81f2e8d490313fd5e9d261525b7fe34e487580d7ab7355491",
+      "size": 1127
+    },
+    "user/mods/signal-frontier/Resources/UI/invpaste.png": {
+      "sha256": "7b9ae15b05a901ee97974e456e15b93c9651052d37f8a948efbd0c707922f375",
+      "size": 1129
+    },
+    "user/mods/signal-frontier/Resources/UI/invpaste_empty.png": {
+      "sha256": "e62952f71d344051939dc97ff59b74ea5cfe4d91ddb036e79ec33e9eff7383f7",
+      "size": 1139
+    },
+    "user/mods/signal-frontier/Resources/UI/reserve.png": {
+      "sha256": "c0d13aaf2732e58c2728b8a629b520e32d82ddeaa10113364e2a295c19e2ff83",
+      "size": 1167
+    },
+    "user/mods/signal-frontier/Ruleset/10-core.rul": {
+      "sha256": "023f14e3b54db07ef706d2ef8b83f27d2a491594dacf0979ad565132188a4d08",
+      "size": 5969
+    },
+    "user/mods/signal-frontier/Ruleset/11-display.rul": {
+      "sha256": "f204193364ac7e47b57e318e71a0eafcfc3201aadc08d90771a72f8fceb75154",
+      "size": 90790
+    },
+    "user/mods/signal-frontier/Ruleset/12-interfaces.rul": {
+      "sha256": "f0fd60a72507b83e81f3d341c5c937d3f0aabcbc334274df05eb2c3133ad8d51",
+      "size": 29765
+    },
+    "user/mods/signal-frontier/Ruleset/20-personnel.rul": {
+      "sha256": "5645d4e8b57e79b2acca7ac0f70ca988dec9a0da6614066e808d8162426014f2",
+      "size": 1781
+    },
+    "user/mods/signal-frontier/Ruleset/30-strategy.rul": {
+      "sha256": "aacc0a0f68c785b5076f0a06e8ccf0f7f19e9f6cc6b2b02d577729fde1ab6530",
+      "size": 4404
+    },
+    "user/mods/signal-frontier/Ruleset/35-tactical.rul": {
+      "sha256": "0a307a25cb18f28f642de1f108b38abe7b1aa3c717ef2772fe8c32bcdc02a874",
+      "size": 1520
+    },
+    "user/mods/signal-frontier/Ruleset/40-archive.rul": {
+      "sha256": "c56f6fc162f630a4526fb712fc5aa6dc17c79ea250d149532284cfda53d8bde4",
+      "size": 1900
+    },
+    "user/mods/signal-frontier/SoldierName/sf-names.nam": {
+      "sha256": "0f22303a1ac7fe8f8d3def77df18456fe60427f9496255c5073db09aeba233d9",
+      "size": 239
+    },
+    "user/mods/signal-frontier/metadata.yml": {
+      "sha256": "656cf7670f9b4f0bb50daf705c387e6e07e087c5b37e89d1f4047a637a7d3d8c",
+      "size": 334
+    }
+  }
+}

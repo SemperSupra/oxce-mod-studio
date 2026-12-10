@@ -1,0 +1,175 @@
+param(
+    [Parameter(Mandatory)][string]$Root,
+    [Parameter(Mandatory)][string]$Evidence
+)
+$ErrorActionPreference = 'Stop'
+New-Item -ItemType Directory -Force $Evidence | Out-Null
+Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class ChapterInput {
+    [StructLayout(LayoutKind.Sequential)] public struct Point { public int x, y; }
+    [StructLayout(LayoutKind.Sequential)] public struct Rect { public int left, top, right, bottom; }
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int height, bool repaint);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref Point p);
+    [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, ref Rect p);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint data, UIntPtr extra);
+}
+"@
+[ChapterInput]::SetProcessDPIAware() | Out-Null
+$engine = Join-Path $Root 'oxce-stock-windows-x64'
+$config = Join-Path $Root 'config'
+$user = Join-Path $Root 'user'
+$profile = Join-Path $user 'signal-frontier'
+$save = Join-Path $profile '_quick_.asav'
+$log = Join-Path $user 'openxcom.log'
+New-Item -ItemType Directory -Force $config,$profile | Out-Null
+@'
+mods:
+  - active: true
+    id: signal-frontier
+options:
+  fullscreen: false
+  displayWidth: 960
+  displayHeight: 600
+  geoscapeScale: 0
+  battlescapeScale: 0
+  keepAspectRatio: true
+  autosave: false
+  musicVolume: 0
+  soundVolume: 0
+  uiVolume: 0
+'@ | Set-Content (Join-Path $config 'options.cfg')
+
+function Click-Game([int]$X, [int]$Y, [switch]$Right) {
+    $left = 2
+    $up = 4
+    if ($Right) { $left = 8; $up = 16 }
+    [ChapterInput]::SetCursorPos($script:origin.x + $X - 27, $script:origin.y + $Y - 64) | Out-Null
+    [ChapterInput]::mouse_event($left,0,0,0,[UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 90
+    [ChapterInput]::mouse_event($up,0,0,0,[UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 420
+}
+
+function Press-Game([string]$Keys) {
+    [System.Windows.Forms.SendKeys]::SendWait($Keys)
+    Start-Sleep -Milliseconds 550
+}
+
+function Save-Image([string]$Name) {
+    $bitmap = [System.Drawing.Bitmap]::new(960,600)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $graphics.CopyFromScreen($script:origin.x,$script:origin.y,0,0,$bitmap.Size)
+        $bitmap.Save((Join-Path $Evidence "$Name.png"),[System.Drawing.Imaging.ImageFormat]::Png)
+    } finally {
+        $graphics.Dispose()
+        $bitmap.Dispose()
+    }
+}
+
+function Save-Check([string]$Stage) {
+    $receipt = Join-Path $Evidence "$Stage.json"
+    $before = if (Test-Path -LiteralPath $save) { (Get-Item -LiteralPath $save).LastWriteTimeUtc }
+    Press-Game '{F5}'
+    if (!(Test-Path -LiteralPath $save) -or (Get-Item -LiteralPath $save).LastWriteTimeUtc -eq $before) {
+        return $false
+    }
+    & python (Join-Path $PSScriptRoot 'check-save.py') $save $Stage $receipt
+    if ($LASTEXITCODE -eq 0) { return $true }
+    if ($LASTEXITCODE -eq 3) { return $false }
+    throw "Unable to parse the stock save at $Stage"
+}
+
+function Assert-Stage([string]$Stage) {
+    if (!(Save-Check $Stage)) { throw "The stock save did not reach $Stage" }
+}
+
+function Start-Project([string]$Name) {
+    Click-Game 874 118
+    Click-Game 781 452
+    Click-Game 267 616
+    Save-Image "available-$Name"
+    Click-Game 491 236
+    foreach ($scientist in 1..4) { Click-Game 631 385 }
+    Save-Image "staffed-$Name"
+    Click-Game 673 524
+    Click-Game 673 524
+    Click-Game 742 616
+    Click-Game 785 648
+}
+
+function Wait-Research([string]$Stage) {
+    for ($step = 1; $step -le 12; $step++) {
+        Click-Game 935 502
+        Start-Sleep -Milliseconds 350
+        Save-Image "$Stage-clock-$step"
+        Click-Game 409 532
+        Click-Game 509 566
+        Click-Game 842 419
+        if (Save-Check $Stage) { return }
+    }
+    throw "The stock clock did not reach $Stage"
+}
+
+$game = Start-Process -FilePath (Join-Path $engine 'OpenXcom.exe') -WorkingDirectory $Root -ArgumentList "-data `"$engine/data`" -user `"$user`" -cfg `"$config`" -master signal-frontier" -PassThru
+try {
+    $deadline = (Get-Date).AddSeconds(65)
+    do {
+        $game.Refresh()
+        if ($game.HasExited) { throw "OpenXcom exited during startup ($($game.ExitCode))" }
+        $ready = $game.MainWindowHandle -ne 0 -and (Test-Path -LiteralPath $log) -and (Select-String -Quiet -LiteralPath $log -Pattern 'OpenXcom started successfully!')
+        if (!$ready) { Start-Sleep -Milliseconds 500 }
+    } until ($ready -or (Get-Date) -ge $deadline)
+    if (!$ready) { throw 'The stock engine did not finish starting' }
+    $window = $game.MainWindowHandle
+    [ChapterInput]::MoveWindow($window,15,12,990,670,$true) | Out-Null
+    [ChapterInput]::SetForegroundWindow($window) | Out-Null
+    Start-Sleep -Milliseconds 850
+    $script:origin = [ChapterInput+Point]::new()
+    $rect = [ChapterInput+Rect]::new()
+    if (![ChapterInput]::ClientToScreen($window,[ref]$script:origin) -or
+        ![ChapterInput]::GetClientRect($window,[ref]$rect) -or $rect.right -lt 960 -or $rect.bottom -lt 600) {
+        throw 'The Windows runner could not provide a complete stock game viewport'
+    }
+
+    Save-Image '01-stock-menu'
+    Click-Game 350 360
+    Click-Game 505 186
+    Press-Game '{ENTER}'
+    Click-Game 432 400
+    Press-Game 'Aster{ENTER}'
+    Assert-Stage 'start'
+    Press-Game '{F9}'
+    Assert-Stage 'start'
+    Save-Image '02-reloaded-fresh-campaign'
+
+    Start-Project 'calibration'
+    Wait-Research 'calibrated'
+    Start-Project 'passive-survey'
+    Wait-Research 'surveyed'
+    Start-Project 'relay'
+    Wait-Research 'followups'
+    Save-Image '03-both-followup-sites'
+    Press-Game '{F9}'
+    Assert-Stage 'followups'
+    Save-Image '04-reloaded-research-and-sites'
+} finally {
+    if (Test-Path -LiteralPath $log) {
+        $lines = @(Get-Content -LiteralPath $log)
+        @{
+            warnings = @($lines | Select-String '\[WARN(?:ING)?\]').Count
+            errors = @($lines | Select-String '\[(ERROR|FATAL)\]').Count
+            stock = 'OpenXcom Extended 8.6.5'
+            scope = 'fresh campaign, passive research chain, follow-up sites, save and reload'
+            audio = 'not evaluated'
+            tactical = 'not evaluated'
+        } | ConvertTo-Json | Set-Content (Join-Path $Evidence 'runtime-summary.json')
+    }
+    if (!$game.HasExited) { Stop-Process -Id $game.Id }
+}
