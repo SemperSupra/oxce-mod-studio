@@ -7,6 +7,7 @@ InstallDir "$LOCALAPPDATA\Programs\SemperSupra\OXCE-SignalFrontier"
 InstallDirRegKey HKCU "Software\SemperSupra\OXCE-SignalFrontier" "InstallPath"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
+SetDateSave off
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TEXT "Install the Signal Frontier opening chapter for your Windows account. Play on stock OXCE or open the separate ModLab diagnostic tool.$\r$\n$\r$\nSaved games and diagnostics remain after uninstall. This unsigned test build includes original Signal Frontier game assets."
 !insertmacro MUI_PAGE_WELCOME
