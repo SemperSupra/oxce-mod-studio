@@ -187,8 +187,22 @@ try {
         return
     }
 
-    Save-Image '01-stock-menu'
     $foreground = [ChapterInput]::GetForegroundWindow()
+    if ($env:WINDOWS11_ARM_RDTE -eq 'true' -and $foreground -ne $window) {
+        [uint32]$owner = 0
+        [ChapterInput]::GetWindowThreadProcessId($foreground, [ref]$owner) | Out-Null
+        $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
+        # The clean Windows 11 runner can launch its privacy page after setup.
+        if ($process.ProcessName -eq 'WWAHost' -and $process.SessionId -eq $game.SessionId) {
+            Save-Image '00-runner-privacy-overlay'
+            Stop-Process -InputObject $process -Force
+            Start-Sleep -Milliseconds 1200
+            [ChapterInput]::SetForegroundWindow($window) | Out-Null
+            Start-Sleep -Milliseconds 850
+            $foreground = [ChapterInput]::GetForegroundWindow()
+        }
+    }
+    Save-Image '01-stock-menu'
     if ($foreground -ne $window) {
         [uint32]$owner = 0
         [ChapterInput]::GetWindowThreadProcessId($foreground, [ref]$owner) | Out-Null
