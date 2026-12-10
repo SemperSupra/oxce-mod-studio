@@ -63,15 +63,23 @@ const context = await browser.newContext({ acceptDownloads: true });
 async function open(scope) {
   const page = await context.newPage();
   await page.goto(scope);
-  await page.waitForFunction(async scope => {
-    const worker = navigator.serviceWorker.controller;
-    return worker && (await navigator.serviceWorker.getRegistration())?.scope === scope;
-  }, scope, { timeout: 90000 });
+  await page.waitForFunction(scope => navigator.serviceWorker.controller?.scriptURL === scope + 'sw.js',
+    scope, { timeout: 90000 });
   return page;
 }
 
 async function cacheKeys(page) {
   return (await page.evaluate(() => caches.keys())).sort();
+}
+
+async function waitForCaches(page, expected) {
+  const wanted = expected.sort().join('\n');
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    if ((await cacheKeys(page)).join('\n') === wanted) return;
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  assert.deepEqual(await cacheKeys(page), expected);
 }
 
 async function update(page) {
@@ -126,10 +134,7 @@ try {
   assert.equal(await update(first), 'installed');
   assert.deepEqual(await cacheKeys(sibling), [a1, a2, b1].sort());
   await first.close();
-  await sibling.waitForFunction(async ([old, next, other]) => {
-    const keys = await caches.keys();
-    return keys.length === 2 && !keys.includes(old) && keys.includes(next) && keys.includes(other);
-  }, [a1, a2, b1], { timeout: 30000 });
+  await waitForCaches(sibling, [a2, b1]);
   const updated = await open(alpha);
   await new Promise(resolve => {
     server.close(resolve);
