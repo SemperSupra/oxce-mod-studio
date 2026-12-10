@@ -179,6 +179,7 @@ try {
     Click-Game 267 545
     Save-Image '06-first-relay-briefing'
     Click-Game 507 583
+    Save-Image '06b-first-relay-inventory'
     Click-Game 792 100
     Press-Game '{ENTER}'
     Assert-Stage 'tactical'

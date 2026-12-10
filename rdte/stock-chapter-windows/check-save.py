@@ -36,7 +36,8 @@ def report(path):
         "research": sorted(topic for topic in campaign.get("discovered", []) if topic.startswith("STR_SF_")),
         "projects": [project["project"] for project in base.get("research", []) if "project" in project],
         "resurvey_marker": marker,
-        "sites": [{"type": site["deployment"], "mission": site["type"]}
+        "sites": [{"type": site["deployment"], "mission": site["type"],
+                   "detected": site.get("detected", False)}
                   for site in campaign.get("missionSites", [])],
         "battle": None if not battle else {
             "mission": battle["missionType"],
@@ -59,7 +60,8 @@ def check(stage, data):
     if stage == "surveyed":
         return research == {"STR_SF_SURVEY_SHELL", "STR_SF_PASSIVE_SURVEY"}
     if stage == "followups":
-        return required <= research and {"STR_SF_RESURVEY_SITE", "STR_SF_SECOND_SIGNAL_SITE"} <= sites
+        detected = {site["type"] for site in data["sites"] if site["detected"]}
+        return required <= research and {"STR_SF_RESURVEY_SITE", "STR_SF_SECOND_SIGNAL_SITE"} <= detected
     if stage == "tactical":
         return required <= research and data["battle"] == {
             "mission": "STR_SF_RESURVEY_SITE", "turn": 1, "surveyors": 4,
