@@ -1,6 +1,7 @@
 from argparse import ArgumentParser
 import hashlib
 import json
+import math
 from pathlib import Path
 
 import yaml
@@ -11,6 +12,21 @@ def report(path):
     base = campaign["bases"][0]
     craft = base["crafts"][0]
     battle = campaign.get("battleGame")
+    site = next((site for site in campaign.get("missionSites", [])
+                 if site["deployment"] == "STR_SF_RESURVEY_SITE"), None)
+    marker = None
+    if site and campaign.get("globeZoom", 0) == 0:
+        # Stock zoom-0 orthographic projection and the probe's 3x viewport.
+        lat = site["lat"]
+        center = campaign.get("globeLat", 0)
+        difference = site["lon"] - campaign.get("globeLon", 0)
+        depth = math.sin(center) * math.sin(lat) + math.cos(center) * math.cos(lat) * math.cos(difference)
+        marker = {
+            "visible": depth > 0,
+            "x": 411 + 3 * math.floor(90 * math.cos(lat) * math.sin(difference)),
+            "y": 364 + 3 * math.floor(90 * (math.cos(center) * math.sin(lat)
+                                           - math.sin(center) * math.cos(lat) * math.cos(difference))),
+        }
     return {
         "save_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         "time": header["time"],
@@ -19,6 +35,7 @@ def report(path):
         "supplies": base["items"],
         "research": sorted(topic for topic in campaign.get("discovered", []) if topic.startswith("STR_SF_")),
         "projects": [project["project"] for project in base.get("research", []) if "project" in project],
+        "resurvey_marker": marker,
         "sites": [{"type": site["deployment"], "mission": site["type"]}
                   for site in campaign.get("missionSites", [])],
         "battle": None if not battle else {

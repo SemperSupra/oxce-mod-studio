@@ -118,6 +118,7 @@ function Wait-Research([string]$Stage) {
     throw "The stock clock did not reach $Stage"
 }
 
+$env:SDL_AUDIODRIVER = 'dummy'
 $game = Start-Process -FilePath (Join-Path $engine 'OpenXcom.exe') -WorkingDirectory $Root -ArgumentList "-data `"$engine/data`" -user `"$user`" -cfg `"$config`" -master signal-frontier" -PassThru
 try {
     $deadline = (Get-Date).AddSeconds(65)
@@ -160,6 +161,36 @@ try {
     Press-Game '{F9}'
     Assert-Stage 'followups'
     Save-Image '04-reloaded-research-and-sites'
+
+    $state = Get-Content -Raw (Join-Path $Evidence 'followups.json') | ConvertFrom-Json
+    if (!$state.resurvey_marker.visible) {
+        Click-Game 220 363 -Right
+        Assert-Stage 'followups'
+        $state = Get-Content -Raw (Join-Path $Evidence 'followups.json') | ConvertFrom-Json
+    }
+    if (!$state.resurvey_marker.visible) { throw 'First relay is outside the visible globe' }
+    Click-Game $state.resurvey_marker.x $state.resurvey_marker.y
+    Click-Game 409 453
+    Click-Game 152 310
+    Click-Game 305 394
+    Click-Game 931 461
+    Start-Sleep -Milliseconds 1100
+    Save-Image '05-first-relay-landing'
+    Click-Game 267 545
+    Save-Image '06-first-relay-briefing'
+    Click-Game 507 583
+    Click-Game 792 100
+    Press-Game '{ENTER}'
+    Assert-Stage 'tactical'
+    Press-Game '{F9}'
+    Assert-Stage 'tactical'
+    Save-Image '07-first-relay-tactical-reload'
+    Press-Game 'a'
+    Click-Game 251 418
+    Save-Image '08-withdrawal-debrief'
+    Click-Game 135 621
+    Assert-Stage 'withdrawn'
+    Save-Image '09-return-with-second-signal-available'
 } finally {
     if (Test-Path -LiteralPath $log) {
         $lines = @(Get-Content -LiteralPath $log)
@@ -167,9 +198,9 @@ try {
             warnings = @($lines | Select-String '\[WARN(?:ING)?\]').Count
             errors = @($lines | Select-String '\[(ERROR|FATAL)\]').Count
             stock = 'OpenXcom Extended 8.6.5'
-            scope = 'fresh campaign, passive research chain, follow-up sites, save and reload'
+            scope = 'fresh campaign, passive research, both follow-up sites, first-relay landing, tactical reload and withdrawal'
             audio = 'not evaluated'
-            tactical = 'not evaluated'
+            tactical = 'see tactical and withdrawal state receipts'
         } | ConvertTo-Json | Set-Content (Join-Path $Evidence 'runtime-summary.json')
     }
     if (!$game.HasExited) { Stop-Process -Id $game.Id }
