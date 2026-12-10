@@ -71,3 +71,5 @@ if ($summary.errors) { throw 'The stock engine logged an audio control error' }
 python (Join-Path $PSScriptRoot 'check-disk-audio.py') $Mode $audio |
     Tee-Object -FilePath (Join-Path $Evidence 'pcm-verification.json')
 if ($LASTEXITCODE -ne 0) { throw 'Synthetic PCM did not match the requested control' }
+if ((Get-Item -LiteralPath $audio).Length -gt 4MB) { throw 'Synthetic capture exceeds the evidence limit' }
+Copy-Item -LiteralPath $audio -Destination $Evidence
