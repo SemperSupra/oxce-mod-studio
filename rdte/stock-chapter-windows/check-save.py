@@ -6,14 +6,19 @@ from pathlib import Path
 
 import yaml
 
+DEPLOYMENTS = {
+    "relay": "STR_SF_RESURVEY_SITE",
+    "second-signal": "STR_SF_SECOND_SIGNAL_SITE",
+}
 
-def report(path):
+
+def report(path, target):
     header, campaign = yaml.safe_load_all(path.read_bytes())
     base = campaign["bases"][0]
     craft = base["crafts"][0]
     battle = campaign.get("battleGame")
     site = next((site for site in campaign.get("missionSites", [])
-                 if site["deployment"] == "STR_SF_RESURVEY_SITE"), None)
+                 if site["deployment"] == DEPLOYMENTS[target]), None)
     marker = None
     if site and campaign.get("globeZoom", 0) == 0:
         # Stock zoom-0 orthographic projection and the probe's 3x viewport.
@@ -23,6 +28,7 @@ def report(path):
         depth = math.sin(center) * math.sin(lat) + math.cos(center) * math.cos(lat) * math.cos(difference)
         marker = {
             "visible": depth > 0,
+            "center_toward": "east" if math.sin(difference) > 0 else "west",
             "x": 411 + 3 * math.floor(90 * math.cos(lat) * math.sin(difference)),
             "y": 364 + 3 * math.floor(90 * (math.cos(center) * math.sin(lat)
                                            - math.sin(center) * math.cos(lat) * math.cos(difference))),
@@ -35,7 +41,8 @@ def report(path):
         "supplies": base["items"],
         "research": sorted(topic for topic in campaign.get("discovered", []) if topic.startswith("STR_SF_")),
         "projects": [project["project"] for project in base.get("research", []) if "project" in project],
-        "resurvey_marker": marker,
+        "target": target,
+        "target_marker": marker,
         "sites": [{"type": site["deployment"], "mission": site["type"],
                    "detected": site.get("detected", False)}
                   for site in campaign.get("missionSites", [])],
@@ -48,7 +55,7 @@ def report(path):
 
 
 def check(stage, data):
-    sites = {site["type"] for site in data["sites"]}
+    detected = {site["type"] for site in data["sites"] if site["detected"]}
     research = set(data["research"])
     if stage == "start":
         return (data["survivors"] == 4 and data["craft"]["fuel"] == 1600
@@ -60,15 +67,17 @@ def check(stage, data):
     if stage == "surveyed":
         return research == {"STR_SF_SURVEY_SHELL", "STR_SF_PASSIVE_SURVEY"}
     if stage == "followups":
-        detected = {site["type"] for site in data["sites"] if site["detected"]}
-        return required <= research and {"STR_SF_RESURVEY_SITE", "STR_SF_SECOND_SIGNAL_SITE"} <= detected
+        return required <= research and set(DEPLOYMENTS.values()) <= detected
+    target = DEPLOYMENTS[data["target"]]
     if stage == "tactical":
         return required <= research and data["battle"] == {
-            "mission": "STR_SF_RESURVEY_SITE", "turn": 1, "surveyors": 4,
+            "mission": target, "turn": 1, "surveyors": 4,
         }
     if stage == "withdrawn":
+        sites = {site["type"] for site in data["sites"]}
         return (required <= research and data["battle"] is None and data["survivors"] == 4
-                and "STR_SF_SECOND_SIGNAL_SITE" in sites and "STR_SF_RESURVEY_SITE" not in sites
+                and set(DEPLOYMENTS.values()) - {target} <= detected and target not in sites
+                and (data["craft"]["dest"] or {}).get("type") == "STR_BASE"
                 and not (research & {"STR_SF_RESURVEY_RESULT", "STR_SF_SECOND_SIGNAL_RESULT"}))
     raise ValueError(stage)
 
@@ -78,8 +87,9 @@ if __name__ == "__main__":
     parser.add_argument("save", type=Path)
     parser.add_argument("stage")
     parser.add_argument("receipt", type=Path)
+    parser.add_argument("target", choices=DEPLOYMENTS)
     args = parser.parse_args()
-    data = report(args.save)
+    data = report(args.save, args.target)
     if not check(args.stage, data):
         raise SystemExit(3)
     args.receipt.write_text(json.dumps(data, indent=2) + "\n")

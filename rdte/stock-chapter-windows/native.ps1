@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Root,
-    [Parameter(Mandatory)][string]$Evidence
+    [Parameter(Mandatory)][string]$Evidence,
+    [ValidateSet('relay','second-signal')][string]$Target = 'relay'
 )
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Evidence | Out-Null
@@ -80,7 +81,7 @@ function Save-Check([string]$Stage) {
     if (!(Test-Path -LiteralPath $save) -or (Get-Item -LiteralPath $save).LastWriteTimeUtc -eq $before) {
         return $false
     }
-    & python (Join-Path $PSScriptRoot 'check-save.py') $save $Stage $receipt
+    & python (Join-Path $PSScriptRoot 'check-save.py') $save $Stage $receipt $Target
     if ($LASTEXITCODE -eq 0) { return $true }
     if ($LASTEXITCODE -eq 3) { return $false }
     throw "Unable to parse the stock save at $Stage"
@@ -165,35 +166,36 @@ try {
     Save-Image '04-reloaded-research-and-sites'
 
     $state = Get-Content -Raw (Join-Path $Evidence 'followups.json') | ConvertFrom-Json
-    if (!$state.resurvey_marker.visible) {
-        Click-Game 220 363 -Right
+    for ($turn = 0; !$state.target_marker.visible -and $turn -lt 3; $turn++) {
+        $centerX = if ($state.target_marker.center_toward -eq 'east') { 602 } else { 220 }
+        Click-Game $centerX 363 -Right
         Assert-Stage 'followups'
         $state = Get-Content -Raw (Join-Path $Evidence 'followups.json') | ConvertFrom-Json
     }
-    if (!$state.resurvey_marker.visible) { throw 'First relay is outside the visible globe' }
-    Click-Game $state.resurvey_marker.x $state.resurvey_marker.y
+    if (!$state.target_marker.visible) { throw "The $Target site is outside the visible globe" }
+    Click-Game $state.target_marker.x $state.target_marker.y
     Click-Game 409 453
     Click-Game 152 310
     Click-Game 305 394
     Click-Game 931 461
     Start-Sleep -Milliseconds 1100
-    Save-Image '05-first-relay-landing'
+    Save-Image '05-landing'
     Click-Game 267 545
-    Save-Image '06-first-relay-briefing'
+    Save-Image '06-briefing'
     Click-Game 507 583
-    Save-Image '06b-first-relay-inventory'
+    Save-Image '06b-inventory'
     Click-Game 792 100
     Press-Game '{ENTER}'
     Assert-Stage 'tactical'
     Press-Game '{F9}'
     Assert-Stage 'tactical'
-    Save-Image '07-first-relay-tactical-reload'
+    Save-Image '07-tactical-reload'
     Press-Game 'a'
     Click-Game 251 418
     Save-Image '08-withdrawal-debrief'
     Click-Game 135 621
     Assert-Stage 'withdrawn'
-    Save-Image '09-return-with-second-signal-available'
+    Save-Image '09-return-with-other-site-available'
 } finally {
     if (Test-Path -LiteralPath $log) {
         $lines = @(Get-Content -LiteralPath $log)
@@ -201,7 +203,8 @@ try {
             warnings = @($lines | Select-String '\[WARN(?:ING)?\]').Count
             errors = @($lines | Select-String '\[(ERROR|FATAL)\]').Count
             stock = 'OpenXcom Extended 8.6.5'
-            scope = 'fresh campaign, passive research, both follow-up sites, first-relay landing, tactical reload and withdrawal'
+            scope = 'fresh campaign, passive research, both follow-up sites, tactical reload and withdrawal'
+            target = $Target
             audio = 'not evaluated'
             tactical = 'see tactical and withdrawal state receipts'
         } | ConvertTo-Json | Set-Content (Join-Path $Evidence 'runtime-summary.json')

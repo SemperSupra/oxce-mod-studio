@@ -18,6 +18,10 @@ jobs:
   native:
     runs-on: windows-2022
     timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [relay, second-signal]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -37,12 +41,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Exercise the actual stock campaign
         shell: pwsh
-        run: ./rdte/stock-chapter-windows/native.ps1 -Root "$env:RUNNER_TEMP/sf-native" -Evidence "$env:RUNNER_TEMP/sf-public-evidence"
+        run: ./rdte/stock-chapter-windows/native.ps1 -Root "$env:RUNNER_TEMP/sf-native" -Evidence "$env:RUNNER_TEMP/sf-public-evidence" -Target '${{ matrix.site }}'
       - name: Retain cropped game captures and bounded state receipts
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: stock-windows-chapter-evidence
+          name: stock-windows-chapter-${{ matrix.site }}-evidence
           path: ${{ runner.temp }}/sf-public-evidence
           retention-days: 7
           if-no-files-found: warn
