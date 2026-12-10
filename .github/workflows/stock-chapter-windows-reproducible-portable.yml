@@ -1,0 +1,54 @@
+name: Signal Frontier repeat-build portable stock replay
+on:
+  push:
+    branches:
+      - rdte/chapter-windows-reproducible-portable-20261210
+permissions:
+  contents: read
+  actions: read
+jobs:
+  portable:
+    runs-on: windows-2022
+    timeout-minutes: 14
+    env:
+      RECIPE_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-stock
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-stock
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: engine-windows-x64-modlab
+          run-id: 47527774193
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-inputs/engine-windows-x64-modlab
+      - name: Reproduce the exact portable archive
+        shell: pwsh
+        run: |
+          $work = "$env:RUNNER_TEMP/chapter-package"
+          python rdte/native-windows-launcher/package_windows.py --inputs "$env:RUNNER_TEMP/fixed-inputs" --chapter rdte/stock-chapter-windows/input --work $work --portable-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $package = Get-Content -Raw "$work/evidence/package-result.json" | ConvertFrom-Json
+          $expected = '7447f42ba411350478ffd40c14b1b4b63cea07359c0596d36e1e6707a55e43a1'
+          if ($package.portable.sha256 -ne $expected -or
+              (Get-FileHash -LiteralPath (Join-Path $work $package.portable.path)).Hash -ine $expected) {
+            throw 'Portable-only build differs from the verified repeat-build ZIP'
+          }
+          python -m pip install --disable-pip-version-check PyYAML==6.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Play and reopen the same stock campaign from a new extraction
+        shell: pwsh
+        run: ./rdte/native-windows-launcher/qualify_portable.ps1 -Work "$env:RUNNER_TEMP/chapter-package" -Evidence "$env:RUNNER_TEMP/portable-evidence"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: repeat-build-portable-stock-evidence
+          path: ${{ runner.temp }}/portable-evidence
+          retention-days: 7
+          if-no-files-found: warn
