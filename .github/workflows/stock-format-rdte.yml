@@ -1,0 +1,34 @@
+name: Stock OXCE binary layout RDTE
+on:
+  push:
+    branches: [rdte/stock-pck-layout-20261211]
+    paths:
+      - .github/workflows/stock-format-rdte.yml
+      - rdte/stock-format/**
+permissions:
+  contents: read
+jobs:
+  stock-layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: MeridianOXC/OpenXcom
+          ref: 668880bb756852f0734cfe92e438e400080a2f4d
+          path: .stock
+          persist-credentials: false
+      - name: Compile pinned loader slices and execute synthetic controls
+        run: |
+          mkdir -p .out/stock-format
+          set -o pipefail
+          python3 rdte/stock-format/probe.py .stock | tee .out/stock-format/receipt.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: stock-format-${{ github.run_id }}
+          path: .out/stock-format/receipt.json
+          retention-days: 14
