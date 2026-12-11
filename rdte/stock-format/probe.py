@@ -35,7 +35,7 @@ def function(text, signature):
     return text[start:end]
 
 
-def compile_probe(surfaces, generator, surface, tmp):
+def compile_probe(surfaces, generator, surface, terrain, tmp):
     start_map = generator.index("int BattlescapeGenerator::loadMAP(")
     header = generator.index("\tmapFile->read((char*)&size, sizeof(size));", start_map)
     after_header = generator.index("\n\tstd::ostringstream ss;", header)
@@ -47,6 +47,11 @@ def compile_probe(surfaces, generator, surface, tmp):
     (tmp / "stock-scr.inc").write_text(scr, encoding="utf-8")
     (tmp / "stock-map-header.inc").write_text(generator[header:after_header], encoding="utf-8")
     (tmp / "stock-map-tiles.inc").write_text(generator[tiles:after_tiles], encoding="utf-8")
+    (tmp / "stock-rmp.inc").write_text(function(generator, "void BattlescapeGenerator::loadRMP("),
+                                       encoding="utf-8")
+    record = terrain.index("#pragma pack(push, 1)")
+    end_record = terrain.index("\n", terrain.index("#pragma pack(pop)", record))
+    (tmp / "stock-mcd.inc").write_text(terrain[record:end_record] + "\n", encoding="utf-8")
     exe = tmp / "probe"
     subprocess.run(
         ["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(tmp),
@@ -127,6 +132,45 @@ def map_control(exe, tmp):
         raise ValueError("MAP tile order, part identities or floor visibility differ")
 
 
+def route_control(exe, tmp):
+    def record(position, links, properties):
+        node = bytearray(24)
+        x, y, z = position
+        node[:3] = bytes((y, x, z))
+        node[4:19:3] = bytes(links)
+        node[19:] = bytes(properties)
+        return node
+
+    folder = tmp / "ROUTES"
+    folder.mkdir()
+    (folder / "synthetic.RMP").write_bytes(b"".join((
+        record((2, 1, 0), (1, 2, 254, 253, 255), (1, 2, 3, 4, 5)),
+        record((0, 0, 1), (0, 252, 251, 255, 255), (6, 7, 8, 9, 10)),
+        record((3, 1, 0), (255,) * 5, (0,) * 5),
+    )))
+    output = subprocess.check_output([exe, "rmp"], cwd=tmp, text=True, stderr=subprocess.PIPE)
+    expected = [
+        "1,6,8,2,23,1,2,3,4,5,2,-1,-2,-3,-1",
+        "2,4,7,1,23,6,7,8,9,10,1,-4,-5,-1,-1",
+        "3,dummy",
+    ]
+    if output.splitlines() != expected:
+        raise ValueError("RMP offsets, sentinel links or culled-node handling differ")
+
+
+def terrain_control(exe, tmp):
+    raw = bytearray(62)
+    raw[:8] = bytes(range(11, 19))
+    raw[8:20] = bytes(range(31, 43))
+    struct.pack_into("<H", raw, 20, 0x1234)
+    raw[39], raw[48], raw[53] = 9, 252, 3
+    path = tmp / "synthetic.MCD"
+    path.write_bytes(raw + bytes(62))
+    output = subprocess.check_output([exe, "mcd", path], text=True)
+    if output.splitlines() != ["62,11,18,31,42,4660,9,-4,3", "62,0,0,0,0,0,0,0,0"]:
+        raise ValueError("MCD packed size, offsets, byte order or signed level differ")
+
+
 def main(argv):
     surfaces, generator, surface, mod, terrain = (source(Path(argv[1]), name) for name in FILES)
     layouts = resource_layouts(mod, terrain)
@@ -135,11 +179,13 @@ def main(argv):
         raise ValueError("stock resource dimensions differ from the expected layouts")
     with tempfile.TemporaryDirectory() as work:
         tmp = Path(work)
-        exe = compile_probe(surfaces, generator, surface, tmp)
+        exe = compile_probe(surfaces, generator, surface, terrain, tmp)
         for height in (40, 48):
             pck_controls(exe, tmp, height)
         scr_control(exe, tmp, layouts["GEOGRAPH_SCR"])
         map_control(exe, tmp)
+        route_control(exe, tmp)
+        terrain_control(exe, tmp)
     print(json.dumps({
         "grade": "STOCK_LOADER_SLICES_WITH_SYNTHETIC_DATA",
         "stock_blobs": FILES,
@@ -149,6 +195,8 @@ def main(argv):
         "PCK_no_TAB": "1 exact frame each at heights 40 and 48",
         "SCR": "64000 exact palette indices sent to the raw surface adapter",
         "MAP": "12 exact tile records across 3 columns, 2 rows and 2 descending levels",
+        "RMP": "2 composed route nodes, 1 culled node, and stock sentinel links",
+        "MCD": "2 records with exact packed size, frame and LOFT indices, and signed terrain level",
     }, indent=2))
 
 

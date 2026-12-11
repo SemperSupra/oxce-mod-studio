@@ -13,6 +13,8 @@
 
 using Uint8 = std::uint8_t;
 using Exception = std::runtime_error;
+constexpr int LOG_INFO = 0;
+auto &Log(int) { return std::cerr; }
 
 struct FileMap
 {
@@ -84,12 +86,51 @@ struct RuleTerrain
 struct MapBlock
 {
     int height = 0;
+    std::string getName() const { return "synthetic"; }
+    int getSizeX() const { return 3; }
+    int getSizeY() const { return 2; }
+    int getSizeZ() const { return height; }
     void setSizeZ(int value) { height = value; }
     bool isFloorRevealed(int z) { return z == 2; }
 };
 
+struct Node
+{
+    int id = 0, segment = 0;
+    Position position{};
+    std::array<int, 5> properties{};
+    std::vector<int> links;
+    bool dummy = false;
+
+    Node() = default;
+    Node(int index, Position pos, int seg, int type, int rank, int flags, int reserved, int priority)
+        : id(index), segment(seg), position(pos), properties{type, rank, flags, reserved, priority} {}
+    std::vector<int> *getNodeLinks() { return &links; }
+    void setDummy(bool value) { dummy = value; }
+    bool isDummy() const { return dummy; }
+};
+
+struct RouteSave
+{
+    std::vector<Node *> nodes{new Node};
+    ~RouteSave()
+    {
+        for (auto *node : nodes)
+            delete node;
+    }
+    std::vector<Node *> *getNodes() { return &nodes; }
+};
+
+struct BattlescapeGenerator
+{
+    RouteSave *_save;
+    void loadRMP(MapBlock *, int, int, int, int);
+};
+
 #include "stock-pck.inc"
 #include "stock-scr.inc"
+#include "stock-rmp.inc"
+#include "stock-mcd.inc"
 
 void readMap(const std::string &filename)
 {
@@ -122,11 +163,55 @@ void readMap(const std::string &filename)
     }
 }
 
+void readRoutes()
+{
+    RouteSave save;
+    MapBlock block;
+    block.setSizeZ(2);
+    BattlescapeGenerator{&save}.loadRMP(&block, 4, 7, 1, 23);
+    for (std::size_t i = 1; i < save.nodes.size(); ++i)
+    {
+        const auto &node = *save.nodes[i];
+        if (node.dummy)
+        {
+            std::cout << i << ",dummy\n";
+            continue;
+        }
+        const auto [x, y, z] = node.position;
+        std::cout << node.id << ',' << x << ',' << y << ',' << z << ',' << node.segment;
+        for (auto prop : node.properties)
+            std::cout << ',' << prop;
+        for (auto link : node.links)
+            std::cout << ',' << link;
+        std::cout << '\n';
+    }
+}
+
+void readTerrain(const std::string &filename)
+{
+    auto file = FileMap::getIStream(filename);
+    MCD record;
+    while (file->read(reinterpret_cast<char *>(&record), sizeof(record)))
+        std::cout << sizeof(record) << ',' << int(record.Frame[0]) << ',' << int(record.Frame[7]) << ','
+                  << int(record.LOFT[0]) << ',' << int(record.LOFT[11]) << ',' << record.ScanG << ','
+                  << int(record.TU_Walk) << ',' << int(record.T_Level) << ',' << int(record.Tile_Type) << '\n';
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 3 && std::string(argv[1]) == "map")
     {
         readMap(argv[2]);
+        return 0;
+    }
+    if (argc == 2 && std::string(argv[1]) == "rmp")
+    {
+        readRoutes();
+        return 0;
+    }
+    if (argc == 3 && std::string(argv[1]) == "mcd")
+    {
+        readTerrain(argv[2]);
         return 0;
     }
     if (argc == 5 && std::string(argv[1]) == "scr")
