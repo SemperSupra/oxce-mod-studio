@@ -1,7 +1,9 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -28,6 +30,14 @@ struct Surface
     Surface(int w, int h) : width(w), pixels(w * h) {}
     void lock() {}
     void unlock() {}
+    void loadScr(const std::string &filename);
+    void loadRaw(const std::vector<char> &bytes);
+    void rawCopy(const std::vector<char> &bytes)
+    {
+        if (bytes.size() != pixels.size())
+            throw Exception("unexpected SCR test buffer size");
+        std::copy(bytes.begin(), bytes.end(), pixels.begin());
+    }
     void setPixelIterative(int *x, int *y, Uint8 value)
     {
         pixels.at(*y * width + *x) = value;
@@ -79,6 +89,7 @@ struct MapBlock
 };
 
 #include "stock-pck.inc"
+#include "stock-scr.inc"
 
 void readMap(const std::string &filename)
 {
@@ -118,9 +129,17 @@ int main(int argc, char **argv)
         readMap(argv[2]);
         return 0;
     }
-    if (argc != 4 || std::string(argv[1]) != "pck")
+    if (argc == 5 && std::string(argv[1]) == "scr")
+    {
+        Surface surface(std::stoi(argv[3]), std::stoi(argv[4]));
+        surface.loadScr(argv[2]);
+        std::cout.write(reinterpret_cast<const char *>(surface.pixels.data()), surface.pixels.size());
+        return 0;
+    }
+    if (argc != 5 || std::string(argv[1]) != "pck")
         return 2;
     SurfaceSet set;
+    set._height = std::stoi(argv[4]);
     set.loadPck(argv[2], argv[3]);
     for (const auto &frame : set._frames)
         std::cout.write(reinterpret_cast<const char *>(frame.pixels.data()), frame.pixels.size());
