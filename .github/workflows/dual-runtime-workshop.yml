@@ -20,6 +20,8 @@ jobs:
         with:
           go-version: '1.23.12'
           cache: false
+      - name: Verify engine input selection and digest checks
+        run: python3 -B -O -m unittest discover -s rdte/dual-runtime-workshop
       - name: Build exact original game and preserve diagnostic gate
         env:
           GITHUB_TOKEN: ${{ github.token }}
