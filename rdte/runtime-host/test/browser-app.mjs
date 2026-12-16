@@ -1,0 +1,188 @@
+/* Actual compiled OXCE in the assembled PWA. No replacement game or filesystem. */
+import { chromium, expect } from 'playwright/test';
+import { createServer } from 'node:http';
+import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
+import { resolve, extname, sep } from 'node:path';
+import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { parseAllDocuments, parse } from 'yaml';
+import { installAudioCapture, saveCapturedAudio } from './audio-capture.mjs';
+
+const root = resolve(process.env.PWA_DIRECTORY ?? ''), evidence = resolve(process.env.EVIDENCE_DIR ?? '');
+if (!process.env.PWA_DIRECTORY || !process.env.EVIDENCE_DIR) throw new Error('PWA_DIRECTORY and EVIDENCE_DIR are required');
+await mkdir(evidence, { recursive: true });
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
+  '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+// This static server is part of the public Linux CI qualification, not a local
+// replacement for Sites preview. It serves measured files without HTML rewrites.
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    const name = decodeURIComponent(url.pathname).replace(/^\//, '') || 'index.html';
+    const path = resolve(root, name);
+    if (!path.startsWith(root + sep) || !(await stat(path)).isFile()) throw new Error('not a file');
+    const bytes = await readFile(path);
+    res.writeHead(200, { 'Content-Type': mime[extname(path)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(bytes);
+  } catch { res.writeHead(404); res.end('Not found'); }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const url = `http://127.0.0.1:${server.address().port}/`;
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, acceptDownloads: true });
+const errors = [], observations = { engine: 'ACTUAL_COMPILED_OXCE', completeGame: 'NOT_QUALIFIED', sourceGate: 'BLOCKED', humanListening: 'NOT_RUN' };
+let page;
+function campaign(bytes) {
+  const documents = parseAllDocuments(bytes.toString());
+  for (const doc of documents) assert.equal(doc.errors.length, 0);
+  const games = documents.map(doc => doc.toJSON()).filter(x => x && Array.isArray(x.bases));
+  assert.equal(games.length, 1); return games[0];
+}
+async function clickNative(x, y) {
+  const box = await page.locator('#canvas').boundingBox();
+  assert.ok(box && box.width && box.height);
+  await page.mouse.click(box.x + x * box.width / 640, box.y + y * box.height / 400);
+  await page.waitForTimeout(1000); // native Asyncify SDL frame, not DOM text
+}
+async function screenshot(name) { await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true }); }
+async function prepare(engine = 'stock') {
+  await page.locator('#allow-diagnostic').check();
+  await page.locator(engine === 'stock' ? '#prepare-stock' : '#prepare-debug').click();
+  await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
+  await page.locator('#start-runtime').click();
+  await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
+  await page.waitForTimeout(1500);
+}
+async function exportedSave(name) {
+  const downloadWait = page.waitForEvent('download');
+  await page.locator('#export-saves').click();
+  const download = await downloadWait;
+  assert.equal(download.suggestedFilename(), '_quick_.asav');
+  const path = `${evidence}/${name}.asav`; await download.saveAs(path);
+  const bytes = await readFile(path); return { bytes, sha256: createHash('sha256').update(bytes).digest('hex'), game: campaign(bytes) };
+}
+async function diagnostics(name) {
+  await page.locator('.diagnostics').evaluate(element => { element.open = true; });
+  const wait = page.waitForEvent('download'); await page.locator('#export-diagnostics').click();
+  const download = await wait, path = `${evidence}/${name}.json`; await download.saveAs(path);
+  return JSON.parse(await readFile(path, 'utf8'));
+}
+async function quitCampaign() {
+  await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
+  await clickNative(256, 210); await clickNative(126, 300); await clickNative(420, 312);
+  await expect(page.locator('#status')).toContainText('Session ended.', { timeout: 20000 });
+}
+try {
+  page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
+  await installAudioCapture(page);
+  await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  await screenshot('01-project');
+  await page.evaluate(() => { __pcm.enabled = true; });
+  await prepare(); await screenshot('02-main-menu');
+  await clickNative(220, 200); await clickNative(320, 82); await clickNative(238, 344);
+  await clickNative(320, 205); await page.keyboard.type('Web Base', { delay: 50 }); await page.keyboard.press('Enter');
+  await page.waitForTimeout(1500); await page.keyboard.press('F5');
+  await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 15000 });
+  const first = await exportedSave('03-native-browser-save');
+  assert.equal(first.game.bases.length, 1); const base = first.game.bases[0];
+  assert.equal(base.name, 'Web Base'); assert.equal(base.facilities.length, 5); assert.equal(base.soldiers.length, 4);
+  assert.equal(base.scientists, 4); assert.equal(base.crafts.length, 1);
+  observations.nativeCampaign = { sha256: first.sha256, base: base.name, facilities: 5, soldiers: 4, scientists: 4, craft: 1, funds: first.game.funds };
+  observations.audio = await saveCapturedAudio(page, `${evidence}/04-native-audio.wav`);
+  assert.equal(observations.audio.recording, 'NATIVE_ENGINE_OUTPUT'); assert.ok(observations.audio.nonzero);
+  const initial = await diagnostics('04-native-preferences-before');
+  const initialSoundVolume = parse(initial.preferences.nativeOptions).options.soundVolume;
+  assert.equal(initial.receipt.preferences.origin, 'defaults');
+  await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
+  await screenshot('05-pause'); await clickNative(256, 262); await clickNative(96, 72);
+  await screenshot('06-audio-before');
+  // The source-backed native slider clamps at its left endpoint.
+  await clickNative(200, 116); await screenshot('07-audio-after'); await clickNative(116, 368);
+  await page.waitForTimeout(2500); const beforeQuit = await diagnostics('08-run-before-quit');
+  // The endpoint avoids CSS/native integer quantization of an interior click.
+  // Preserve precisely the value written by the actual game.
+  const selectedSoundVolume = parse(beforeQuit.preferences.nativeOptions).options.soundVolume;
+  assert.equal(selectedSoundVolume, 0);
+  observations.nativePreferences = { initialStoredSoundVolume: initialSoundVolume ?? null, selectedSoundVolume };
+  assert.equal(beforeQuit.receipt.preferences.origin, 'defaults');
+  await quitCampaign(); const ended = await diagnostics('09-normal-exit');
+  assert.equal(ended.exitCode, 0); assert.equal(ended.error, null);
+  assert.doesNotMatch(ended.log, /\[(?:ERROR|FATAL|WARN|WARNING)\]/);
+  await expect(page.locator('#offline-state')).toHaveText('Offline ready', { timeout: 90000 });
+  observations.offlineCacheReady = true;
+  await page.close(); await context.setOffline(true);
+  page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
+  await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  await prepare(); await clickNative(220, 256); await screenshot('10-offline-load-list'); await clickNative(200, 92);
+  await page.keyboard.press('F5'); await page.waitForTimeout(2500);
+  const restored = await exportedSave('11-offline-restored-save');
+  assert.deepEqual(restored.game.bases, first.game.bases); assert.deepEqual(restored.game.funds, first.game.funds);
+  const offline = await diagnostics('12-offline-restored-run');
+  assert.equal(offline.receipt.preferences.origin, 'stored-native-options');
+  assert.equal(parse(offline.preferences.nativeOptions).options.soundVolume, selectedSoundVolume);
+  observations.offlineReload = { actualGame: true, exactBasesAndFunds: true, nativeSaveSHA256: restored.sha256, soundVolume: selectedSoundVolume };
+  await screenshot('13-offline-geoscape'); await quitCampaign();
+
+  // The actual instrumented engine is a second compiled executable. Validate
+  // and play it from the same offline project and native save namespace.
+  await page.locator('#prepare-validate').click();
+  await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
+  await page.locator('#start-runtime').click();
+  await expect(page.locator('#status')).toContainText('Validation complete.', { timeout: 60000 });
+  const validation = await diagnostics('14-modlab-validation');
+  assert.equal(validation.exitCode, 0); assert.equal(validation.error, null); assert.equal(validation.traceError, undefined);
+  assert.equal(validation.receipt.engine.variant, 'modlab'); assert.equal(validation.receipt.mode, 'validate');
+  assert.equal(validation.traceInspection.completeLoaderTrace, true);
+  const events = validation.trace.trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(events.length, validation.traceInspection.events);
+  assert.ok(events.every((event, i) => event.correlation_id === validation.receipt.runId && event.sequence === i + 1));
+  assert.ok(events.some(event => event.phase === 'validate-rulesets' && event.kind === 'snapshot' &&
+    event.identity === 'STR_SF_SURVEY_TOOL' && event.operation === 'effective-rule'));
+  assert.deepEqual(validation.receipt.source, offline.receipt.source);
+  await screenshot('15-modlab-validation');
+  await prepare('modlab'); await clickNative(220, 256); await clickNative(200, 92);
+  await page.keyboard.press('F5'); await page.waitForTimeout(2500);
+  const debugSave = await exportedSave('16-modlab-shared-save');
+  assert.deepEqual(debugSave.game.bases, restored.game.bases); assert.deepEqual(debugSave.game.funds, restored.game.funds);
+  await screenshot('17-modlab-shared-campaign'); await quitCampaign();
+  const debug = await diagnostics('18-modlab-normal-exit');
+  assert.equal(debug.exitCode, 0); assert.equal(debug.error, null); assert.equal(debug.traceError, undefined);
+  assert.equal(debug.receipt.mode, 'debug'); assert.equal(debug.traceInspection.completeLoaderTrace, true);
+  assert.equal(parse(debug.preferences.nativeOptions).options.soundVolume, 84);
+  assert.deepEqual(debug.receipt.source, offline.receipt.source);
+  observations.modlab = { offlineValidation: true, actualTraceEvents: events.length,
+    validationRunId: validation.receipt.runId, sharedStockSaveLoaded: true, exactBasesAndFunds: true,
+    nativeSaveSHA256: debugSave.sha256, independentSoundVolume: 84, normalExit: 0,
+    debugTraceEvents: debug.traceInspection.events };
+  await context.setOffline(false);
+  await page.evaluate(async () => {
+    const { openIndexedStore } = await import('./workspace/indexeddb.mjs');
+    const { openStoredRepository } = await import('./workspace/index.mjs');
+    const store = await openIndexedStore(), project = await openStoredRepository({ store, projectId: 'signal-frontier' });
+    const name = 'user/mods/signal-frontier/Ruleset/10-core.rul';
+    const file = (await project.snapshot()).files.find(file => file.path === name);
+    const bytes = new TextEncoder().encode(new TextDecoder().decode(file.bytes) + '\n# Actual working-copy edit for stale-build refusal\n');
+    await project.writeFile(name, bytes, { expectedSha256: file.sha256 }); store.close();
+  });
+  await page.locator('#prepare-stock').click();
+  await page.locator('#error').filter({ hasText: 'Source has changed since this game artifact was built' }).waitFor({ timeout: 30000 });
+  observations.editedSourceRejectsOldBuild = true;
+  await screenshot('19-edited-source-refused');
+  assert.deepEqual(errors, []); observations.result = 'PASS';
+} catch (error) {
+  observations.result = 'FAIL'; observations.error = String(error); process.exitCode = 1;
+} finally {
+  observations.pageErrors = errors;
+  if (page && !page.isClosed()) {
+    await screenshot('final'); observations.visibleError = await page.locator('#error').textContent().catch(() => null);
+    observations.serviceWorker = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      return { controller: navigator.serviceWorker.controller?.state ?? null,
+        active: registration?.active?.state ?? null, installing: registration?.installing?.state ?? null,
+        waiting: registration?.waiting?.state ?? null, caches: await caches.keys(),
+        visibleStatus: document.getElementById('offline-state').textContent };
+    }).catch(error => ({ observationError: String(error) }));
+  }
+  await writeFile(`${evidence}/pwa-observations.json`, JSON.stringify(observations, null, 2) + '\n');
+  await browser.close(); await new Promise(resolve => server.close(resolve));
+}
