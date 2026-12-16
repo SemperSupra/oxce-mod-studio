@@ -1,0 +1,100 @@
+name: OXCE browser content and runtime host contracts
+on:
+  pull_request:
+    paths:
+      - 'rdte/runtime-host/**'
+      - '.github/workflows/runtime-host-rdte.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: runtime-host-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  bound-content:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Verify launcher integrity and lifecycle contracts
+        run: node --test rdte/runtime-host/test/runtime-host.test.mjs
+      - name: Obtain only verified public example source
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 rdte/runtime-host/prepare-example.py "$RUNNER_TEMP/example-source"
+      - name: Add an unlisted checkout file to exercise source materialization
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP']) / 'example-source/project'
+          (root / 'user/mods/signal-frontier/unlisted-build-input.txt').write_text('Must not enter the declared source snapshot or generated game.\n')
+          PY
+      - name: Build the unchanged example and preserve its diagnostic gate
+        run: |
+          set +e
+          node rdte/runtime-host/build-content.mjs \
+            --project-root "$RUNNER_TEMP/example-source/project" \
+            --source-list "$RUNNER_TEMP/example-source/source-list.json" \
+            --repository https://github.com/SemperSupra/oxce-mod-studio \
+            --commit d9f00356aa0e1e18935ca246ac3aa05babf3206b \
+            --out "$RUNNER_TEMP/web-content" --trust-project yes
+          result=$?
+          set -e
+          test "$result" = 3
+          test ! -e "$RUNNER_TEMP/web-content/pipeline/signal-frontier-mission-source.zip"
+          test ! -e "$RUNNER_TEMP/web-content/source-execution/user/mods/signal-frontier/unlisted-build-input.txt"
+          node rdte/runtime-host/test/verify-built-content.mjs "$RUNNER_TEMP/web-content/content"
+      - name: Assemble actual measured engine and workspace adapter
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 rdte/runtime-host/test/prepare-browser-app.py "$RUNNER_TEMP/web-content/content" "$RUNNER_TEMP/pwa-qualification"
+      - name: Install browser qualification dependencies
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          npx playwright install --with-deps chromium
+      - name: Exercise actual PWA campaign, audio, settings, offline restore and source refusal
+        env:
+          PWA_DIRECTORY: ${{ runner.temp }}/pwa-qualification/site
+          EVIDENCE_DIR: ${{ runner.temp }}/pwa-evidence
+        run: node rdte/runtime-host/test/browser-app.mjs
+      - name: Preserve actual PWA evidence and first failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: browser-toolchain-qualification
+          path: |
+            ${{ runner.temp }}/pwa-evidence/
+            ${{ runner.temp }}/pwa-qualification/assembly-inputs.json
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Retain the assembled PWA only after its real browser gate
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: browser-toolchain-assembled-site
+          path: ${{ runner.temp }}/pwa-qualification/site/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Retain source binding, raw pipeline evidence and immutable content
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: runtime-host-content-evidence
+          path: |
+            ${{ runner.temp }}/example-source/example-source-receipt.json
+            ${{ runner.temp }}/example-source/source-list.json
+            ${{ runner.temp }}/web-content/source-before.json
+            ${{ runner.temp }}/web-content/build-execution.json
+            ${{ runner.temp }}/web-content/*.log
+            ${{ runner.temp }}/web-content/content/
+            ${{ runner.temp }}/web-content/pipeline/pipeline-receipt.json
+            ${{ runner.temp }}/web-content/pipeline/logs/
+          retention-days: 30
+          if-no-files-found: error
