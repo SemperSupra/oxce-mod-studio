@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "run": 47531090860,
+  "compilerCommit": "9fa1d7f35323e99617e77da055f0fa20a9b37b23",
+  "manifestSha256": "d536bc783918aca4f61eb5cd49321211bcf04622ff546062f4d8140e2b558b7c",
+  "compilerInputs": {
+    "adapt-engine.py": "c036ddc8603ee5475d305c7b52f8c1959ae888768f8d9e1bab03120c1d0e0770",
+    "adapt-libraries.py": "cc52a98838a7842b29a6b626c30c8f52cae2f822fdf9f255ec19f6e91a6600c5",
+    "adapt-sdl12.py": "0ad054fc90fed499105cb8ec51c576c55f0e248d55a17f30f618f8e20570f0b5",
+    "build-abi.sh": "cf6d1303ef1b5f05bdb52f02bbb05b4a6e7eb426e9bf5ef234531c69f80fd4b6",
+    "build-engine.sh": "eaab6b06e4940e8f543b10911678a2a93f94d11894ec430c26962323068fa45f",
+    "build-modlab.sh": "c1a2c2fd59fd789ec65cf12ad013c7c2dd3ccd7aeb640b67cf6ff397814072d8",
+    "overlay-modlab.py": "c67a8f7f5e059c6c4f5829f865bbbfab49b6c30d8b36c75818557e14eb44a3b2",
+    "package-engine.py": "2749a67c1719e2f86c01168d32ed816ce29c04f260cd56cacca62f543f3e2c40"
+  }
+}

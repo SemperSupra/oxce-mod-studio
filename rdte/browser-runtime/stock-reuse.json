@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "run": 47528612534,
+  "compilerCommit": "894705fc75aa8ff3de2e1b0b2002b6e99f1337aa",
+  "manifestSha256": "ca3355276f82c20ad90503b1a2b36800d69e624fa9bd4c135e5cfdb5639d3dea",
+  "compilerInputs": {
+    "adapt-engine.py": "c036ddc8603ee5475d305c7b52f8c1959ae888768f8d9e1bab03120c1d0e0770",
+    "adapt-libraries.py": "cc52a98838a7842b29a6b626c30c8f52cae2f822fdf9f255ec19f6e91a6600c5",
+    "adapt-sdl12.py": "0ad054fc90fed499105cb8ec51c576c55f0e248d55a17f30f618f8e20570f0b5",
+    "build-abi.sh": "cf6d1303ef1b5f05bdb52f02bbb05b4a6e7eb426e9bf5ef234531c69f80fd4b6",
+    "build-engine.sh": "d6d0ea3ec54fbf9fb854972d360a73c68cbf4ac76618305fac029a93ca8e7bea"
+  }
+}

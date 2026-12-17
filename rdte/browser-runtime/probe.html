@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>SDL browser ABI qualification</title>
+<button id="start" disabled>Run native SDL ABI probe</button><canvas id="canvas" width="320" height="200"></canvas><pre id="log"></pre>
+<script>
+const target=new URLSearchParams(location.search).get('target')||'sdl12';
+if(!['sdl12','legacy'].includes(target))throw new Error('Unknown probe target');
+globalThis.__output=[];globalThis.__failure=null;
+const script=document.createElement('script');script.src=target+'.js';
+script.onload=async()=>{
+ try{
+  globalThis.runtime=await createOpenXcom({canvas:document.querySelector('canvas'),noInitialRun:true,
+   print:s=>{__output.push(s);document.querySelector('#log').textContent+=s+'\n';},
+   printErr:s=>{__output.push('stderr: '+s);document.querySelector('#log').textContent+=s+'\n';}});
+  const start=document.querySelector('#start');start.disabled=false;
+  start.onclick=()=>{try{runtime.callMain([]);}catch(e){globalThis.__failure=String(e);}};
+ }catch(e){globalThis.__failure=String(e);}
+};document.head.append(script);
+</script>
