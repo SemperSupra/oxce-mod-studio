@@ -1,0 +1,37 @@
+name: Copy R8 rollback stage into custody prerelease (one-time)
+
+# Owner-authorized 2026-12-17: preserve the exact hash-pinned R8 stage as a
+# public prerelease custody asset before its Actions artifact expires.
+# Copies bytes server-side, verifies the pinned SHA-256, uploads only if the
+# asset is absent. No deploy job exists in this workflow.
+
+on:
+  push:
+    branches:
+      - phase3/r8-custody-copy
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  copy:
+    if: github.repository == 'SemperSupra/oxce-mod-studio'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Fetch exact artifact, verify hash, upload custody asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset=r8-static-preview-stage-NOT-DEPLOYED-16408733161.zip
+          if gh api repos/SemperSupra/oxce-mod-studio/releases/486278434/assets --jq '.[].name' | grep -Fx "$asset"; then
+            echo "custody asset already present; not uploading a duplicate"
+            exit 0
+          fi
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/16408733161/zip > "$RUNNER_TEMP/$asset"
+          echo "d35ee4c28c4ac3e9d4e3dc20c0cd1f5a6bc103419e7319954151954c6ec2dd45  $RUNNER_TEMP/$asset" | sha256sum --check --strict
+          test "$(stat -c%s "$RUNNER_TEMP/$asset")" = "147159828"
+          gh release upload rollback-r8-stage-16408733161 "$RUNNER_TEMP/$asset" --repo SemperSupra/oxce-mod-studio
+          gh api repos/SemperSupra/oxce-mod-studio/releases/486278434/assets --jq '.[] | {name,size,digest,browser_download_url}'
