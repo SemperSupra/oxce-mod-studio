@@ -370,7 +370,7 @@ try {
   // remains available; prepare() independently checks again for every run.
   if (launchIntent) requireCurrentBuild(openedSnapshot, build);
   $('project-name').textContent = project.name;
-  $('project-description').textContent = 'An original example game for the OXCE tool suite. Play it, inspect it, and make it your own.';
+  $('project-description').textContent = 'An original chapters I–IV development preview for the OXCE engine. Source gate passes; complete campaign not qualified. License pending.';
   $('revision').textContent = (await workspace.snapshot()).commit.slice(0, 12);
   $('diagnostic-notice').hidden = build.pipeline.exitCode === 0 && build.pipeline.missionSourceGate === 'PASS_RUNTIME_UNVERIFIED';
   if (release.studio?.url) {

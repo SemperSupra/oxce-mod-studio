@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1])
 raw=p.read_bytes()
-assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()=='06840d26c2cd459696d061213323aa1828b9f54d'
+assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()=='fe6857f82c928fed632213fae5b6c077b529dc25'
 s=raw.decode()
 def one(a,b):
     global s
