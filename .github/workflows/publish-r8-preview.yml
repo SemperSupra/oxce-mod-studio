@@ -24,17 +24,18 @@ jobs:
     timeout-minutes: 12
     permissions:
       contents: read
-      actions: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
       - name: Fetch and verify the exact public preview stage
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/16408733161/zip > "$RUNNER_TEMP/r8-stage.zip"
+          # Durable custody prerelease asset (owner-authorized 2026-12-17);
+          # the original Actions artifact expires 2026-12-17. Fail closed on
+          # the pinned hash here and again inside prepare-r8-pages.py.
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/r8-stage.zip" https://github.com/SemperSupra/oxce-mod-studio/releases/download/rollback-r8-stage-16408733161/r8-static-preview-stage-NOT-DEPLOYED-16408733161.zip
+          echo "d35ee4c28c4ac3e9d4e3dc20c0cd1f5a6bc103419e7319954151954c6ec2dd45  $RUNNER_TEMP/r8-stage.zip" | sha256sum --check --strict
           python3 scripts/prepare-r8-pages.py "$RUNNER_TEMP/r8-stage.zip" "$RUNNER_TEMP/pages" "$RUNNER_TEMP/r8-readback.json"
       # This pinned version retains the reviewed stage's .nojekyll marker.
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
