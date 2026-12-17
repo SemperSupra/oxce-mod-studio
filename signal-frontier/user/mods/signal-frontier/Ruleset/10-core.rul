@@ -1,0 +1,362 @@
+# Original Signal Frontier game rules, deliberately excluding the held SFROOM
+# terrain/mapScript/deployment binding. This is a core SOURCE milestone, not
+# a full independently loadable or playable game.
+# Keep the initial economy consistent with the existing 2,000k funding council.
+initialFunding: 2000
+startingTime:
+  second: 0
+  minute: 0
+  hour: 12
+  weekday: 7
+  day: 1
+  month: 1
+  year: 2580
+# Provisional opening policy: neutral scores must not end the first month.
+# Stock still applies its consecutive poor-score and financial loss checks.
+defeatScore: -1000
+costEngineer: 25000
+costScientist: 30000
+timePersonnel: 72
+countries:
+  - type: STR_SF_ASTER_COUNCIL
+    fundingBase: 2000
+    fundingCap: 10000
+    labelLon: 120
+    labelLat: -20
+    areas:
+      - [0, 360, -65, 65]
+regions:
+  - type: STR_SF_ASTER_SECTOR
+    cost: 50000
+    regionWeight: 1
+    areas:
+      - [0, 360, -65, 65]
+    missionWeights: {}
+    missionZones:
+      -
+        - [0, 360, -45, 45]
+      # The first relay and the second signal are on land in all supported layouts.
+      -
+        - [22.3, 22.3, 1.3, 1.3, 3]
+      -
+        - [112.3, 112.3, -13.7, -13.7, 1]
+startingBase:
+  # Connected expedition outpost; capacity/balance baseline, not base-defense qualification.
+  facilities:
+    - type: STR_SF_ACCESS_LIFT
+      x: 0
+      y: 0
+      buildTime: 0
+    - type: STR_SF_QUARTERS
+      x: 1
+      y: 0
+      buildTime: 0
+    - type: STR_SF_LAB
+      x: 2
+      y: 0
+      buildTime: 0
+    - type: STR_SF_STORES
+      x: 0
+      y: 1
+      buildTime: 0
+    - type: STR_SF_HANGAR
+      x: 1
+      y: 1
+      buildTime: 0
+  crafts:
+    - type: STR_SF_RESPONDER
+      id: 1
+      fuel: 1600
+      damage: 0
+      items:
+        STR_SF_SURVEY_TOOL: 4
+        STR_SF_CELL: 16
+  items:
+    STR_SF_SURVEY_SHELL: 4
+  randomSoldiers:
+    STR_SF_SURVEYOR: 4
+  scientists: 4
+  engineers: 0
+facilities:
+  - type: STR_SF_ACCESS_LIFT
+    lift: true
+    fireSound: -1
+    hitSound: -1
+    placeSound: -1
+    spriteShape: 2
+    spriteFacility: 17
+    sizeX: 1
+    sizeY: 1
+    buildCost: 500
+    buildTime: 0
+    monthlyCost: 20
+    radarRange: 1800
+    radarChance: 75
+    mapName: SFBASE00
+# Strategic rooms use the existing generic base-floor map placeholder.
+# Distinct tactical room geometry and base-defense gameplay remain unqualified.
+  - type: STR_SF_QUARTERS
+    fireSound: -1
+    hitSound: -1
+    placeSound: -1
+    spriteShape: 1
+    spriteFacility: 18
+    sizeX: 1
+    sizeY: 1
+    buildCost: 160000
+    buildTime: 12
+    monthlyCost: 10000
+    personnel: 16
+    mapName: SFBASE00
+  - type: STR_SF_LAB
+    fireSound: -1
+    hitSound: -1
+    placeSound: -1
+    spriteShape: 1
+    spriteFacility: 19
+    sizeX: 1
+    sizeY: 1
+    buildCost: 240000
+    buildTime: 16
+    monthlyCost: 15000
+    labs: 8
+    mapName: SFBASE00
+  - type: STR_SF_STORES
+    fireSound: -1
+    hitSound: -1
+    placeSound: -1
+    spriteShape: 1
+    spriteFacility: 20
+    sizeX: 1
+    sizeY: 1
+    buildCost: 100000
+    buildTime: 8
+    monthlyCost: 5000
+    storage: 40
+    mapName: SFBASE00
+  - type: STR_SF_HANGAR
+    fireSound: -1
+    hitSound: -1
+    placeSound: -1
+    spriteShape: 1
+    spriteFacility: 21
+    sizeX: 1
+    sizeY: 1
+    buildCost: 200000
+    buildTime: 20
+    monthlyCost: 18000
+    crafts: 1
+    mapName: SFBASE00
+# Tactical choices are preserved in core rules, without pretending the G1
+# mission terrain or its native deployment is admitted yet.
+items:
+  - type: STR_SF_SURVEY_SHELL
+    costBuy: 18000
+    costSell: 15000
+    # 136..143: sealed reference shell, independently drawn in M2 media
+    bigSprite: 136
+    floorSprite: 136
+    handSprite: 136
+    battleType: 11
+    size: 0.4
+    invWidth: 1
+    invHeight: 1
+  - type: STR_SF_RELAY_SAMPLE
+    costSell: 15000
+    bigSprite: 136
+    floorSprite: 136
+    handSprite: 136
+    battleType: 11
+    size: 0.4
+    invWidth: 1
+    invHeight: 1
+  - type: STR_SF_CELL
+    costBuy: 100
+    costSell: 50
+    # 128..135: amber power cell, distinct from instrument and evidence
+    bigSprite: 128
+    floorSprite: 128
+    handSprite: 128
+    battleType: 2
+    size: 0.1
+    clipSize: 8
+    power: 16
+    damageType: 1
+  - type: STR_SF_SURVEY_TOOL
+    costBuy: 1000
+    costSell: 500
+    # 120..127: directional sensor wand and folded instrument case
+    bigSprite: 120
+    floorSprite: 120
+    handSprite: 120
+    battleType: 1
+    size: 1.0
+    compatibleAmmo: [STR_SF_CELL]
+    accuracySnap: 55
+    accuracyAimed: 85
+    tuSnap: 32
+    tuAimed: 62
+  # Stock resolves an unconscious unit to a strategic item of the same ID.
+  # A disabled machine yields the same inert sample as its recovered shell.
+  # No containment, live specimen, extra points or automatic site report.
+  - type: STR_SF_PROBE
+    recoveryTransformations: {STR_SF_RELAY_SAMPLE: [1]}
+invs:
+  - id: STR_GROUND
+    x: 0
+    y: 140
+    type: 2
+    costs: {STR_RIGHT_HAND: 8, STR_LEFT_HAND: 8, STR_BELT: 8, STR_BACK_PACK: 12}
+  - id: STR_RIGHT_HAND
+    x: 240
+    y: 72
+    type: 1
+    costs: {STR_GROUND: 0, STR_LEFT_HAND: 4, STR_BELT: 8, STR_BACK_PACK: 12}
+  - id: STR_LEFT_HAND
+    x: 208
+    y: 72
+    type: 1
+    costs: {STR_GROUND: 0, STR_RIGHT_HAND: 4, STR_BELT: 8, STR_BACK_PACK: 12}
+  - id: STR_BELT
+    x: 80
+    y: 112
+    type: 0
+    slots: [[0, 0], [1, 0], [2, 0], [3, 0]]
+    costs: {STR_GROUND: 0, STR_RIGHT_HAND: 8, STR_LEFT_HAND: 8, STR_BACK_PACK: 12}
+  - id: STR_BACK_PACK
+    x: 8
+    y: 64
+    type: 0
+    slots: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1]]
+    costs: {STR_GROUND: 0, STR_RIGHT_HAND: 12, STR_LEFT_HAND: 12, STR_BELT: 8}
+research:
+  - name: STR_SF_SURVEY_SHELL
+    cost: 12
+    points: 10
+    needItem: true
+  - name: STR_SF_FIELD_EVIDENCE
+    cost: 18
+    points: 10
+    dependencies: [STR_SF_SURVEY_SHELL]
+    needItem: true
+    neededItem: STR_SF_RELAY_SAMPLE
+  - name: STR_SF_PASSIVE_SURVEY
+    cost: 24
+    points: 10
+    dependencies: [STR_SF_SURVEY_SHELL]
+    unlocks: [STR_SF_RELAY_RESEARCH]
+  - name: STR_SF_RELAY_RESEARCH
+    cost: 24
+    points: 15
+    dependencies: [STR_SF_FIELD_EVIDENCE]
+    spawnedEvent: STR_SF_FOLLOWUP_BRIEF
+  - name: STR_SF_RESURVEY_RESULT
+    cost: 0
+    requires: [STR_SF_RELAY_RESEARCH]
+  - name: STR_SF_SECOND_SIGNAL_RESULT
+    cost: 0
+    requires: [STR_SF_RELAY_RESEARCH]
+
+  # One recorder, one completed assignment. A paid project needs dependencies.
+  # Stock "unlocks" bypasses dependencies. The two mutually exclusive watches
+  # below are the only OR entries to CALLS. The guarded events own the rewards.
+  - name: STR_SF_CAIRN_CLINIC
+    cost: 18
+    points: 0
+    dependencies: [STR_SF_RELAY_RESEARCH]
+    disables: [STR_SF_CAIRN_RIDGE]
+    unlocks: [STR_SF_CAIRN_CALLS]
+    spawnedEvent: STR_SF_CAIRN_CLINIC_SHIFT
+  - name: STR_SF_CAIRN_RIDGE
+    cost: 18
+    points: 0
+    dependencies: [STR_SF_RELAY_RESEARCH]
+    disables: [STR_SF_CAIRN_CLINIC]
+    unlocks: [STR_SF_CAIRN_CALLS]
+    spawnedEvent: STR_SF_CAIRN_RIDGE_SHIFT
+  - name: STR_SF_CAIRN_CALLS
+    cost: 10
+    points: 5
+    dependencies: [STR_SF_CAIRN_CLINIC, STR_SF_CAIRN_RIDGE]
+    spawnedEvent: STR_SF_CAIRN_CROSSING
+  - name: STR_SF_CAIRN_PAIR
+    cost: 8
+    points: 10
+    dependencies: [STR_SF_RESURVEY_RESULT, STR_SF_SECOND_SIGNAL_RESULT]
+    spawnedEvent: STR_SF_CAIRN_GRANT
+  - name: STR_SF_CAIRN_MARKS
+    cost: 8
+    points: 5
+    dependencies: [STR_SF_CAIRN_CALLS]
+    spawnedEvent: STR_SF_CAIRN_DECISION
+
+  # First contact is a choice about method. No route grants a translation,
+  # a faction identity, a site report or a victory flag.
+  - name: STR_SF_CAIRN_REPLY
+    cost: 8
+    points: 0
+    dependencies: [STR_SF_CAIRN_MARKS]
+    disables: [STR_SF_CAIRN_WATCH]
+    spawnedEvent: STR_SF_CAIRN_PLATE
+  - name: STR_SF_CAIRN_WATCH
+    cost: 8
+    points: 0
+    dependencies: [STR_SF_CAIRN_MARKS]
+    disables: [STR_SF_CAIRN_REPLY]
+    spawnedEvent: STR_SF_CAIRN_SHELTER
+  - name: STR_SF_CAIRN_ORDER
+    cost: 8
+    points: 8
+    dependencies: [STR_SF_CAIRN_REPLY]
+  - name: STR_SF_CAIRN_SYNC
+    cost: 8
+    points: 8
+    dependencies: [STR_SF_CAIRN_WATCH]
+  - name: STR_SF_CAIRN_TRACE
+    cost: 8
+    points: 5
+    dependencies: [STR_SF_FIELD_EVIDENCE, STR_SF_CAIRN_CALLS]
+
+  # IV. Old saves already know ORDER or SYNC. A paid comparison reads that
+  # discovery directly, so the player never has to replay an event or sortie.
+  - name: STR_SF_CAIRN_LEDGER
+    cost: 8
+    points: 5
+    dependencies: [STR_SF_CAIRN_ORDER]
+    unlocks: [STR_SF_CAIRN_LIGHT, STR_SF_CAIRN_DARK]
+    spawnedEvent: STR_SF_CAIRN_INHERITANCE
+  - name: STR_SF_CAIRN_LAMPS
+    cost: 8
+    points: 5
+    dependencies: [STR_SF_CAIRN_SYNC]
+    unlocks: [STR_SF_CAIRN_LIGHT, STR_SF_CAIRN_DARK]
+    spawnedEvent: STR_SF_CAIRN_INHERITANCE
+
+  # Only the two exclusive comparisons above can bypass the AND below.
+  # The first completed instruction commits tonight's crossing.
+  - name: STR_SF_CAIRN_LIGHT
+    cost: 8
+    points: 0
+    dependencies: [STR_SF_CAIRN_LEDGER, STR_SF_CAIRN_LAMPS]
+    disables: [STR_SF_CAIRN_DARK]
+    spawnedEvent: STR_SF_CAIRN_PILOT
+  - name: STR_SF_CAIRN_DARK
+    cost: 8
+    points: 0
+    dependencies: [STR_SF_CAIRN_LEDGER, STR_SF_CAIRN_LAMPS]
+    disables: [STR_SF_CAIRN_LIGHT]
+    spawnedEvent: STR_SF_CAIRN_BLACKOUT
+  - name: STR_SF_CAIRN_NIGHT
+    cost: 8
+    points: 5
+    dependencies: [STR_SF_CAIRN_DARK]
+
+  # The sample result can come first or last. Nothing consumes the specimen.
+  - name: STR_SF_CAIRN_BENCH_ORDER
+    cost: 8
+    points: 5
+    dependencies: [STR_SF_CAIRN_LEDGER, STR_SF_CAIRN_TRACE]
+  - name: STR_SF_CAIRN_BENCH_SYNC
+    cost: 8
+    points: 5
+    dependencies: [STR_SF_CAIRN_LAMPS, STR_SF_CAIRN_TRACE]

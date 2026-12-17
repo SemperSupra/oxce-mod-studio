@@ -1,0 +1,59 @@
+# Admitted tactical terrain, mapScript, and alienDeployment bindings for Signal Frontier.
+terrains:
+  - name: SF_RELAY
+    mapDataSets: [SFROOM]
+    mapBlocks:
+      - name: SF_ROOM10
+        width: 10
+        length: 10
+mapScripts:
+  - type: STR_CRAFT_DEPLOYMENT_PREVIEW
+    commands:
+      - type: addCraft
+      - type: fillArea
+  - type: DEFAULT
+    commands:
+      - type: addCraft
+      - type: addBlock
+        blocks: [0]
+      - type: fillArea
+alienDeployments:
+  - type: STR_CRAFT_DEPLOYMENT_PREVIEW
+    isHidden: true
+    width: 10
+    length: 10
+    height: 1
+    terrains: [SF_RELAY]
+    script: STR_CRAFT_DEPLOYMENT_PREVIEW
+  - &sfRelay
+    type: STR_SF_RELAY
+    terrains: [SF_RELAY]
+    width: 20
+    length: 20
+    height: 1
+    data:
+      - alienRank: 0
+        lowQty: 3
+        highQty: 3
+        dQty: 0
+        percentageOutsideUfo: 100
+        itemSets:
+          - [STR_SF_SURVEY_TOOL, STR_SF_CELL, STR_SF_CELL]
+  - type: STR_SF_RESURVEY_SITE
+    refNode: *sfRelay
+    alert: STR_SF_RESURVEY_ALERT
+    markerName: STR_SF_RESURVEY_SITE
+    duration: [72, 72]
+    briefing:
+      showTarget: false
+    missionCompleteText: STR_SF_RESURVEY_COMPLETE
+    unlockedResearch: STR_SF_RESURVEY_RESULT
+  - type: STR_SF_SECOND_SIGNAL_SITE
+    refNode: *sfRelay
+    alert: STR_SF_SECOND_SIGNAL_ALERT
+    markerName: STR_SF_SECOND_SIGNAL_SITE
+    duration: [72, 72]
+    briefing:
+      showTarget: false
+    missionCompleteText: STR_SF_SECOND_SIGNAL_COMPLETE
+    unlockedResearch: STR_SF_SECOND_SIGNAL_RESULT

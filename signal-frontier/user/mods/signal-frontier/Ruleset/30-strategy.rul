@@ -1,0 +1,266 @@
+# Original strategic Signal Service craft and inert signal patrol schedule.
+# A tactical battlescapeTerrainData, terrain, mapScript and deployment binding
+# is deliberately NOT authored here: held G1 source-writer operation remains.
+crafts:
+  - type: STR_SF_RESPONDER
+    sprite: 0
+    fuelMax: 1600
+    damageMax: 100
+    speedMax: 950
+    accel: 2
+    soldiers: 4
+    maxUnitsLimit: 4
+    allowLanding: true
+    refuelRate: 40
+    costBuy: 1000
+    craftInventoryTile: [4, 4, 0]
+    deployment:
+      - [3, 3, 0, 7]
+      - [6, 3, 0, 7]
+      - [6, 6, 0, 7]
+      - [3, 6, 0, 6]
+    battlescapeTerrainData:
+      name: SF_RESPONDER_HOLD
+      mapDataSets: [SFROOM]
+      mapBlocks:
+        - name: SFREL00
+          width: 10
+          length: 10
+ufoTrajectories:
+  - id: SF_SITE_DROP
+    # Stock OXCE converts the contact into the relay site on arrival.
+    # Start airborne so the contact reaches the landing waypoint.
+    waypoints:
+      - [0, 1, 100]
+      - [0, 0, 0]
+  - id: SF_OPENING_RELAY_DROP
+    waypoints:
+      - [0, 1, 100]
+      - [1, 1, 100]
+      - [1, 0, 0]
+ufos:
+  - type: STR_SF_SIGNAL_CONTACT
+    sprite: 0
+    damageMax: 100
+    speedMax: 1200
+    accel: 4
+    power: 10
+    range: 10
+    score: 10
+    reload: 40
+    breakOffTime: 250
+    battlescapeTerrainData:
+      name: SF_CONTACT_SITE
+      mapDataSets: [SFROOM]
+      mapBlocks:
+        - name: SFREL00
+          width: 10
+          length: 10
+alienMissions:
+  - type: STR_SF_SIGNAL_PATROL
+    points: 1
+    objective: 3
+    siteType: STR_SF_RELAY
+    spawnZone: 0
+    raceWeights:
+      0:
+        STR_SF_QUIET_ARRAY: 100
+    waves:
+      - ufo: STR_SF_SIGNAL_CONTACT
+        count: 1
+        trajectory: SF_SITE_DROP
+        timer: 60
+        objective: true
+        objectiveOnTheLandingSite: true
+  - type: STR_SF_OPENING_RELAY_MISSION
+    points: 1
+    objective: 3
+    siteType: STR_SF_RELAY
+    spawnZone: 1
+    raceWeights:
+      0:
+        STR_SF_QUIET_ARRAY: 100
+    waves:
+      - ufo: STR_SF_SIGNAL_CONTACT
+        count: 1
+        trajectory: SF_OPENING_RELAY_DROP
+        timer: 60
+        objective: true
+        objectiveOnTheLandingSite: true
+  - type: STR_SF_RESURVEY_MISSION
+    interruptResearch: STR_SF_RESURVEY_RESULT
+    objective: 3
+    siteType: STR_SF_RESURVEY_SITE
+    spawnZone: 1
+    raceWeights:
+      0:
+        STR_SF_QUIET_ARRAY: 100
+    waves:
+      - ufo: STR_SF_RESURVEY_SITE
+        count: 1
+        trajectory: SF_SITE_DROP
+        timer: 30
+        objective: true
+  - type: STR_SF_SECOND_SIGNAL_MISSION
+    interruptResearch: STR_SF_SECOND_SIGNAL_RESULT
+    objective: 3
+    siteType: STR_SF_SECOND_SIGNAL_SITE
+    spawnZone: 2
+    raceWeights:
+      0:
+        STR_SF_QUIET_ARRAY: 100
+    waves:
+      - ufo: STR_SF_SECOND_SIGNAL_SITE
+        count: 1
+        trajectory: SF_SITE_DROP
+        timer: 30
+        objective: true
+missionScripts:
+  - type: STR_SF_OPENING_CONTACT
+    varName: sfOpeningContact
+    firstMonth: 0
+    lastMonth: -1
+    executionOdds: 100
+    startDelay: 0
+    randomDelay: 0
+    maxRuns: 1
+    useTable: false
+    missionWeights:
+      0:
+        STR_SF_OPENING_RELAY_MISSION: 100
+    regionWeights:
+      0:
+        STR_SF_ASTER_SECTOR: 100
+  - type: STR_SF_ONGOING_PATROL
+    firstMonth: 0
+    lastMonth: -1
+    executionOdds: 100
+    startDelay: 360
+    randomDelay: 720
+    useTable: false
+    missionWeights:
+      0:
+        STR_SF_SIGNAL_PATROL: 100
+    regionWeights:
+      0:
+        STR_SF_ASTER_SECTOR: 100
+    raceWeights:
+      0:
+        STR_SF_QUIET_ARRAY: 100
+events:
+  - name: STR_SF_FOLLOWUP_BRIEF
+    description: STR_SF_FOLLOWUP_BRIEF_TEXT
+    background: BACK01.SCR
+    adhocMissionScriptTags: [sfRelayResurvey, sfSecondSignal]
+  - name: STR_SF_CAIRN_DAWN
+    description: STR_SF_CAIRN_DAWN_TEXT
+    background: BACK01.SCR
+  - name: STR_SF_CAIRN_CLINIC_SHIFT
+    description: STR_SF_CAIRN_CLINIC_SHIFT_TEXT
+    background: BACK01.SCR
+    interruptResearch: STR_SF_CAIRN_RIDGE
+    spawnedPersons: 2
+    spawnedPersonType: STR_SCIENTIST
+  - name: STR_SF_CAIRN_RIDGE_SHIFT
+    description: STR_SF_CAIRN_RIDGE_SHIFT_TEXT
+    background: BACK01.SCR
+    interruptResearch: STR_SF_CAIRN_CLINIC
+    spawnedPersons: 1
+    spawnedPersonType: STR_SF_SURVEYOR
+  - name: STR_SF_CAIRN_CROSSING
+    description: STR_SF_CAIRN_CROSSING_TEXT
+    background: BACK01.SCR
+    adhocMissionScriptTags: [sfCairnReturn]
+  - name: STR_SF_CAIRN_GRANT
+    description: STR_SF_CAIRN_GRANT_TEXT
+    background: BACK01.SCR
+    funds: 25000
+  - name: STR_SF_CAIRN_DECISION
+    description: STR_SF_CAIRN_DECISION_TEXT
+    background: BACK01.SCR
+  - name: STR_SF_CAIRN_PLATE
+    description: STR_SF_CAIRN_PLATE_TEXT
+    background: BACK01.SCR
+    interruptResearch: STR_SF_CAIRN_WATCH
+    everyMultiItemList: {STR_SF_CELL: 4}
+  - name: STR_SF_CAIRN_SHELTER
+    description: STR_SF_CAIRN_SHELTER_TEXT
+    background: BACK01.SCR
+    interruptResearch: STR_SF_CAIRN_REPLY
+    funds: 5000
+  - name: STR_SF_CAIRN_INHERITANCE
+    description: STR_SF_CAIRN_INHERITANCE_TEXT
+    background: BACK01.SCR
+  - name: STR_SF_CAIRN_PILOT
+    description: STR_SF_CAIRN_PILOT_TEXT
+    background: BACK01.SCR
+    interruptResearch: STR_SF_CAIRN_DARK
+    spawnedPersons: 1
+    spawnedPersonType: STR_SF_SURVEYOR
+  - name: STR_SF_CAIRN_BLACKOUT
+    description: STR_SF_CAIRN_BLACKOUT_TEXT
+    background: BACK01.SCR
+    interruptResearch: STR_SF_CAIRN_LIGHT
+eventScripts:
+  - type: STR_SF_CAIRN_OPENING
+    firstMonth: 0
+    lastMonth: 0
+    researchTriggers: {STR_SF_SURVEY_SHELL: false}
+    oneTimeSequentialEvents: [STR_SF_CAIRN_DAWN]
+  # Older campaigns can have finished the investigation before the briefing existed.
+  - type: STR_SF_FOLLOWUP_IF_MISSING
+    researchTriggers: {STR_SF_RELAY_RESEARCH: true}
+    oneTimeSequentialEvents: [STR_SF_FOLLOWUP_BRIEF]
+adhocScripts:
+  - type: STR_SF_ORDER_RESURVEY
+    varName: sfRelayResurvey
+    adhocMissionScriptTags: [sfRelayResurvey]
+    maxRuns: 1
+    useTable: false
+    missionWeights:
+      0:
+        STR_SF_RESURVEY_MISSION: 100
+    regionWeights:
+      0:
+        STR_SF_ASTER_SECTOR: 100
+  - type: STR_SF_ORDER_SECOND_SIGNAL
+    varName: sfSecondSignal
+    adhocMissionScriptTags: [sfSecondSignal]
+    maxRuns: 1
+    useTable: false
+    missionWeights:
+      0:
+        STR_SF_SECOND_SIGNAL_MISSION: 100
+    regionWeights:
+      0:
+        STR_SF_ASTER_SECTOR: 100
+  - type: STR_SF_CAIRN_CLINIC_RETURN
+    varName: sfCairnClinicReturn
+    # Two research days plus 48 hours clear the ordinary 72-hour site.
+    # A report earned in the meantime interrupts the queued return mission.
+    startDelay: 2880
+    adhocMissionScriptTags: [sfCairnReturn]
+    researchTriggers: {STR_SF_CAIRN_CLINIC: true, STR_SF_RESURVEY_RESULT: false}
+    maxRuns: 1
+    useTable: false
+    missionWeights:
+      0:
+        STR_SF_RESURVEY_MISSION: 100
+    regionWeights:
+      0:
+        STR_SF_ASTER_SECTOR: 100
+  - type: STR_SF_CAIRN_RIDGE_RETURN
+    varName: sfCairnRidgeReturn
+    # Two research days plus 48 hours clear the ordinary 72-hour site.
+    # A report earned in the meantime interrupts the queued return mission.
+    startDelay: 2880
+    adhocMissionScriptTags: [sfCairnReturn]
+    researchTriggers: {STR_SF_CAIRN_RIDGE: true, STR_SF_SECOND_SIGNAL_RESULT: false}
+    maxRuns: 1
+    useTable: false
+    missionWeights:
+      0:
+        STR_SF_SECOND_SIGNAL_MISSION: 100
+    regionWeights:
+      0:
+        STR_SF_ASTER_SECTOR: 100

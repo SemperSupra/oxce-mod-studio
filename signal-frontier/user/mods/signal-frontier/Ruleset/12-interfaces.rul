@@ -1,0 +1,1773 @@
+# Standard OXCE UI sprites and interface definitions with high-contrast Signal Frontier palette.
+extraSprites:
+- type: oxceLinks
+  width: 32
+  height: 16
+  singleImage: true
+  files:
+    0: Resources/Extended/oxceLinks.png
+- type: oxceLinksInv
+  width: 23
+  height: 22
+  singleImage: true
+  files:
+    0: Resources/Extended/oxceLinksInv.png
+- type: ExtendedPediaBackgroundPalBasescape
+  width: 320
+  height: 200
+  singleImage: true
+  files:
+    0: Resources/Extended/Pedia/PAL_BASESCAPE/background-ufo.png
+- type: ExtendedPediaBackgroundPalBasescape-InfoButton
+  width: 320
+  height: 200
+  singleImage: true
+  files:
+    0: Resources/Extended/Pedia/PAL_BASESCAPE/info-button-ufo.png
+- type: ExtendedPediaBackgroundPalBattlepedia
+  width: 320
+  height: 200
+  singleImage: true
+  files:
+    0: Resources/Extended/Pedia/PAL_BATTLEPEDIA/background-ufo.png
+- type: ExtendedPediaBackgroundPalBattlepedia-InfoButton
+  width: 320
+  height: 200
+  singleImage: true
+  files:
+    0: Resources/Extended/Pedia/PAL_BATTLEPEDIA/info-button-ufo.png
+- type: ExtendedPediaBackgroundPalGeoscape
+  width: 320
+  height: 200
+  singleImage: true
+  files:
+    0: Resources/Extended/Pedia/PAL_GEOSCAPE/background-ufo.png
+- type: ExtendedPediaBackgroundPalGeoscape-InfoButton
+  width: 320
+  height: 200
+  singleImage: true
+  files:
+    0: Resources/Extended/Pedia/PAL_GEOSCAPE/info-button-ufo.png
+- type: ExtendedPediaBackgroundPalUfopaedia
+  width: 320
+  height: 200
+  singleImage: true
+  files:
+    0: Resources/Extended/Pedia/PAL_UFOPAEDIA/background-ufo.png
+- type: ExtendedPediaBackgroundPalUfopaedia-InfoButton
+  width: 320
+  height: 200
+  singleImage: true
+  files:
+    0: Resources/Extended/Pedia/PAL_UFOPAEDIA/info-button-ufo.png
+- type: Pathfinding
+  files:
+    0: Resources/Pathfinding/Pathfinding.png
+  width: 384
+  height: 80
+  subX: 32
+  subY: 40
+- type: Projectiles
+  width: 105
+  height: 33
+  subX: 3
+  subY: 3
+  files:
+    0: Resources/BulletSprites/BulletSprites.png
+# ICONS.PCK supplies all six reserve controls. A TFTDReserve layer would hide them.
+- type: InvCopy
+  width: 32
+  height: 22
+  singleImage: true
+  files:
+    0: Resources/UI/invcopy.png
+- type: InvCopyActive
+  width: 32
+  height: 22
+  singleImage: true
+  files:
+    0: Resources/UI/invcopy_active.png
+- type: InvPaste
+  width: 32
+  height: 22
+  singleImage: true
+  files:
+    0: Resources/UI/invpaste.png
+- type: InvPasteEmpty
+  width: 32
+  height: 22
+  singleImage: true
+  files:
+    0: Resources/UI/invpaste_empty.png
+- type: WpnActive
+  width: 36
+  height: 52
+  singleImage: true
+  files:
+    0: Resources/UI/WpnActive.png
+interfaces:
+- type: tests
+  backgroundImage: BACK05.SCR
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 133
+  - id: heading
+    color: 48
+  - id: text
+    color: 15
+  - id: frames
+    color: 239
+  - id: button1
+    color: 133
+    color2: 15
+  - id: button2
+    color: 133
+    color2: 15
+- type: modsMenu
+  backgroundImage: BACK01.SCR
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 133
+  - id: optionLists
+    color: 239
+    border: 133
+    color2: 48
+  - id: text
+    color: 15
+  - id: tooltip
+    color: 15
+  - id: button1
+    color: 133
+    color2: 15
+  - id: button2
+    color: 133
+    color2: 15
+- type: modsWindow
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 239
+  - id: heading
+    color: 48
+  - id: text
+    color: 15
+  - id: button1
+    color: 133
+    color2: 15
+  - id: button2
+    color: 133
+    color2: 15
+- type: noteMenu
+  backgroundImage: BACK01.SCR
+  elements:
+  - id: palette
+    color: 6
+  - id: window
+    color: 133
+  - id: text
+    color: 15
+    color2: 138
+  - id: list
+    color: 239
+    color2: 48
+    border: 133
+  - id: button
+    color: 133
+    color2: 15
+- type: geoCraft
+  backgroundImage: BACK12.SCR
+  elements:
+  - id: palette
+    color: 4
+    color2: 6
+  - id: window
+    color: 239
+  - id: text1
+    color: 239
+    color2: 138
+    border: 133
+  - id: text2
+    color: 133
+    color2: 138
+    border: 133
+  - id: text3
+    color: 239
+    color2: 133
+    border: 239
+  - id: button
+    color: 133
+    color2: 15
+  - id: list
+    color: 239
+    color2: 48
+    border: 133
+- type: dogfightExperience
+  backgroundImage: BACK01.SCR
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 239
+  - id: text1
+    color: 239
+    color2: 138
+    border: 133
+  - id: text2
+    color: 133
+    color2: 138
+    border: 133
+  - id: button
+    color: 133
+    color2: 15
+  - id: list
+    color: 239
+    color2: 48
+    border: 133
+- type: ufoTracker
+  backgroundImage: BACK12.SCR
+  elements:
+  - id: palette
+    color: 4
+    color2: 6
+  - id: window
+    color: 239
+  - id: text1
+    color: 239
+    color2: 138
+    border: 133
+  - id: text2
+    color: 133
+    color2: 138
+    border: 133
+  - id: button
+    color: 133
+    color2: 15
+  - id: list
+    color: 239
+    color2: 48
+    border: 133
+- type: craftPilotError
+  backgroundImage: BACK12.SCR
+  elements:
+  - id: palette
+    color: 4
+    color2: 6
+  - id: window
+    color: 239
+  - id: text1
+    color: 239
+    color2: 138
+    border: 133
+  - id: button
+    color: 133
+    color2: 15
+- type: targetInfo
+  backgroundImage: BACK01.SCR
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 138
+  - id: text1
+    color: 239
+  - id: text2
+    color: 138
+  - id: button
+    color: 133
+    color2: 15
+- type: confirmCydonia
+  backgroundImage: BACK12.SCR
+  elements:
+  - id: palette
+    color: 5
+  - id: window
+    color: 133
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+- type: confirmLanding
+  backgroundImage: BACK15.SCR
+  elements:
+  - id: palette
+    color: 3
+  - id: window
+    color: 133
+  - id: text
+    color: 15
+    color2: 138
+  - id: button
+    color: 133
+    color2: 15
+- type: UFOInfo
+  backgroundImage: BACK15.SCR
+  elements:
+  - id: palette
+    color: 7
+    color2: 2
+  - id: window
+    color: 133
+  - id: text
+    color: 15
+    color2: 138
+  - id: button
+    color: 133
+    color2: 15
+- type: UFOLost
+  backgroundImage: BACK15.SCR
+  elements:
+  - id: palette
+    color: 7
+    color2: 2
+  - id: window
+    color: 133
+  - id: text
+    color: 15
+    color2: 138
+  - id: button
+    color: 133
+    color2: 15
+- type: baseDestroyed
+  backgroundImage: BACK15.SCR
+  elements:
+  - id: palette
+    color: 7
+    color2: 2
+  - id: window
+    color: 133
+  - id: text
+    color: 15
+    color2: 138
+  - id: button
+    color: 133
+    color2: 15
+- type: dogfightInfo
+  backgroundImage: BACK15.SCR
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 239
+  - id: text
+    color: 15
+  - id: button
+    color: 133
+    color2: 15
+- type: baseDefense
+  backgroundImage: BACK04.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 2
+  - id: window
+    color: 246
+  - id: text
+    color: 15
+  - id: button
+    color: 133
+    color2: 15
+- type: baseDefense_geo
+  backgroundImage: BACK04.SCR
+  elements:
+  - id: palette
+    color: 2
+  - id: window
+    color: 133
+  - id: text
+    color: 15
+    color2: 138
+  - id: button
+    color: 133
+    color2: 15
+- type: terrorSite
+  elements:
+  - id: palette
+    color: 3
+  - id: window
+    color: 133
+  - id: text
+    color: 1
+  - id: button
+    color: 133
+    color2: 1
+- type: alienBase
+  backgroundImage: BACK13.SCR
+  elements:
+  - id: palette
+    color: 3
+  - id: window
+    color: 239
+  - id: text
+    color: 15
+  - id: button
+    color: 133
+    color2: 15
+- type: geoResearchRequired
+  backgroundImage: BACK05.SCR
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 239
+  - id: text1
+    color: 239
+  - id: text2
+    color: 138
+  - id: button
+    color: 133
+    color2: 15
+- type: trainingFinished
+  backgroundImage: BACK02.SCR
+  elements:
+  - id: palette
+    color: 6
+  - id: window
+    color: 239
+  - id: text1
+    color: 239
+  - id: text2
+    color: 138
+  - id: button
+    color: 133
+    color2: 15
+- type: geoNewCraft
+  backgroundImage: BACK13.SCR
+  elements:
+  - id: palette
+    color: 6
+  - id: window
+    color: 239
+  - id: text1
+    color: 239
+  - id: text2
+    color: 138
+  - id: button
+    color: 133
+    color2: 15
+- type: geoNewFacility
+  backgroundImage: BACK13.SCR
+  elements:
+  - id: palette
+    color: 6
+  - id: window
+    color: 239
+  - id: text1
+    color: 239
+  - id: text2
+    color: 138
+  - id: button
+    color: 133
+    color2: 15
+- type: geoNewItem
+  backgroundImage: BACK13.SCR
+  elements:
+  - id: palette
+    color: 6
+  - id: window
+    color: 239
+  - id: text1
+    color: 239
+  - id: text2
+    color: 138
+  - id: button
+    color: 133
+    color2: 15
+- type: geoManufacture
+  backgroundImage: BACK17.SCR
+  elements:
+  - id: palette
+    color: 6
+  - id: window
+    color: 239
+  - id: text1
+    color: 239
+  - id: text2
+    color: 138
+  - id: button
+    color: 133
+    color2: 15
+- type: dogfight
+  elements:
+  - id: minimizeButtonDummy
+    color: 80
+  - id: standoffButton
+    color: 81
+  - id: cautiousButton
+    color: 81
+  - id: standardButton
+    color: 81
+  - id: aggressiveButton
+    color: 81
+  - id: disengageButton
+    color: 81
+  - id: ufoButton
+    color: 81
+  - id: text
+    color: 15
+  - id: numbers
+    color: 89
+  - id: distance
+    color: 89
+  - id: oceanIndicator
+    color: 80
+  - id: minimizedNumber
+    color: 80
+  - id: radarDetail
+    color: 108
+    color2: 111
+  - id: craftRange
+    color: 160
+    color2: 176
+  - id: radarRange
+    color: 112
+    color2: 128
+  - id: damageRange
+    color: 13
+    color2: 14
+  - id: disabledWeapon
+    color: 24
+    color2: 7
+  - id: disabledAmmo
+    color: 24
+  - id: shieldRange
+    color: 80
+    color2: 85
+  - id: previewTop
+    pos:
+    - 0
+    - 96
+    size:
+    - 160
+    - 15
+  - id: previewBot
+    pos:
+    - 0
+    - 111
+    size:
+    - 160
+    - 29
+  - id: previewMid
+    pos:
+    - 0
+    - 140
+    size:
+    - 160
+    - 52
+- type: psiTraining
+  backgroundImage: BACK01.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 7
+  - id: window
+    color: 246
+  - id: text
+    color: 15
+  - id: button1
+    color: 133
+    color2: 15
+  - id: button2
+    color: 133
+    color2: 15
+- type: martialTraining
+  backgroundImage: BACK02.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 7
+  - id: window
+    color: 246
+  - id: text
+    color: 15
+  - id: button1
+    color: 133
+    color2: 15
+  - id: button2
+    color: 133
+    color2: 15
+- type: allocatePsi
+  backgroundImage: BACK01.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 7
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+    border: 218
+  - id: button
+    color: 133
+    color2: 15
+- type: allocateMartial
+  backgroundImage: BACK02.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 7
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+    border: 218
+  - id: button
+    color: 133
+    color2: 15
+- type: oxceLinks
+  backgroundImage: BACK01.SCR
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 239
+  - id: text
+    color: 15
+  - id: button
+    color: 133
+    color2: 15
+- type: geoscapeEvent
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 239
+  - id: text1
+    color: 138
+    color2: 1
+  - id: text2
+    color: 1
+    color2: 133
+  - id: list
+    color: 1
+    color2: 48
+    border: 239
+  - id: button
+    color: 133
+    color2: 1
+- type: promotions
+  backgroundImage: BACK01.SCR
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 239
+  - id: heading
+    color: 48
+  - id: text
+    color: 15
+  - id: list
+    color: 239
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: cannotReequip
+  backgroundImage: BACK01.SCR
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 239
+  - id: heading
+    color: 48
+  - id: text
+    color: 15
+  - id: list
+    color: 239
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: debriefing
+  backgroundImage: BACK01.SCR
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 239
+  - id: heading
+    color: 48
+  - id: text
+    color: 15
+  - id: list
+    color: 239
+    color2: 48
+    custom: 254
+  - id: totals
+    color: 133
+  - id: button
+    color: 133
+    color2: 15
+  - id: errorPalette
+    color: 0
+  - id: errorMessage
+    color: 133
+- type: commendations
+  backgroundImage: BACK01.SCR
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 239
+  - id: heading
+    color: 48
+  - id: list
+    color: 239
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: commendationsLate
+  backgroundImage: BACK02.SCR
+  music: GMLOSE
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 7
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+    border: 218
+  - id: button
+    color: 133
+    color2: 15
+- type: dependencyTree
+  backgroundImage: BACK13.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: itemLocations
+  backgroundImage: BACK13.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 0
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: manageContainment
+  backgroundImage: BACK05.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 1
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+    border: 218
+  - id: button
+    color: 133
+    color2: 15
+  - id: button2
+    color: 133
+    color2: 15
+  - id: touchButton
+    color: 241
+  - id: errorPalette
+    color: 6
+  - id: errorMessage
+    color: 241
+- type: globalContainmentMenu
+  backgroundImage: BACK05.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 1
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+    border: 218
+  - id: button
+    color: 133
+    color2: 15
+- type: dismantleFacility
+  backgroundImage: BACK13.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 6
+  - id: window
+    color: 241
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 208
+- type: globalManufactureMenu
+  backgroundImage: BACK17.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 6
+  - id: window
+    color: 246
+  - id: text1
+    color: 246
+    color2: 208
+  - id: text2
+    color: 241
+  - id: list
+    color: 239
+    color2: 48
+    border: 246
+  - id: button
+    color: 133
+    color2: 15
+- type: globalResearchMenu
+  backgroundImage: BACK05.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 1
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+    border: 218
+  - id: button
+    color: 133
+    color2: 15
+- type: globalResearchDiary
+  backgroundImage: BACK05.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 1
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+    border: 218
+  - id: button
+    color: 133
+    color2: 15
+- type: techTreeViewer
+  backgroundImage: BACK05.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 1
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+    border: 218
+  - id: listExtended
+    color: 208
+    color2: 213
+    border: 70
+  - id: button
+    color: 133
+    color2: 15
+- type: techTreeSelect
+  backgroundImage: BACK05.SCR
+  parent: techTreeViewer
+  elements:
+  - id: window
+    color: 213
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+    border: 218
+  - id: button
+    color: 133
+    color2: 15
+- type: sackSoldier
+  backgroundImage: BACK13.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 6
+  - id: window
+    color: 241
+  - id: text
+    color: 15
+  - id: button
+    color: 133
+    color2: 15
+- type: soldierArmor
+  backgroundImage: BACK14.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 4
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+  - id: list
+    color: 239
+    border: 213
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: soldierTransform
+  backgroundImage: BACK14.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 4
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+  - id: list
+    color: 239
+    border: 213
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: soldierRank
+  backgroundImage: BACK14.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 4
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+  - id: list
+    color: 239
+    color2: 48
+    border: 213
+  - id: button
+    color: 133
+    color2: 15
+- type: soldierAvatar
+  backgroundImage: BACK14.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 4
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+  - id: list
+    color: 239
+    border: 213
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: soldierVoice
+  backgroundImage: BACK14.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 4
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+  - id: list
+    color: 239
+    color2: 48
+    border: 213
+  - id: button
+    color: 133
+    color2: 15
+- type: soldierDiaryLight
+  backgroundImage: BACK14.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 4
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+  - id: list
+    color: 239
+    border: 213
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: soldierBonus
+  backgroundImage: BACK14.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 4
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+  - id: list
+    color: 239
+    border: 213
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: soldierMemorial
+  backgroundImage: BACK02.SCR
+  music: GMLOSE
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 7
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+    border: 218
+  - id: button
+    color: 133
+    color2: 15
+- type: soldierDiary
+  backgroundImage: BACK02.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 7
+  - id: window
+    color: 241
+  - id: text1
+    color: 218
+  - id: text2
+    color: 241
+    color2: 218
+  - id: text3
+    color: 218
+  - id: list
+    color: 239
+    color2: 48
+    border: 241
+  - id: button
+    color: 133
+    color2: 15
+- type: soldierDiaryPerformance
+  backgroundImage: BACK02.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 7
+  - id: window
+    color: 241
+  - id: text1
+    color: 218
+  - id: text2
+    color: 241
+    color2: 218
+  - id: list
+    color: 239
+    color2: 48
+    border: 241
+  - id: button
+    color: 133
+    color2: 15
+- type: soldierDiaryMission
+  backgroundImage: BACK16.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 1
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    border: 213
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: craftEquipmentSave
+  backgroundImage: BACK04.SCR
+  parent: craftEquipment
+  elements:
+  - id: window
+    color: 241
+  - id: text
+    color: 15
+    color2: 208
+  - id: button
+    color: 133
+    color2: 15
+  - id: list
+    color: 239
+    color2: 48
+    border: 241
+- type: craftEquipmentLoad
+  backgroundImage: BACK04.SCR
+  parent: craftEquipment
+  elements:
+  - id: window
+    color: 241
+  - id: text
+    color: 15
+    color2: 208
+  - id: button
+    color: 133
+    color2: 15
+  - id: list
+    color: 239
+    color2: 48
+    border: 241
+- type: craftArmor
+  backgroundImage: BACK14.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 4
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+  - id: button
+    color: 133
+    color2: 15
+  - id: button2
+    color: 133
+    color2: 15
+  - id: touchButton
+    color: 241
+  - id: list
+    color: 239
+    color2: 48
+  - id: otherCraft
+    color: 246
+- type: craftWeapons
+  backgroundImage: BACK14.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 4
+  - id: window
+    color: 246
+  - id: text
+    color: 15
+    color2: 218
+  - id: list
+    color: 239
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+  - id: errorPalette
+    color: 4
+  - id: errorMessage
+    color: 246
+- type: craftSoldiers
+  backgroundImage: BACK02.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 2
+  - id: window
+    color: 246
+  - id: text
+    color: 1
+    color2: 208
+  - id: list
+    color: 1
+    color2: 7
+    border: 246
+  - id: button
+    color: 133
+    color2: 1
+  - id: button2
+    color: 133
+    color2: 1
+  - id: touchButton
+    color: 241
+  - id: otherCraft
+    color: 246
+- type: craftPilots
+  backgroundImage: BACK02.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 6
+  - id: window
+    color: 241
+  - id: text1
+    color: 241
+    color2: 218
+  - id: text2
+    color: 208
+  - id: list
+    color: 239
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: craftPilotsSelect
+  backgroundImage: BACK02.SCR
+  parent: craftPilots
+  elements:
+  - id: window
+    color: 241
+  - id: text1
+    color: 241
+    color2: 218
+  - id: text2
+    color: 208
+  - id: list
+    color: 239
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+- type: briefing
+  elements:
+  - id: window
+    color: 239
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+- type: stats
+  elements:
+  - id: numMaxHealth
+    color: 144
+    pos:
+    - 278
+    - 0
+    custom: 2
+  - id: textName
+    color: 64
+  - id: barTUs
+    color: 64
+  - id: barEnergy
+    color: 144
+  - id: barHealth
+    color: 32
+    color2: 82
+  - id: barWounds
+    color: 32
+  - id: barBravery
+    color: 192
+  - id: barMorale
+    color: 192
+  - id: barReactions
+    color: 144
+  - id: barFiring
+    color: 128
+  - id: barThrowing
+    color: 96
+  - id: barMelee
+    color: 224
+  - id: barStrength
+    color: 48
+  - id: barMana
+    color: 128
+  - id: barPsiStrength
+    color: 192
+  - id: barPsiSkill
+    color: 192
+  - id: barFrontArmor
+    color: 80
+  - id: barLeftArmor
+    color: 80
+  - id: barRightArmor
+    color: 80
+  - id: barRearArmor
+    color: 80
+  - id: barUnderArmor
+    color: 80
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 144
+- type: minimap
+  elements:
+  - id: textLevel
+    color: 64
+  - id: emptySpace
+    color: 260
+- type: medikit
+  elements:
+  - id: numPK
+    color: 16
+  - id: numStim
+    color: 16
+  - id: numHeal
+    color: 16
+  - id: textPart
+    color: 32
+  - id: numWounds
+    color: 32
+  - id: buttonEnd
+    pos:
+    - 220
+    - 140
+    size:
+    - 20
+    - 20
+- type: systemMenu
+  elements:
+  - id: text
+    color: 15
+  - id: button
+    color: 133
+    color2: 15
+- type: articleUnit
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: title
+    color: 244
+    color2: 239
+  - id: text
+    color: 15
+    color2: 244
+  - id: list
+    color: 239
+    color2: 48
+- type: articleSoldier
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: title
+    color: 244
+    color2: 239
+  - id: text
+    color: 15
+    color2: 244
+  - id: list
+    color: 239
+    color2: 48
+- type: articleText
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: title
+    color: 244
+  - id: text
+    color: 15
+    color2: 244
+- type: articleArmor
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 244
+  - id: list
+    color: 239
+    color2: 48
+- type: articleCraftWeapon
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 244
+  - id: list
+    color: 239
+    color2: 48
+- type: articleItem
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 244
+  - id: list
+    color: 239
+    color2: 48
+  - id: ammoColor
+    color: 32
+- type: articleTFTD
+  palette: PAL_UFOPAEDIA
+  backgroundImage: ExtendedPediaBackgroundPalUfopaedia
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 244
+  - id: list
+    color: 239
+    color2: 48
+- type: articleCraftTFTD
+  palette: PAL_UFOPAEDIA
+  backgroundImage: ExtendedPediaBackgroundPalUfopaedia
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 244
+  - id: list
+    color: 239
+    color2: 48
+- type: articleCraftWeaponTFTD
+  palette: PAL_BATTLEPEDIA
+  backgroundImage: ExtendedPediaBackgroundPalBattlepedia
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 244
+  - id: list
+    color: 239
+    color2: 48
+- type: articleVehicleTFTD
+  palette: PAL_BATTLEPEDIA
+  backgroundImage: ExtendedPediaBackgroundPalBattlepedia
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 244
+  - id: list
+    color: 239
+    color2: 48
+- type: articleItemTFTD
+  palette: PAL_BATTLEPEDIA
+  backgroundImage: ExtendedPediaBackgroundPalBattlepedia
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 244
+  - id: list
+    color: 239
+    color2: 48
+  - id: ammoColor
+    color: 32
+- type: articleArmorTFTD
+  palette: PAL_BATTLEPEDIA
+  backgroundImage: ExtendedPediaBackgroundPalBattlepedia
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 244
+  - id: list
+    color: 239
+    color2: 48
+- type: articleBaseFacilityTFTD
+  palette: PAL_BASESCAPE
+  backgroundImage: ExtendedPediaBackgroundPalBasescape
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 218
+  - id: list
+    color: 239
+    color2: 48
+- type: articleUsoTFTD
+  palette: PAL_GEOSCAPE
+  backgroundImage: ExtendedPediaBackgroundPalGeoscape
+  elements:
+  - id: button
+    color: 133
+    color2: 15
+  - id: text
+    color: 15
+    color2: 138
+  - id: list
+    color: 239
+    color2: 48
+- type: statsForNerds
+  backgroundImage: BACK05.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 1
+  - id: window
+    color: 218
+  - id: text
+    color: 15
+    color2: 208
+  - id: list
+    color: 239
+    color2: 48
+    border: 218
+  - id: listExtended
+    color: 208
+    color2: 213
+  - id: button
+    color: 133
+    color2: 15
+  - id: comboBox
+    color: 48
+    color2: 15
+- type: soldierTransformation
+  backgroundImage: BACK02.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 2
+  - id: window
+    color: 241
+  - id: text
+    color: 15
+    color2: 208
+  - id: list1
+    color: 246
+    color2: 208
+    border: 218
+  - id: list2
+    color: 218
+    color2: 208
+    border: 218
+  - id: button
+    color: 133
+    color2: 15
+- type: transformationList
+  backgroundImage: BACK02.SCR
+  palette: PAL_BASESCAPE
+  elements:
+  - id: palette
+    color: 2
+  - id: window
+    color: 241
+  - id: text1
+    color: 218
+  - id: text2
+    color: 241
+  - id: list
+    color: 239
+    border: 241
+    color2: 48
+  - id: button
+    color: 133
+    color2: 15
+  - id: button2
+    color: 133
+    color2: 15
+- type: transferMenu
+  elements:
+  - id: button2
+    color: 133
+    color2: 15
+  - id: touchButton
+    color: 241
+- type: multipleTargets
+  elements:
+  - id: text
+    color: 15
+    color2: 138
+- type: errorMessages
+  elements:
+  - id: battlescapePalette
+    color: -1
+  - id: battlescapeColor
+    color: 0
+- type: battlescape
+  elements:
+  - id: textLoad
+    color: 15
+  - id: textName
+    color: 16
+  - id: numEnergy
+    color: 16
+  - id: numHealth
+    color: 32
+  - id: numMorale
+    color: 192
+  - id: barTUs
+    color: 48
+  - id: barEnergy
+    color: 16
+  - id: barHealth
+    color: 32
+    color2: 82
+  - id: barMorale
+    color: 192
+  - id: barMana
+    color: 208
+  - id: numAmmoLeft
+    color: 16
+  - id: numAmmoRight
+    color: 16
+  - id: buttonReserveNone
+    color: 67
+  - id: buttonReserveSnap
+    color: 35
+  - id: buttonReserveAimed
+    color: 35
+  - id: buttonReserveAuto
+    color: 35
+  - id: buttonReserveKneel
+    color: 35
+  - id: buttonZeroTUs
+    color: 35
+  - id: infoBoxOK
+    color: 15
+    color2: 27
+    border: 20
+  - id: infoBoxOKButton
+    color: 15
+  - id: infoBox
+    color: -1
+    color2: 10
+    border: 2
+  - id: infoBoxText
+    color: -1
+    color2: 14
+    border: 2
+  - id: grenadeMenu
+    color: 15
+    color2: 27
+    border: 20
+  - id: numLayers
+    color: 15
+  - id: warning
+    color: 16
+    color2: 32
+  - id: messageWindows
+    color: 15
+    color2: 48
+    border: 7
+  - id: thinkingProgressBar
+    color: 33
+    color2: 65
+    border: 1
+  - id: messageWindowButtons
+    color: 133
+    color2: 15
+  - id: messageWindowBorder
+    color: 15
+  - id: actionMenu
+    color: 24
+    color2: 236
+    border: 233
+  - id: grenadeBackground
+    color: 24
+    color2: 28
+    border: 15
+- type: inventory
+  elements:
+  - id: textSlot
+    color: 64
+    color2: 16
+    pos:
+    - 65
+    - 95
+    size:
+    - 70
+    - 9
+  - id: textName
+    color: 16
+  - id: textTUs
+    color: 48
+    color2: 16
+  - id: textWeight
+    color: 64
+    color2: 16
+  - id: textStatLine1
+    custom: 1
+    color: 64
+    color2: 16
+  - id: textStatLine2
+    custom: 2
+    color: 64
+    color2: 16
+  - id: textStatLine3
+    custom: 3
+    color: 64
+    color2: 16
+  - id: textStatLine4
+    custom: 4
+    color: 64
+    color2: 16
+  - id: textAmmo
+    color: 16
+    color2: 16
+- type: geoManufactureComplete
+  elements:
+  - id: text2
+    color: 15

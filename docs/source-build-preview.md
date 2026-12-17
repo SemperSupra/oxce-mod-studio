@@ -1,10 +1,13 @@
-# Source-built preview candidate (build only)
+# Source-built preview
 
 `.github/workflows/source-build-preview.yml` rebuilds the browser preview from
 source on free public runners, instead of the retained Actions artifacts the
-R8 publisher (`publish-r8-preview.yml`) depends on. It has `contents: read`
-only, no Pages or deploy job, and changes nothing live. Deployment and any
-newer game content remain separate owner-gated steps.
+R8 publisher (`publish-r8-preview.yml`, kept unchanged as the rollback path)
+depends on. Pull-request and push runs only build and replay
+(`contents: read`); deployment exists solely as a `workflow_dispatch` job
+with `deploy=true` on `main`, with Pages/OIDC write permissions confined to
+that job and live readback probes afterwards. Any newer game content remains
+a separate owner-gated step.
 
 ## Inputs, all in-repo or fetched by exact SHA
 
@@ -15,7 +18,7 @@ newer game content remain separate owner-gated steps.
 | ModLab overlay | SemperSupra/OpenXcom `e9b79d6ebb76f1a14425f841736ffc874bd13baa`, exactly six files, each Git-blob asserted by `overlay-modlab.py` |
 | Runtime host + staging | `rdte/runtime-host/`, `rdte/pages-preview/{stage,probe,transform}.py` in this repo (from `71d5d207aa9e3486e62dc98fba3d8e23b27a1bbe`) |
 | Workspace adapter | `rdte/studio-git-transport/src/{index,indexeddb}.mjs` (blobs `6ad61a5d…`, `17210edb…`, from `0c83a0d199aeb46c89c832f983ee1c57a054e15a`) |
-| Game content | this repo `84ff64919384049dae8bf1391332442a0e141ce7` — the already-public R8 Signal Frontier snapshot, blob-verified by `prepare-example.py`. No new game content. |
+| Game content | `signal-frontier/` in this repo — the owner-approved 116-file chapters I–IV snapshot (license pending), hash-pinned in `signal-frontier.snapshot.json` (tree `87d95d25…d89cc`) and verified file-for-file before building. No token enters the build. |
 
 The ModLab re-pin is the one deliberate change from the shipped R8 bytes: the
 R8 overlay came from a studio snapshot whose `src/main.cpp` differs from the
@@ -26,29 +29,43 @@ therefore rebuilt, not copied.
 ## What a run proves
 
 1. Runtime-host/service-worker unit contracts and staging boundary controls.
-2. The game snapshot rebuilds to the R8 oracle exactly: 64 source files,
-   99 build files, archive SHA-256 `429a410b…48153`, pipeline exit 3,
-   mission source gate `BLOCKED` (diagnostic, never promoted to success).
+2. The game snapshot rebuilds to the pinned candidate exactly: 116 source
+   files, 135 build files, archive SHA-256 `d0f28d7a…5735` (12,334,934 B),
+   content tree `fdfaf255…bdb6`, pipeline exit 0, mission source gate
+   `PASS_RUNTIME_UNVERIFIED`, packaged without diagnostic opt-in. The receipt
+   also cross-joins content and engine identities into the staged inventory.
 3. Both engines compile from source (stock + canonical ModLab), each with a
    `corresponding-source.tar.gz` beside the WASM and a hash-closed
    `runtime-engine.json`.
 4. Host + content + engines assemble via `package-app.mjs`, stage with a
    full hash inventory (`CLEAN_STATIC_WORKSHOP_STAGE` / `NOT_DEPLOYED`), and
    a receipt (`scripts/source-build-preview.py`) records every pin and hash.
-5. Chromium replays the rebuilt stage at the project-page path: stock
-   campaign, saves, offline restore, ModLab validation.
+5. Chromium replays the rebuilt stage at the project-page path, with no
+   diagnostic opt-in (notice hidden, box unchecked): stock campaign, saves,
+   offline restore, ModLab validation.
+6. On a manual `deploy=true` dispatch from `main` only: Pages deployment of
+   that run's stage, then 9 live readback probes (root, preview, release,
+   precache, service worker, both WASM, both source descriptors) against the
+   exact deployed bytes.
 
-Not proven by a run: deployment, complete campaign, human/assistive-technology
-acceptance, Firefox/WebKit replay of the rebuilt stage, byte-reproducibility
-of the corresponding-source tarballs (plain `tar -czf`; compare content
-inventories, not tarball bytes).
+Not proven by a build run: deployment (only a dispatch deploy run proves
+that, via its readbacks), complete campaign, independently driven tactical
+play, native builds, balance, audio acceptance, human/assistive-technology
+acceptance, Firefox/WebKit replay of this stage, byte-reproducibility of the
+WASM/corresponding-source tarballs across runs (functional, not byte,
+convergence; content pins are exact every run). `release.json` still says
+`browserExecution: NOT_RUN` because it is written at packaging time; browser
+proof is the replay evidence artifact.
 
 ## Updating the game snapshot later
 
 A newer snapshot is an owner-approved, positively selected promotion. In that
-same reviewed change: update `GAME_COMMIT` in the workflow and the content
-pins in `scripts/source-build-preview.py` to the approved candidate's exact
-counts/digests/gate, so the fail-closed checks keep meaning something. No
+same reviewed change: replace `signal-frontier/` and
+`signal-frontier.snapshot.json`, and update the content pins in
+`scripts/source-build-preview.py` to the approved candidate's exact
+counts/digests/gate, so the fail-closed checks keep meaning something. The
+content commit recorded in the build is the public checkout that contained
+the snapshot (PR head, or `main`); the tree hash is the content identity. No
 private-repo token belongs in this public workflow.
 
 License note: the engine is GPL-3.0 with corresponding source beside each

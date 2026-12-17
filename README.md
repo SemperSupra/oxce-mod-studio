@@ -1,2 +1,65 @@
-# oxce-mod-studio
-Public release repository for OXCE Mod Studio.
+# OXCE Mod Studio — public preview
+
+Public release repository for OXCE Mod Studio and the Signal Frontier
+development preview.
+
+**Play the preview:** https://sempersupra.github.io/oxce-mod-studio/
+
+Signal Frontier is an original standalone game for the OpenXcom Extended
+(OXCE) engine. It contains no commercial UFO Defense or TFTD data and needs
+none. The preview runs the actual stock OXCE engine, and a ModLab
+observer/diagnostic build, as WebAssembly in your browser; saves stay in your
+browser and can be exported.
+
+## Scope — read this first
+
+This is a **chapters I–IV development preview**, not a finished game.
+
+- The game source pipeline passes its mission source gate
+  (`PASS_RUNTIME_UNVERIFIED`). The build workflow replays the strategic path
+  of each rebuilt stage in Chromium on the stock WASM engine before any
+  deployment can happen.
+- Not yet qualified: the complete campaign, native desktop builds,
+  independently driven tactical play, balance, audio acceptance, and
+  assistive-technology/human acceptance. The release record
+  (`preview/release.json`) states the exact qualification; trust it over any
+  summary, including this one. That record is written at packaging time, so
+  its `browserExecution: NOT_RUN` predates the workflow's Chromium replay,
+  whose evidence is the run's `source-build-evidence` artifact.
+
+## Exact pins
+
+| Input | Pin |
+|---|---|
+| Stock OXCE 8.6.5 | `668880bb756852f0734cfe92e438e400080a2f4d` (MeridianOXC/OpenXcom) |
+| ModLab overlay | `e9b79d6ebb76f1a14425f841736ffc874bd13baa` (SemperSupra/OpenXcom, six files) |
+| Signal Frontier snapshot | `signal-frontier/` in this repository (116 files, hash-pinned in `signal-frontier.snapshot.json`); staged ZIP SHA-256 `d0f28d7a1956741d27bbd9d001a5ccc74292f4096adc86e687fdfc1c3ace5735`, 135 files |
+| WASM adapter / runtime host | in this repository at `rdte/browser-runtime/` and `rdte/runtime-host/`; SDL and Emscripten inputs pinned by SHA in the build scripts |
+
+## Rebuild it
+
+The preview is built from source in this repository by
+`.github/workflows/source-build-preview.yml` on public runners: pinned stock
+engine and ModLab overlay, platform-only WASM adapter, the Signal Frontier
+snapshot staged by its own generators
+(`scripts/qualify-signal-frontier-source.py` in the snapshot — needs Go,
+Python 3, Node; no network for the game build itself), and the runtime host
+packaging, with fail-closed hash verification at each step. Deleting every
+Actions artifact loses nothing needed to rebuild. Deployment is a manual
+dispatch of that workflow from `main` with `deploy=true`, followed by live
+readback probes against the exact deployed bytes; pull-request and push runs
+cannot deploy.
+
+## Licenses and notices
+
+- The OXCE engine is **GPL-3.0**. The complete corresponding source for each
+  WebAssembly build — engine, adapter, SDL libraries, and Emscripten ports,
+  with their license and notice files — is downloadable from the preview
+  ("OXCE source" / "ModLab source") and hash-pinned in
+  `preview/release.json`.
+- Some runtime-host files carry their own SPDX headers
+  (`GPL-3.0-or-later`, `Apache-2.0`); those headers govern those files.
+- **Signal Frontier content and the Studio code have no license yet; a
+  license decision is pending.** Publication of this preview grants no reuse
+  rights in them beyond playing the preview and inspecting/rebuilding the
+  source snapshot. This paragraph will be replaced when the license lands.

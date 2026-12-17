@@ -1,0 +1,206 @@
+ufopaedia:
+  - id: STR_SF_ARCHIVE_CAIRN
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC01.SCR
+    text_width: 151
+    listOrder: 10
+    text: STR_SF_ARCHIVE_CAIRN_TEXT
+  - id: STR_SF_ARCHIVE_SERVICE
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC02.SCR
+    text_width: 151
+    listOrder: 20
+    text: STR_SF_ARCHIVE_SERVICE_TEXT
+  - id: STR_SF_ARCHIVE_INSTRUMENT
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC03.SCR
+    text_width: 151
+    listOrder: 30
+    text: STR_SF_ARCHIVE_INSTRUMENT_TEXT
+  - id: STR_SF_SURVEY_SHELL
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC03.SCR
+    text_width: 151
+    listOrder: 32
+    text: STR_SF_CALIBRATION_REPORT_TEXT
+    requires: [STR_SF_SURVEY_SHELL]
+  - id: STR_SF_FIELD_EVIDENCE
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC04.SCR
+    text_width: 151
+    listOrder: 34
+    text: STR_SF_FIELD_EVIDENCE_REPORT_TEXT
+    requires: [STR_SF_FIELD_EVIDENCE]
+  - id: STR_SF_PASSIVE_SURVEY
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC04.SCR
+    text_width: 151
+    listOrder: 36
+    text: STR_SF_PASSIVE_SURVEY_REPORT_TEXT
+    requires: [STR_SF_PASSIVE_SURVEY]
+  - id: STR_SF_ARCHIVE_RELAY
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC04.SCR
+    text_width: 151
+    listOrder: 40
+    text: STR_SF_ARCHIVE_RELAY_TEXT
+    requires: [STR_SF_RELAY_RESEARCH]
+  - id: STR_SF_RESURVEY_RESULT
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC04.SCR
+    text_width: 151
+    listOrder: 50
+    text: STR_SF_RESURVEY_RESULT_TEXT
+    requires: [STR_SF_RESURVEY_RESULT]
+  - id: STR_SF_SECOND_SIGNAL_RESULT
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC04.SCR
+    text_width: 151
+    listOrder: 60
+    text: STR_SF_SECOND_SIGNAL_RESULT_TEXT
+    requires: [STR_SF_SECOND_SIGNAL_RESULT]
+  - id: STR_SF_CAIRN_CLINIC
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC05.SCR
+    text_width: 151
+    listOrder: 70
+    text: STR_SF_CAIRN_CLINIC_TEXT
+    requires: [STR_SF_CAIRN_CLINIC]
+  - id: STR_SF_CAIRN_RIDGE
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC06.SCR
+    text_width: 151
+    listOrder: 80
+    text: STR_SF_CAIRN_RIDGE_TEXT
+    requires: [STR_SF_CAIRN_RIDGE]
+  - id: STR_SF_CAIRN_CALLS
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC07.SCR
+    text_width: 151
+    listOrder: 90
+    text: STR_SF_CAIRN_CALLS_TEXT
+    requires: [STR_SF_CAIRN_CALLS]
+  - id: STR_SF_CAIRN_PAIR
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC06.SCR
+    text_width: 151
+    listOrder: 100
+    text: STR_SF_CAIRN_PAIR_TEXT
+    requires: [STR_SF_CAIRN_PAIR]
+  - id: STR_SF_CAIRN_MARKS
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC08.SCR
+    text_width: 151
+    listOrder: 110
+    text: STR_SF_CAIRN_MARKS_TEXT
+    requires: [STR_SF_CAIRN_MARKS]
+  - id: STR_SF_CAIRN_REPLY
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC08.SCR
+    text_width: 151
+    listOrder: 120
+    text: STR_SF_CAIRN_REPLY_TEXT
+    requires: [STR_SF_CAIRN_REPLY]
+  - id: STR_SF_CAIRN_WATCH
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC07.SCR
+    text_width: 151
+    listOrder: 130
+    text: STR_SF_CAIRN_WATCH_TEXT
+    requires: [STR_SF_CAIRN_WATCH]
+  - id: STR_SF_CAIRN_ORDER
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC08.SCR
+    text_width: 151
+    listOrder: 140
+    text: STR_SF_CAIRN_ORDER_TEXT
+    requires: [STR_SF_CAIRN_ORDER]
+  - id: STR_SF_CAIRN_SYNC
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC07.SCR
+    text_width: 151
+    listOrder: 150
+    text: STR_SF_CAIRN_SYNC_TEXT
+    requires: [STR_SF_CAIRN_SYNC]
+  - id: STR_SF_CAIRN_TRACE
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC05.SCR
+    text_width: 151
+    listOrder: 160
+    text: STR_SF_CAIRN_TRACE_TEXT
+    requires: [STR_SF_CAIRN_TRACE]
+  - id: STR_SF_CAIRN_LEDGER
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC09.SCR
+    text_width: 151
+    listOrder: 170
+    text: STR_SF_CAIRN_LEDGER_TEXT
+    requires: [STR_SF_CAIRN_LEDGER]
+  - id: STR_SF_CAIRN_LAMPS
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC10.SCR
+    text_width: 151
+    listOrder: 180
+    text: STR_SF_CAIRN_LAMPS_TEXT
+    requires: [STR_SF_CAIRN_LAMPS]
+  - id: STR_SF_CAIRN_LIGHT
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC11.SCR
+    text_width: 151
+    listOrder: 190
+    text: STR_SF_CAIRN_LIGHT_TEXT
+    requires: [STR_SF_CAIRN_LIGHT]
+  - id: STR_SF_CAIRN_DARK
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC12.SCR
+    text_width: 151
+    listOrder: 200
+    text: STR_SF_CAIRN_DARK_TEXT
+    requires: [STR_SF_CAIRN_DARK]
+  - id: STR_SF_CAIRN_NIGHT
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC13.SCR
+    text_width: 151
+    listOrder: 210
+    text: STR_SF_CAIRN_NIGHT_TEXT
+    requires: [STR_SF_CAIRN_NIGHT]
+  - id: STR_SF_CAIRN_BENCH_ORDER
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC14.SCR
+    text_width: 151
+    listOrder: 220
+    text: STR_SF_CAIRN_BENCH_ORDER_TEXT
+    requires: [STR_SF_CAIRN_BENCH_ORDER]
+  - id: STR_SF_CAIRN_BENCH_SYNC
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC15.SCR
+    text_width: 151
+    listOrder: 230
+    text: STR_SF_CAIRN_BENCH_SYNC_TEXT
+    requires: [STR_SF_CAIRN_BENCH_SYNC]

@@ -11,6 +11,11 @@ import { installAudioCapture, saveCapturedAudio } from './audio-capture.mjs';
 const root = resolve(process.env.PWA_DIRECTORY ?? ''), evidence = resolve(process.env.EVIDENCE_DIR ?? '');
 if (!process.env.PWA_DIRECTORY || !process.env.EVIDENCE_DIR) throw new Error('PWA_DIRECTORY and EVIDENCE_DIR are required');
 await mkdir(evidence, { recursive: true });
+// The packaged release record is the qualification oracle for this replay:
+// non-diagnostic chapters I-IV preview, complete game not qualified.
+const releaseRecord = JSON.parse(await readFile(resolve(root, 'release.json'), 'utf8'));
+assert.equal(releaseRecord.qualification.sourceGate, 'PASS_RUNTIME_UNVERIFIED');
+assert.equal(releaseRecord.qualification.completeGame, 'NOT_QUALIFIED');
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 // This static server is part of the public Linux CI qualification, not a local
@@ -30,7 +35,7 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const url = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, acceptDownloads: true });
-const errors = [], observations = { engine: 'ACTUAL_COMPILED_OXCE', completeGame: 'NOT_QUALIFIED', sourceGate: 'BLOCKED', humanListening: 'NOT_RUN' };
+const errors = [], observations = { engine: 'ACTUAL_COMPILED_OXCE', completeGame: 'NOT_QUALIFIED', sourceGate: releaseRecord.qualification.sourceGate, humanListening: 'NOT_RUN' };
 let page;
 function campaign(bytes) {
   const documents = parseAllDocuments(bytes.toString());
@@ -46,7 +51,9 @@ async function clickNative(x, y) {
 }
 async function screenshot(name) { await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true }); }
 async function prepare(engine = 'stock') {
-  await page.locator('#allow-diagnostic').check();
+  // No diagnostic opt-in: the notice must be hidden and the box unchecked.
+  await expect(page.locator('#diagnostic-notice')).toBeHidden();
+  assert.equal(await page.locator('#allow-diagnostic').isChecked(), false);
   await page.locator(engine === 'stock' ? '#prepare-stock' : '#prepare-debug').click();
   await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
   await page.locator('#start-runtime').click();
