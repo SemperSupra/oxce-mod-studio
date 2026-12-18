@@ -59,7 +59,11 @@ cannot deploy.
   `preview/release.json`.
 - Some runtime-host files carry their own SPDX headers
   (`GPL-3.0-or-later`, `Apache-2.0`); those headers govern those files.
-- **Signal Frontier content and the Studio code have no license yet; a
-  license decision is pending.** Publication of this preview grants no reuse
-  rights in them beyond playing the preview and inspecting/rebuilding the
-  source snapshot. This paragraph will be replaced when the license lands.
+- **Signal Frontier is licensed under a code/content split:** code under the
+  Apache License 2.0, creative content (rulesets and game data, writing,
+  art, audio) under CC BY 4.0. The full texts and the exact boundary are in
+  the distribution repository:
+  https://github.com/SemperSupra/oxce-mods (files `LICENSE-CODE`,
+  `LICENSE-CONTENT`, `LICENSING.md`). The Signal Frontier name and logos are
+  not licensed. Studio code in this repository is Apache-2.0 where it
+  carries that license; files with their own SPDX headers keep them.

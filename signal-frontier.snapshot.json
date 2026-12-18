@@ -1,7 +1,7 @@
 {
   "format": "oxce-mod-studio/signal-frontier-snapshot/v1",
   "scope": "Chapters I-IV development preview source snapshot. Source gate PASS_RUNTIME_UNVERIFIED; complete campaign not qualified.",
-  "licenseNotice": "License pending: Signal Frontier content and Studio code have no license yet. Publication of this snapshot and preview grants no reuse rights in them beyond playing the preview and inspecting/rebuilding this snapshot, and beyond the engine's GPL-3.0 and files carrying their own SPDX headers.",
+  "licenseNotice": "Licensed under a code/content split adopted 2026-12-18: snapshot code under the Apache License 2.0; Signal Frontier creative content (game rulesets and data, writing, art, audio) under CC BY 4.0, attribution to SemperSupra contributors. Full texts and boundary: https://github.com/SemperSupra/oxce-mods (LICENSE-CODE, LICENSE-CONTENT, LICENSING.md). The Signal Frontier name and logos are not licensed. The engine remains GPL-3.0 and files carrying their own SPDX headers keep them.",
   "directory": "signal-frontier",
   "files": [
     {
