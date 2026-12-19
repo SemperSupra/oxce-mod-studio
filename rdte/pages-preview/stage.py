@@ -45,7 +45,7 @@ def stage(workshop,root):
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Signal Frontier — play the preview</title>
 <style>body{font:1.1rem system-ui;max-width:48rem;margin:4rem auto;padding:1rem;background:#141d2a;color:#ecf0f3}a{color:#7ed9f4}h1{font-size:2rem}</style>
-<h1>Signal Frontier</h1><p>Original OXCE chapters I–IV development preview. The source gate passes (PASS_RUNTIME_UNVERIFIED); the complete campaign is not qualified. License pending — publication grants no reuse rights in the game or Studio code beyond playing this preview and inspecting the source snapshot.</p>
+<h1>Signal Frontier</h1><p>Original OXCE chapters I–IV development preview. The source gate passes (PASS_RUNTIME_UNVERIFIED); the complete campaign is not qualified. Signal Frontier code is Apache-2.0 and creative content is CC BY 4.0; names and logos are excluded. See the <a href="https://github.com/SemperSupra/oxce-mods/blob/main/LICENSING.md">distribution licensing terms</a> for attribution and scope. OXCE is GPL-3.0; Studio and third-party files retain their applicable license notices.</p>
 <p><a href="preview/">Play Signal Frontier in your browser</a></p>
 <p>The game itself is a visual canvas game; keyboard/screen-reader play is not yet supported.</p>
 <p>The workshop also carries diagnostics and validation tools for the project. The separate browser Studio host requires its own trusted isolated webview origin.</p></html>
