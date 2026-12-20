@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { observeBrowserHost, createLoadFeedback, cedarHostOptions } from './host-feedback.mjs';
+
+test('touch and hybrid devices preserve observed capabilities', () => {
+  const host = { navigator: { maxTouchPoints: 5 }, isSecureContext: true, WebAssembly: {},
+    indexedDB: {}, visualViewport: {}, document: { createElement() {} },
+    matchMedia: query => ({ matches: query === '(any-pointer: coarse)' }) };
+  const touch = observeBrowserHost(host);
+  assert.equal(touch.touchPreferred, true);
+  assert.equal(touch.physicalKeyboard, 'unknown');
+  assert.ok(touch.host.includes('pointer.touch'));
+  host.matchMedia = query => ({ matches: query.startsWith('(any-pointer:') });
+  const hybrid = observeBrowserHost(host);
+  assert.equal(hybrid.touchPreferred, false);
+  assert.ok(hybrid.host.includes('pointer.touch') && hybrid.host.includes('pointer.fine'));
+  assert.equal(observeBrowserHost({}).host.length, 0);
+});
+
+test('loading reports measured work, ready, failure and stops heartbeat', () => {
+  const elements = Object.fromEntries(['load-feedback','load-phase','load-progress','load-elapsed'].map(id =>
+    [id, { hidden:true, dataset:{}, textContent:'', removeAttribute(name) { delete this[name]; }, scrollIntoView() {} }]));
+  let now = 0, tick, stopped = 0;
+  const clock = { performance: { now: () => now }, setInterval: fn => { tick = fn; return 1; },
+    clearInterval: () => { stopped++; } };
+  const feedback = createLoadFeedback({ getElementById: id => elements[id] }, clock);
+  feedback.begin(); now = 3200; tick();
+  assert.match(elements['load-elapsed'].textContent, /3s/);
+  feedback.phase('Checking', 3, 5);
+  assert.equal(elements['load-progress'].value, 3);
+  assert.equal(elements['load-progress'].max, 5);
+  feedback.phase('Checking', 6, 5);
+  assert.equal(elements['load-progress'].value, undefined);
+  feedback.ready('Ready'); assert.equal(elements['load-feedback'].dataset.state, 'ready');
+  assert.equal(stopped, 1);
+  feedback.begin(); feedback.fail(); assert.equal(elements['load-feedback'].dataset.state, 'error');
+  feedback.dismiss(); assert.equal(elements['load-feedback'].hidden, true);
+});
+
+test('Cedar options require independent admission', () => {
+  const observed = observeBrowserHost({ navigator: { maxTouchPoints: 1 } });
+  assert.throws(() => cedarHostOptions(observed, { job:'play' }));
+  const options = cedarHostOptions(observed, { job:'play', admittedRelease:'release-1', admittedProfiles:['touch'] });
+  assert.deepEqual(options.host, observed.host);
+  assert.notEqual(options.host, observed.host);
+  assert.deepEqual(options.admittedProfiles, ['touch']);
+});

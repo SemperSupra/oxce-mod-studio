@@ -1,0 +1,115 @@
+name: Touch keyboard browser qualification
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage_artifact_id:
+        description: Public source-build stage artifact ID
+        required: true
+        type: string
+      stage_sha256:
+        description: SHA256 of the stage archive
+        required: true
+        type: string
+  push:
+    branches: [rdte/touch-keyboard-matrix-20261220]
+    paths: ['.github/workflows/touch-keyboard-browser.yml', 'rdte/touch-keyboard-qualification/**', 'rdte/runtime-host/**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, target: chromium-desktop}
+          - {runner: ubuntu-24.04, target: firefox-desktop}
+          - {runner: ubuntu-24.04, target: chromium-mobile}
+          - {runner: ubuntu-24.04, target: webkit-mobile}
+          - {runner: ubuntu-24.04, target: chromium-tablet}
+          - {runner: ubuntu-24.04, target: webkit-tablet}
+          - {runner: macos-26-intel, target: webkit-desktop}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Fetch immutable public source-built stage
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE_ARTIFACT_ID: ${{ inputs.stage_artifact_id || '17382050181' }}
+          STAGE_SHA256: ${{ inputs.stage_sha256 || '5d441af46dc51cb0afdeab9f37e2c79dd670c8a9ca34e4d1754c91c2ae459045' }}
+        run: |
+          set -euo pipefail
+          [[ "$STAGE_ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          [[ "$STAGE_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/SemperSupra/oxce-mod-studio/actions/artifacts/$STAGE_ARTIFACT_ID/zip" \
+            -o "$RUNNER_TEMP/stage.zip"
+          python3 - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          archive = root / 'stage.zip'
+          if hashlib.sha256(archive.read_bytes()).hexdigest() != os.environ['STAGE_SHA256']:
+              raise SystemExit('Stage archive digest mismatch')
+          target = root / 'stage'
+          target.mkdir()
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  path = pathlib.PurePosixPath(item.filename)
+                  if path.is_absolute() or '..' in path.parts or ((item.external_attr >> 16) & 0o170000) == 0o120000:
+                      raise SystemExit('Unsafe archive entry')
+              z.extractall(target)
+          PY
+          python3 rdte/pages-preview/stage.py verify "$RUNNER_TEMP/stage"
+      - name: Install browser test dependencies
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          case "$TARGET" in
+            chromium-desktop|chromium-mobile|chromium-tablet) npx playwright install --with-deps chromium ;;
+            firefox-desktop) npx playwright install --with-deps firefox ;;
+            webkit-mobile|webkit-tablet) npx playwright install --with-deps webkit ;;
+            webkit-desktop) npx playwright install webkit ;;
+            ios-safari)
+              export APPIUM_HOME="$RUNNER_TEMP/appium-home"
+              npm install --prefix "$RUNNER_TEMP/appium" --no-audit --no-fund appium@3.0.0
+              "$RUNNER_TEMP/appium/node_modules/.bin/appium" driver install xcuitest@10.1.0
+              ;;
+          esac
+      - name: Exercise actual compiled game and verify native save
+        env:
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export STAGE_DIR="$RUNNER_TEMP/stage"
+          export APPIUM_HOME="$RUNNER_TEMP/appium-home"
+          export APPIUM_BIN="$RUNNER_TEMP/appium/node_modules/.bin/appium"
+          export RECEIPT="$RUNNER_TEMP/touch-receipt.json"
+          node --test rdte/runtime-host/host-feedback.test.mjs
+          node rdte/touch-keyboard-qualification/overlay.mjs
+          node rdte/touch-keyboard-qualification/run.mjs
+      - name: Upload public-safe receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: touch-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/touch-receipt.json
+            ${{ runner.temp }}/touch-*.png
+          if-no-files-found: warn
+          retention-days: 7

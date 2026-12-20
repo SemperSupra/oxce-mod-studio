@@ -5,9 +5,19 @@ import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } fr
 import { openIndexedStore } from './workspace/indexeddb.mjs';
 
 import { bindTouchTextInput } from './touch-text-input.mjs';
+import { observeBrowserHost, createLoadFeedback } from './host-feedback.mjs';
 
 const $ = id => document.getElementById(id);
 const touchText = bindTouchTextInput(document);
+const feedback = createLoadFeedback(document);
+function describeHost() {
+  const observation = observeBrowserHost(window);
+  $('host-summary').textContent = 'Browser capabilities · ' + observation.host.join(', ') +
+    ' · Physical keyboard: unknown';
+  $('game-container').dataset.touchPreferred = String(observation.touchPreferred);
+}
+describeHost();
+window.addEventListener('resize', describeHost);
 const base = new URL('./', location.href), decoder = new TextDecoder('utf-8', { fatal: true });
 let launchIntent=null, launchReady=false, finishLaunchCheck;
 const launchCheck=new Promise(resolve=>{finishLaunchCheck=resolve;});
@@ -60,18 +70,28 @@ async function fetchChecked(entry, parent = base) {
   return bytes;
 }
 async function checkedJSON(entry, parent) { return JSON.parse(decoder.decode(await fetchChecked(entry, parent))); }
-async function hydrate(entries, parent) {
+async function hydrate(entries, parent, progress = () => {}) {
   if (!Array.isArray(entries) || entries.length > 16384) throw new Error('Invalid release file count');
-  const result = Array(entries.length); let next = 0;
+  const result = Array(entries.length); let next = 0, complete = 0;
+  progress(0, entries.length);
   await Promise.all(Array.from({ length: Math.min(8, entries.length) }, async () => {
-    while (next < entries.length) { const i = next++; result[i] = { ...entries[i], bytes: await fetchChecked(entries[i], parent) }; }
+    while (next < entries.length) { const i = next++; result[i] = { ...entries[i], bytes: await fetchChecked(entries[i], parent) }; progress(++complete, entries.length); }
   }));
   return result;
 }
+let runtimeWarnings = 0;
 function appendOutput(row) {
+  if (/\b(?:error|fatal|abort(?:ed)?|exception|warn(?:ing)?|cannot|failed)\b/i.test(row.message)) {
+    runtimeWarnings++;
+    $('log-alert').textContent = runtimeWarnings + ' runtime warning or error message(s).';
+    $('runtime-alert').hidden = false;
+  }
   output.push(`${row.channel}: ${row.message}`); if (output.length > 300) output.shift();
   $('log').textContent = output.join('\n');
 }
+$('view-runtime-log').addEventListener('click', () => {
+  $('runtime-details').open = true; $('runtime-details').scrollIntoView({ block: 'nearest' });
+});
 function isBusy() { return preparing || finalizing || session && !['exited', 'failed'].includes(session.state); }
 function controls() {
   const has = id => release?.engines?.some(engine => engine.id === id);
@@ -173,7 +193,7 @@ function syncSaves() {
 
 async function prepare(engineId, requestedMode) {
   if (isBusy() || !launchReady || launchIntent && launchIntent.mode !== requestedMode) return;
-  clearError(); preparing = true; mode = requestedMode; controls();
+  clearError(); preparing = true; mode = requestedMode; controls(); feedback.begin();
   try {
     // Refuse an obsolete build before acquiring engine data or discarding
     // the previous session's evidence. This snapshot is verified again by
@@ -183,7 +203,7 @@ async function prepare(engineId, requestedMode) {
     await requireLaunchBinding(launchIntent, sourceManifest, mode);
     requireCurrentBuild(snapshot, build);
     selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
-    output.length = 0; $('log').textContent = '';
+    output.length = 0; runtimeWarnings = 0; $('log').textContent = ''; $('runtime-alert').hidden = true; $('runtime-details').open = false;
     preferenceNamespace = `settings.${engineId}.${selectedSaveId}`; preferenceConflict = false;
     const preferencesFile = await workspace.readSave(preferenceNamespace, 'options.cfg');
     preferenceHash = preferencesFile?.sha256 ?? null;
@@ -195,10 +215,14 @@ async function prepare(engineId, requestedMode) {
     const engine = await checkedJSON(entry.manifest);
     const saves = await selectedSaves(selectedSaveId);
     sessionHashes = new Map(saves.map(file => [file.path, file.sha256]));
-    const resources = await hydrate(engine.resources, engineBase);
+    feedback.phase('Loading and checking game resources…');
+    const resources = await hydrate(engine.resources, engineBase, (complete, total) =>
+      feedback.phase('Loading and checking game resources · ' + complete + '/' + total, complete, total));
+    feedback.phase('Verifying the project and preparing the engine…');
     activePrepared = await prepareRuntime({ snapshot, build, pipelineReceipt, stagedFiles: gameFiles,
       engine: engine.identity, engineFiles: resources, saveFiles: saves, saveId: selectedSaveId,
       preferencesFile, runId: crypto.randomUUID(), mode, allowDiagnostic: $('allow-diagnostic').checked });
+    feedback.phase('Downloading and checking the engine…');
     const [factoryBytes, wasmBinary] = await Promise.all([
       fetchChecked(engine.factory, engineBase), fetchChecked(engine.wasm, engineBase)]);
     const factory = await loadEngineFactory({ bytes: factoryBytes, expectedSha256: engine.identity.factorySha256 });
@@ -206,7 +230,7 @@ async function prepare(engineId, requestedMode) {
       locateFile: name => localURL(name, engineBase).href, onOutput: appendOutput,
       onState: state => {
         if (state === 'exited' || state === 'failed') {
-          finalizing = true; touchText.setAvailable(false);
+          finalizing = true; touchText.setAvailable(false); $('touch-hint').hidden = true;
         }
         if (state === 'ready') status('Ready. Start when you want to enable game audio and input.');
         if (state === 'running') status(mode === 'validate' ? 'The engine is validating this project…' : 'Game running. Use the game’s Save menu or F5 to save your progress.');
@@ -215,6 +239,7 @@ async function prepare(engineId, requestedMode) {
     $('session-detail').textContent = `${engine.identity.variant} ${engine.identity.version} · ${snapshot.commit.slice(0, 12)} · campaign ${selectedSaveId}`;
     $('start-runtime').textContent = mode === 'validate' ? 'Run validation' : 'Start game & audio';
     $('start-runtime').hidden = false;
+    feedback.ready(mode === 'validate' ? 'Ready to run validation.' : 'Game ready. Tap Start game & audio to continue.');
     session.finished.then(async result => {
       clearInterval(saveTimer); $('start-runtime').hidden = true;
       try { await pendingSync; if (result.saves) await persistCapture(result); }
@@ -228,7 +253,7 @@ async function prepare(engineId, requestedMode) {
       finalizing = false; controls();
     }).catch(showError);
   } catch (error) {
-    finalizing = false;
+    finalizing = false; feedback.fail();
     status(error?.code === 'STALE_BUILD' ? 'Rebuild required. No new game session was started.' : 'The project could not be started.');
     showError(error);
   }
@@ -241,9 +266,10 @@ $('prepare-validate').addEventListener('click', () => prepare('modlab', 'validat
 $('allow-diagnostic').addEventListener('change', controls);
 $('start-runtime').addEventListener('click', () => {
   try {
-    $('start-runtime').hidden = true; $('empty-stage').hidden = true; $('game-stage').hidden = mode === 'validate';
+    $('start-runtime').hidden = true; feedback.dismiss(); $('empty-stage').hidden = true; $('game-stage').hidden = mode === 'validate';
     $('fullscreen').hidden = mode === 'validate';
     touchText.setAvailable(mode !== 'validate');
+    $('touch-hint').hidden = mode === 'validate' || !observeBrowserHost(window).host.includes('pointer.touch');
     session.start(); $('canvas').focus(); $('game-stage').scrollIntoView({ block: 'center' });
     saveTimer = setInterval(syncSaves, 2000);
   } catch (error) { showError(error); }
