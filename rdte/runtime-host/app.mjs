@@ -81,7 +81,7 @@ async function hydrate(entries, parent, progress = () => {}) {
 }
 let runtimeWarnings = 0;
 function appendOutput(row) {
-  if (/\b(?:error|fatal|abort(?:ed)?|exception|warn(?:ing)?)\b/i.test(row.message)) {
+  if (/\b(?:error|fatal|abort(?:ed)?|exception|warn(?:ing)?|cannot|failed)\b/i.test(row.message)) {
     runtimeWarnings++;
     $('log-alert').textContent = runtimeWarnings + ' runtime warning or error message(s).';
     $('runtime-alert').hidden = false;

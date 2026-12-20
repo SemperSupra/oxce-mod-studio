@@ -1,5 +1,15 @@
 name: Android Chrome touch qualification
 on:
+  workflow_dispatch:
+    inputs:
+      stage_artifact_id:
+        description: Public source-build stage artifact ID
+        required: true
+        type: string
+      stage_sha256:
+        description: SHA256 of the stage archive
+        required: true
+        type: string
   push:
     branches: [rdte/touch-android-browser-20261220]
 permissions:
@@ -20,17 +30,21 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          STAGE_ARTIFACT_ID: ${{ inputs.stage_artifact_id || '17382050181' }}
+          STAGE_SHA256: ${{ inputs.stage_sha256 || '5d441af46dc51cb0afdeab9f37e2c79dd670c8a9ca34e4d1754c91c2ae459045' }}
         run: |
           set -euo pipefail
+          [[ "$STAGE_ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          [[ "$STAGE_SHA256" =~ ^[a-f0-9]{64}$ ]]
           curl --fail --silent --show-error --location \
             -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/SemperSupra/oxce-mod-studio/actions/artifacts/17382050181/zip \
+            "https://api.github.com/repos/SemperSupra/oxce-mod-studio/actions/artifacts/$STAGE_ARTIFACT_ID/zip" \
             -o "$RUNNER_TEMP/stage.zip"
           python3 - <<'PY'
           import hashlib, os, pathlib, zipfile
           root = pathlib.Path(os.environ['RUNNER_TEMP'])
           archive = root / 'stage.zip'
-          if hashlib.sha256(archive.read_bytes()).hexdigest() != '5d441af46dc51cb0afdeab9f37e2c79dd670c8a9ca34e4d1754c91c2ae459045':
+          if hashlib.sha256(archive.read_bytes()).hexdigest() != os.environ['STAGE_SHA256']:
               raise SystemExit('Stage archive digest mismatch')
           target = root / 'stage'
           target.mkdir()

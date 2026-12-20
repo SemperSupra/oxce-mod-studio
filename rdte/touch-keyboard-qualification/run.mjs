@@ -34,7 +34,12 @@ async function until(fn, description, ms = 90000) {
 function installCapture() {
   const blobs = new Map(), create = URL.createObjectURL.bind(URL);
   const click = HTMLAnchorElement.prototype.click;
-  window.__qa = { console: [], errors: [], exportText: null };
+  window.__qa = { console: [], errors: [], exportText: null, feedback: [] };
+  const panel = document.getElementById('load-feedback');
+  if (panel) new MutationObserver(() => {
+    const value = panel.dataset.state;
+    if (window.__qa.feedback.at(-1) !== value) window.__qa.feedback.push(value);
+  }).observe(panel, { attributes:true, attributeFilter:['data-state'] });
   URL.createObjectURL = blob => { const url = create(blob); blobs.set(url, blob); return url; };
   HTMLAnchorElement.prototype.click = function() {
     if (this.download && blobs.has(this.href)) {
@@ -59,7 +64,7 @@ function state() {
     feedback: get('load-feedback')?.dataset.state, log: get('log')?.textContent?.split('\n').slice(-100),
     error: get('error')?.hidden ? '' : get('error')?.textContent,
     saved: get('save-status')?.textContent, textPanel: !get('text-keyboard')?.hidden, host: get('host-summary')?.textContent,
-    console: window.__qa?.console, errors: window.__qa?.errors, exported: window.__qa?.exportText !== null };
+    feedbackHistory: window.__qa?.feedback, console: window.__qa?.console, errors: window.__qa?.errors, exported: window.__qa?.exportText !== null };
 }
 function canvasPoint(point) {
   const canvas = document.getElementById('canvas');
@@ -197,7 +202,9 @@ try {
     lastState = await driver.eval(state);
     const messages = [...(lastState.log ?? []), ...(lastState.errors ?? [])].filter(line =>
       /emscripten|uncaught|runtimeerror|aborted|\b(?:error|fatal|warning)\b/i.test(line));
-    receipt.observations.runtimeMessages = [...new Set([...(receipt.observations.runtimeMessages ?? []), ...messages])].slice(-50);
+    const prior = receipt.observations.runtimeMessages ?? [];
+    for (const message of messages) if (!prior.includes(message)) console.log('Runtime diagnostic:', message.slice(0, 500));
+    receipt.observations.runtimeMessages = [...new Set([...prior, ...messages])].slice(-50);
     return lastState;
   };
   await until(async () => (await read()).status?.includes('Choose'), 'project ready');
@@ -208,6 +215,8 @@ try {
   const ready = await read();
   if (ready.feedback !== 'ready' || !ready.phase?.includes('ready')) throw Error('Missing ready indication');
   receipt.observations.ready = ready.phase;
+  receipt.observations.feedbackTransitions = ready.feedbackHistory;
+  if (!ready.feedbackHistory?.includes('loading') || !ready.feedbackHistory.includes('ready')) throw Error('Loading transitions were not observed');
   await driver.click('start-runtime');
   await until(async () => (await read()).log?.join('\n').includes('OpenXcom started successfully!'), 'engine startup', 90000);
   await sleep(1500);
