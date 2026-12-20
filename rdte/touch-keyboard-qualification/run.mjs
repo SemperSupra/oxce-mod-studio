@@ -26,7 +26,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(fn, description, ms = 90000) {
   const end = Date.now() + ms; let last;
   while (Date.now() < end) {
-    try { const result = await fn(); if (result) return result; } catch (e) { last = e; }
+    try { const result = await fn(); if (result) return result; } catch (e) { last = e.cause ? new Error(e.message + ' · ' + e.cause.message) : e; }
     await sleep(500);
   }
   throw Error('Timed out: ' + description + (last ? ' · ' + last.message : ''));
@@ -141,8 +141,10 @@ async function iosDriver(url) {
   sim = simctl('create', 'Touch-QA-' + process.pid, choice.deviceTypeIdentifier, choice.runtime);
   receipt.observations.simulator = { device: choice.name, runtime: choice.runtime };
   simctl('boot', sim); simctl('bootstatus', sim, '-b');
-  appium = spawn(process.env.APPIUM_BIN, ['--address','127.0.0.1','--port','4723','--log-level','warn'], { stdio:['ignore','pipe','pipe'] });
+  appium = spawn(process.env.APPIUM_BIN, ['--address','127.0.0.1','--port','4723','--log-level','info'], { stdio:['ignore','pipe','pipe'] });
   for (const stream of [appium.stdout, appium.stderr]) stream.on('data', data => { appiumLog = (appiumLog + data.toString()).slice(-8000); });
+  appium.on('error', error => { appiumLog += ' Spawn error: ' + error.message; });
+  appium.on('exit', (code, signal) => { appiumLog += ' Exit: ' + code + ' ' + signal; });
   const endpoint = 'http://127.0.0.1:4723';
   async function request(method, path, body) {
     const response = await fetch(endpoint + path, { method, headers: { 'Content-Type':'application/json' },
@@ -151,7 +153,7 @@ async function iosDriver(url) {
     if (!response.ok || data.value?.error) throw Error(data.value?.message?.slice(0, 800) ?? 'WebDriver HTTP ' + response.status);
     return data.value;
   }
-  await until(async () => { const r = await fetch(endpoint + '/status'); return r.ok; }, 'Appium startup', 60000);
+  await until(async () => { const r = await fetch(endpoint + '/status'); return r.ok; }, 'Appium startup', 180000);
   const session = await request('POST','/session',{ capabilities: { alwaysMatch: {
     platformName:'iOS', browserName:'Safari', 'appium:automationName':'XCUITest',
     'appium:udid':sim, 'appium:deviceName':choice.name, 'appium:useNewWDA':true,

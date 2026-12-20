@@ -10,7 +10,7 @@ test('touch and hybrid devices preserve observed capabilities', () => {
   assert.equal(touch.touchPreferred, true);
   assert.equal(touch.physicalKeyboard, 'unknown');
   assert.ok(touch.host.includes('pointer.touch'));
-  host.matchMedia = query => ({ matches: query.includes('pointer:') });
+  host.matchMedia = query => ({ matches: query.startsWith('(any-pointer:') });
   const hybrid = observeBrowserHost(host);
   assert.equal(hybrid.touchPreferred, false);
   assert.ok(hybrid.host.includes('pointer.touch') && hybrid.host.includes('pointer.fine'));
