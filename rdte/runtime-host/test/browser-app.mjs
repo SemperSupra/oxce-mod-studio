@@ -87,7 +87,11 @@ try {
   await page.evaluate(() => { __pcm.enabled = true; });
   await prepare(); await screenshot('02-main-menu');
   await clickNative(220, 200); await clickNative(320, 82); await clickNative(238, 344);
-  await clickNative(320, 205); await page.keyboard.type('Web Base', { delay: 50 }); await page.keyboard.press('Enter');
+  await clickNative(320, 205);
+  await page.locator('#text-keyboard-toggle').click();
+  await page.locator('#game-text').fill('Web Base');
+  await page.getByRole('button', { name: 'Send and Enter' }).click();
+  await expect(page.locator('#text-keyboard')).toBeHidden();
   await page.waitForTimeout(1500); await page.keyboard.press('F5');
   await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 15000 });
   const first = await exportedSave('03-native-browser-save');
