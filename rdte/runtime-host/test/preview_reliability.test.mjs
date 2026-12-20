@@ -104,3 +104,81 @@ test('corresponding-source naming and failed-persistence status are explicit', a
   assert.match(app, /else if \(saveConflict \|\| preferenceConflict\)/);
   assert.match(app, /Session ended with unsaved state/);
 });
+
+import { textKeySequence, specialKeySequence, dispatchGameKeys, bindTouchTextInput } from '../touch-text-input.mjs';
+
+test('touch text controls and module are included in the static workshop package', async () => {
+  const [html, app, packager] = await Promise.all(['../index.html', '../app.mjs', '../package-app.mjs']
+    .map(path => readFile(new URL(path, import.meta.url), 'utf8')));
+  for (const id of ['text-keyboard-toggle', 'text-keyboard', 'game-text', 'game-text-form',
+    'game-text-send', 'game-text-backspace', 'game-text-escape', 'game-text-close']) {
+    assert.ok(html.includes('id="' + id + '"'), id);
+  }
+  assert.match(html, /inputmode="text"/);
+  assert.match(app, /from '\.\/touch-text-input\.mjs'/);
+  assert.ok(packager.includes("'touch-text-input.mjs'"));
+});
+
+test('all printable ASCII characters have a keydown, text and keyup', () => {
+  for (let n = 32; n <= 126; n++) {
+    const key = String.fromCharCode(n), events = textKeySequence(key);
+    const core = events.filter(e => e.key !== 'Shift');
+    assert.deepEqual(core.map(e => e.type), ['keydown', 'keypress', 'keyup']);
+    assert.equal(core[1].key, key);
+    assert.equal(core[1].charCode, n);
+    assert.ok(core[0].code);
+  }
+  assert.deepEqual(textKeySequence('A!').map(e => e.key),
+    ['Shift', 'A', 'A', 'A', 'Shift', 'Shift', '!', '!', '!', 'Shift']);
+});
+
+test('invalid input is rejected before any events are sent', () => {
+  for (const value of ['abc🙂', 'ไทย', 'a\nb', 'x'.repeat(129), null]) {
+    assert.throws(() => textKeySequence(value));
+  }
+  assert.throws(() => specialKeySequence('Unknown'));
+  assert.deepEqual(specialKeySequence('Backspace').map(e => e.type), ['keydown', 'keyup']);
+});
+
+test('dispatch targets the canvas with bubbling keyboard events', () => {
+  class Keyboard {
+    constructor(type, options) { Object.assign(this, { type }, options); }
+  }
+  const received = [];
+  dispatchGameKeys({ dispatchEvent: event => received.push(event) }, textKeySequence('a'), Keyboard);
+  assert.deepEqual(received.map(e => e.type), ['keydown', 'keypress', 'keyup']);
+  assert.ok(received.every(e => e.bubbles && e.cancelable));
+  assert.equal(received[1].which, 97);
+});
+
+test('native input stays local until explicitly sent, and resets on session end', () => {
+  class Element extends EventTarget {
+    constructor() { super(); this.hidden = true; this.value = ''; this.textContent = ''; this.attrs = {}; }
+    setAttribute(k, v) { this.attrs[k] = v; }
+    focus() { this.focused = true; }
+    click() { this.dispatchEvent(new Event('click')); }
+  }
+  const ids = ['text-keyboard-toggle', 'text-keyboard', 'game-text', 'game-text-form',
+    'game-text-error', 'game-text-send', 'game-text-backspace', 'game-text-escape', 'game-text-close', 'canvas'];
+  const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
+  const sent = [], api = bindTouchTextInput({ getElementById: id => elements[id] }, seq => sent.push(seq));
+  assert.equal(elements['text-keyboard-toggle'].hidden, true);
+  api.setAvailable(true); elements['text-keyboard-toggle'].click();
+  assert.equal(elements['text-keyboard'].hidden, false);
+  assert.ok(elements['game-text'].focused);
+  elements['game-text'].value = 'First Base';
+  assert.equal(sent.length, 0);
+  elements['game-text-send'].click();
+  assert.equal(sent[0].filter(e => e.type === 'keypress').map(e => e.key).join(''), 'First Base');
+  elements['game-text'].value = '🙂'; elements['game-text-send'].click();
+  assert.equal(sent.length, 1);
+  assert.ok(elements['game-text-error'].textContent);
+  elements['game-text'].value = '';
+  elements['game-text-backspace'].click();
+  assert.equal(sent[1][0].key, 'Backspace');
+  elements['game-text-form'].dispatchEvent(new Event('submit', { cancelable: true }));
+  assert.equal(sent[2][0].key, 'Enter');
+  assert.equal(elements['text-keyboard'].hidden, true);
+  api.setAvailable(false);
+  assert.equal(elements['text-keyboard-toggle'].hidden, true);
+});

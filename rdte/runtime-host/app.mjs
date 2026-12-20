@@ -4,7 +4,10 @@ import { readLaunchIntent, requireLaunchBinding, validLaunchProbe, answerLaunchP
 import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } from './workspace/index.mjs';
 import { openIndexedStore } from './workspace/indexeddb.mjs';
 
+import { bindTouchTextInput } from './touch-text-input.mjs';
+
 const $ = id => document.getElementById(id);
+const touchText = bindTouchTextInput(document);
 const base = new URL('./', location.href), decoder = new TextDecoder('utf-8', { fatal: true });
 let launchIntent=null, launchReady=false, finishLaunchCheck;
 const launchCheck=new Promise(resolve=>{finishLaunchCheck=resolve;});
@@ -202,7 +205,9 @@ async function prepare(engineId, requestedMode) {
     session = await createRuntimeSession({ factory, prepared: activePrepared, canvas: $('canvas'), wasmBinary,
       locateFile: name => localURL(name, engineBase).href, onOutput: appendOutput,
       onState: state => {
-        if (state === 'exited' || state === 'failed') finalizing = true;
+        if (state === 'exited' || state === 'failed') {
+          finalizing = true; touchText.setAvailable(false);
+        }
         if (state === 'ready') status('Ready. Start when you want to enable game audio and input.');
         if (state === 'running') status(mode === 'validate' ? 'The engine is validating this project…' : 'Game running. Use the game’s Save menu or F5 to save your progress.');
         controls();
@@ -238,11 +243,12 @@ $('start-runtime').addEventListener('click', () => {
   try {
     $('start-runtime').hidden = true; $('empty-stage').hidden = true; $('game-stage').hidden = mode === 'validate';
     $('fullscreen').hidden = mode === 'validate';
+    touchText.setAvailable(mode !== 'validate');
     session.start(); $('canvas').focus(); $('game-stage').scrollIntoView({ block: 'center' });
     saveTimer = setInterval(syncSaves, 2000);
   } catch (error) { showError(error); }
 });
-$('fullscreen').addEventListener('click', () => $('canvas').requestFullscreen().catch(() => {
+$('fullscreen').addEventListener('click', () => $('game-container').requestFullscreen().catch(() => {
   showError(new Error('This browser did not allow full screen. You can continue playing in the game panel.'));
 }));
 $('export-saves').addEventListener('click', async () => {
