@@ -39,6 +39,12 @@
       <section class="runtime-panel" aria-labelledby="runtime-title">
         <div class="runtime-heading"><div><p class="eyebrow">WORKBENCH</p><h2 id="runtime-title">Ready when you are</h2></div><button id="fullscreen" class="text-button" hidden>Full screen</button></div>
         <p id="status" role="status" aria-live="polite">Verifying project files…</p>
+        <section id="load-feedback" class="load-feedback" data-state="idle" hidden aria-label="Game loading">
+          <p id="load-phase" role="status" aria-live="polite"></p>
+          <progress id="load-progress" aria-label="Loading progress"></progress>
+          <p id="load-elapsed" class="subtle" aria-hidden="true"></p>
+          <button id="start-runtime" hidden>Start game &amp; audio</button>
+        </section>
         <div id="empty-stage" class="empty-stage"><div class="orbit" aria-hidden="true"><span></span></div><h3>Make something worth exploring.</h3><p>One set of game files. A place to play, understand, and change them.</p></div>
         <div id="game-container">
           <div id="game-stage" class="game-stage" hidden><canvas id="canvas" width="640" height="400" tabindex="0" aria-label="OXCE game canvas">This game needs a browser with WebAssembly and canvas support.</canvas></div>
@@ -52,7 +58,7 @@
                 <p id="game-text-error" role="alert"></p>
                 <div class="button-row">
                   <button type="button" id="game-text-send">Send text</button>
-                  <button type="submit" class="secondary">Send and Enter</button>
+                  <button type="submit" id="game-text-submit" class="secondary">Send and Enter</button>
                   <button type="button" id="game-text-backspace" class="secondary">Game Backspace</button>
                   <button type="button" id="game-text-escape" class="secondary">Game Escape</button>
                   <button type="button" id="game-text-close" class="text-button">Close</button>
@@ -61,9 +67,9 @@
             </div>
           </div>
         </div>
-        <div class="session-controls"><button id="start-runtime" hidden>Start game &amp; audio</button><span id="save-status" class="subtle"></span></div>
+        <div class="session-controls"><span id="save-status" class="subtle" role="status"></span></div>
         <div id="error" class="error" role="alert" hidden></div>
-        <details class="diagnostics"><summary>Run details and troubleshooting</summary><p id="session-detail" class="subtle">No engine has been started.</p><div class="button-row"><button id="export-diagnostics" class="text-button" disabled>Download diagnostics</button></div><pre id="log" aria-label="Engine output"></pre></details>
+        <details class="diagnostics"><summary>Run details and troubleshooting</summary><p id="session-detail" class="subtle">No engine has been started.</p><p id="host-summary" class="subtle"></p><p id="log-alert" class="subtle" role="status">No runtime warnings observed.</p><div class="button-row"><button id="export-diagnostics" class="text-button" disabled>Download diagnostics</button></div><pre id="log" aria-label="Engine output"></pre></details>
       </section>
     </div>
     <footer><span>Engine resources + original project assets.</span><span id="source-downloads" aria-label="Source downloads"></span><span id="native-downloads" aria-label="Installable downloads"></span></footer>
