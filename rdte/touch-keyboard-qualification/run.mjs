@@ -218,10 +218,10 @@ try {
   const loading = await read(); receipt.observations.loadingState = loading.feedback;
   await until(() => driver.visible('start-runtime'), 'visible start action', 120000);
   const ready = await read();
-  if (ready.feedback !== 'ready' || !ready.phase?.includes('ready')) throw Error('Missing ready indication');
+  if (process.env.BASELINE !== '1' && (ready.feedback !== 'ready' || !ready.phase?.includes('ready'))) throw Error('Missing ready indication');
   receipt.observations.ready = ready.phase;
   receipt.observations.feedbackTransitions = ready.feedbackHistory;
-  if (!ready.feedbackHistory?.includes('loading') || !ready.feedbackHistory.includes('ready')) throw Error('Loading transitions were not observed');
+  if (process.env.BASELINE !== '1' && (!ready.feedbackHistory?.includes('loading') || !ready.feedbackHistory.includes('ready'))) throw Error('Loading transitions were not observed');
   await driver.click('start-runtime');
   await until(async () => (await read()).log?.join('\n').includes('OpenXcom started successfully!'), 'engine startup', 90000);
   await sleep(1500);
