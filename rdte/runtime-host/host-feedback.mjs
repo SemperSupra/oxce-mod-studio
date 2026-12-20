@@ -7,16 +7,17 @@ export function observeBrowserHost(host = globalThis) {
   const coarse = matches('(any-pointer: coarse)');
   const fine = matches('(any-pointer: fine)');
   const hover = matches('(any-hover: hover)');
+  const primaryCoarse = matches('(pointer: coarse)');
   const capabilities = [
     ['input.text', typeof host.document?.createElement === 'function'],
     ['pointer.touch', touch], ['pointer.coarse', coarse],
-    ['pointer.fine', fine], ['pointer.hover', hover],
+    ['pointer.fine', fine], ['pointer.hover', hover], ['pointer.primary-coarse', primaryCoarse],
     ['display.visual-viewport', !!host.visualViewport],
     ['input.virtual-keyboard-api', !!nav.virtualKeyboard],
     ['runtime.wasm', typeof host.WebAssembly === 'object'],
     ['storage.indexeddb', !!host.indexedDB], ['context.secure', host.isSecureContext === true],
   ].filter(([, present]) => present).map(([id]) => id);
-  return { schema: 1, host: capabilities, touchPreferred: (touch || coarse) && !fine,
+  return { schema: 1, host: capabilities, touchPreferred: primaryCoarse || (touch || coarse) && !fine,
     physicalKeyboard: 'unknown' };
 }
 

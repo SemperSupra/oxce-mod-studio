@@ -49,6 +49,7 @@
         <div id="game-container">
           <div id="game-stage" class="game-stage" hidden><canvas id="canvas" width="640" height="400" tabindex="0" aria-label="OXCE game canvas">This game needs a browser with WebAssembly and canvas support.</canvas></div>
           <div class="touch-typing">
+            <p id="touch-hint" class="subtle" hidden>For game text fields, tap Text keyboard to open your device keyboard.</p>
             <button type="button" id="text-keyboard-toggle" class="secondary" aria-expanded="false" aria-controls="text-keyboard" hidden>Text keyboard</button>
             <div id="text-keyboard" hidden>
               <form id="game-text-form">
@@ -69,7 +70,8 @@
         </div>
         <div class="session-controls"><span id="save-status" class="subtle" role="status"></span></div>
         <div id="error" class="error" role="alert" hidden></div>
-        <details class="diagnostics"><summary>Run details and troubleshooting</summary><p id="session-detail" class="subtle">No engine has been started.</p><p id="host-summary" class="subtle"></p><p id="log-alert" class="subtle" role="status">No runtime warnings observed.</p><div class="button-row"><button id="export-diagnostics" class="text-button" disabled>Download diagnostics</button></div><pre id="log" aria-label="Engine output"></pre></details>
+        <div id="runtime-alert" class="notice" hidden><span id="log-alert" role="status"></span><button id="view-runtime-log" class="secondary" type="button">View log</button></div>
+        <details id="runtime-details" class="diagnostics"><summary>Run details and troubleshooting</summary><p id="session-detail" class="subtle">No engine has been started.</p><p id="host-summary" class="subtle"></p><div class="button-row"><button id="export-diagnostics" class="text-button" disabled>Download diagnostics</button></div><pre id="log" aria-label="Engine output"></pre></details>
       </section>
     </div>
     <footer><span>Engine resources + original project assets.</span><span id="source-downloads" aria-label="Source downloads"></span><span id="native-downloads" aria-label="Installable downloads"></span></footer>

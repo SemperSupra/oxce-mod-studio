@@ -58,7 +58,7 @@ function state() {
   return { status: get('status')?.textContent, phase: get('load-phase')?.textContent,
     feedback: get('load-feedback')?.dataset.state, log: get('log')?.textContent?.split('\n').slice(-100),
     error: get('error')?.hidden ? '' : get('error')?.textContent,
-    saved: get('save-status')?.textContent, host: get('host-summary')?.textContent,
+    saved: get('save-status')?.textContent, textPanel: !get('text-keyboard')?.hidden, host: get('host-summary')?.textContent,
     console: window.__qa?.console, errors: window.__qa?.errors, exported: window.__qa?.exportText !== null };
 }
 function canvasPoint(point) {
@@ -91,6 +91,7 @@ async function playwrightDriver(url) {
   const click = async id => { const el = page.locator('#' + id); if (mobile) await el.tap({ timeout: 30000 }); else await el.click({ timeout: 30000 }); };
   return {
     eval: (fn, arg) => page.evaluate(fn, arg), click,
+    shot: async name => { try { await page.locator('#canvas').screenshot({ path: process.env.RECEIPT.replace('touch-receipt.json', 'touch-' + name + '.png') }); } catch {} },
     fill: async (id, value) => { await page.locator('#' + id).fill(value); },
     visible: async id => page.locator('#' + id).isVisible(),
     native: async (x,y) => {
@@ -114,6 +115,8 @@ async function androidDriver(url) {
   await page.evaluate(installCapture);
   return {
     eval: (fn,arg) => page.evaluate(fn,arg),
+    shot: async name => { try { await page.locator('#canvas').screenshot({ path: process.env.RECEIPT.replace('touch-receipt.json', 'touch-' + name + '.png') }); } catch {} },
+    save: async () => { await page.locator('#canvas').focus(); await page.keyboard.press('F5'); },
     click: async id => {
       const el = page.locator('#' + id);
       await el.scrollIntoViewIfNeeded();
@@ -165,6 +168,7 @@ async function iosDriver(url) {
   await evaluate(installCapture);
   return {
     eval: evaluate,
+    shot: async name => { try { const image = await cmd('GET','/screenshot'); await writeFile(process.env.RECEIPT.replace('touch-receipt.json', 'touch-' + name + '.png'), Buffer.from(image,'base64')); } catch {} },
     click: async id => cmd('POST',(await element(id)) + '/click',{}),
     fill: async (id,value) => {
       const el = await element(id);
@@ -187,7 +191,13 @@ try {
   await new Promise(resolve => server.listen(target === 'android-chrome' ? 8765 : 0,'127.0.0.1',resolve));
   const url = 'http://127.0.0.1:' + server.address().port + '/preview/';
   driver = target === 'ios-safari' ? await iosDriver(url) : target === 'android-chrome' ? await androidDriver(url) : await playwrightDriver(url);
-  const read = async () => { lastState = await driver.eval(state); return lastState; };
+  const read = async () => {
+    lastState = await driver.eval(state);
+    const messages = [...(lastState.log ?? []), ...(lastState.errors ?? [])].filter(line =>
+      /emscripten|uncaught|runtimeerror|aborted|\b(?:error|fatal|warning)\b/i.test(line));
+    receipt.observations.runtimeMessages = [...new Set([...(receipt.observations.runtimeMessages ?? []), ...messages])].slice(-50);
+    return lastState;
+  };
   await until(async () => (await read()).status?.includes('Choose'), 'project ready');
   await driver.click('prepare-stock');
   // Sample while loading, including the case where a fast cache finishes immediately.
@@ -200,11 +210,14 @@ try {
   await until(async () => (await read()).log?.join('\n').includes('OpenXcom started successfully!'), 'engine startup', 90000);
   await sleep(1500);
   for (const [x,y] of [[220,200],[320,82],[238,344],[320,205]]) await driver.native(x,y);
+  await driver.shot?.('before-text');
   await driver.click('text-keyboard-toggle');
   await driver.fill('game-text','Web Base');
   await driver.click('game-text-submit');
+  await until(async () => !(await read()).textPanel, 'text panel closed', 15000);
   await sleep(1800);
-  await driver.eval(saveProbe);
+  await driver.shot?.('after-text');
+  if (driver.save) await driver.save(); else await driver.eval(saveProbe);
   await until(async () => (await read()).saved?.includes('Saved in this browser'), 'native save', 20000);
   await driver.click('export-saves');
   const text = await until(() => driver.eval(() => window.__qa.exportText), 'native save export', 20000);
@@ -219,7 +232,7 @@ try {
   process.exitCode = 1;
 } finally {
   if (driver) {
-    try { lastState = await driver.eval(state); } catch {}
+    try { lastState = await driver.eval(state); if (receipt.result !== 'PASS') await driver.shot?.('failure'); } catch {}
   }
   if (lastState) {
     receipt.observations.host = lastState.host;

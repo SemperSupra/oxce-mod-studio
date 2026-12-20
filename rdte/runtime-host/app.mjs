@@ -83,11 +83,15 @@ let runtimeWarnings = 0;
 function appendOutput(row) {
   if (/\b(?:error|fatal|abort(?:ed)?|exception|warn(?:ing)?)\b/i.test(row.message)) {
     runtimeWarnings++;
-    $('log-alert').textContent = runtimeWarnings + ' runtime warning or error message(s). Open Run details to inspect.';
+    $('log-alert').textContent = runtimeWarnings + ' runtime warning or error message(s).';
+    $('runtime-alert').hidden = false;
   }
   output.push(`${row.channel}: ${row.message}`); if (output.length > 300) output.shift();
   $('log').textContent = output.join('\n');
 }
+$('view-runtime-log').addEventListener('click', () => {
+  $('runtime-details').open = true; $('runtime-details').scrollIntoView({ block: 'nearest' });
+});
 function isBusy() { return preparing || finalizing || session && !['exited', 'failed'].includes(session.state); }
 function controls() {
   const has = id => release?.engines?.some(engine => engine.id === id);
@@ -199,7 +203,7 @@ async function prepare(engineId, requestedMode) {
     await requireLaunchBinding(launchIntent, sourceManifest, mode);
     requireCurrentBuild(snapshot, build);
     selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
-    output.length = 0; runtimeWarnings = 0; $('log').textContent = ''; $('log-alert').textContent = 'No runtime warnings observed.';
+    output.length = 0; runtimeWarnings = 0; $('log').textContent = ''; $('runtime-alert').hidden = true; $('runtime-details').open = false;
     preferenceNamespace = `settings.${engineId}.${selectedSaveId}`; preferenceConflict = false;
     const preferencesFile = await workspace.readSave(preferenceNamespace, 'options.cfg');
     preferenceHash = preferencesFile?.sha256 ?? null;
@@ -226,7 +230,7 @@ async function prepare(engineId, requestedMode) {
       locateFile: name => localURL(name, engineBase).href, onOutput: appendOutput,
       onState: state => {
         if (state === 'exited' || state === 'failed') {
-          finalizing = true; touchText.setAvailable(false);
+          finalizing = true; touchText.setAvailable(false); $('touch-hint').hidden = true;
         }
         if (state === 'ready') status('Ready. Start when you want to enable game audio and input.');
         if (state === 'running') status(mode === 'validate' ? 'The engine is validating this project…' : 'Game running. Use the game’s Save menu or F5 to save your progress.');
@@ -265,6 +269,7 @@ $('start-runtime').addEventListener('click', () => {
     $('start-runtime').hidden = true; feedback.dismiss(); $('empty-stage').hidden = true; $('game-stage').hidden = mode === 'validate';
     $('fullscreen').hidden = mode === 'validate';
     touchText.setAvailable(mode !== 'validate');
+    $('touch-hint').hidden = mode === 'validate' || !observeBrowserHost(window).host.includes('pointer.touch');
     session.start(); $('canvas').focus(); $('game-stage').scrollIntoView({ block: 'center' });
     saveTimer = setInterval(syncSaves, 2000);
   } catch (error) { showError(error); }
