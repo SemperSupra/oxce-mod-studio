@@ -147,13 +147,16 @@ async function iosDriver(url) {
   receipt.observations.simulator = { device: choice.name, runtime: choice.runtime };
   simctl('boot', sim); simctl('bootstatus', sim, '-b');
   appium = spawn(process.env.APPIUM_BIN, ['--address','127.0.0.1','--port','4723','--log-level','info'], { stdio:['ignore','pipe','pipe'] });
-  for (const stream of [appium.stdout, appium.stderr]) stream.on('data', data => { appiumLog = (appiumLog + data.toString()).slice(-8000); });
+  for (const stream of [appium.stdout, appium.stderr]) stream.on('data', data => {
+    const line = data.toString(); appiumLog = (appiumLog + line).slice(-16000);
+    for (const part of line.split('\n')) if (/error:|failed|exception|launching webdriveragent|build succeeded/i.test(part)) console.log('iOS driver:', part.slice(0, 1000));
+  });
   appium.on('error', error => { appiumLog += ' Spawn error: ' + error.message; });
   appium.on('exit', (code, signal) => { appiumLog += ' Exit: ' + code + ' ' + signal; });
   const endpoint = 'http://127.0.0.1:4723';
   async function request(method, path, body) {
     const response = await fetch(endpoint + path, { method, headers: { 'Content-Type':'application/json' },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(360000) });
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(600000) });
     const data = await response.json();
     if (!response.ok || data.value?.error) throw Error(data.value?.message?.slice(0, 800) ?? 'WebDriver HTTP ' + response.status);
     return data.value;
@@ -161,7 +164,9 @@ async function iosDriver(url) {
   await until(async () => { const r = await fetch(endpoint + '/status'); return r.ok; }, 'Appium startup', 180000);
   const session = await request('POST','/session',{ capabilities: { alwaysMatch: {
     platformName:'iOS', browserName:'Safari', 'appium:automationName':'XCUITest',
-    'appium:udid':sim, 'appium:deviceName':choice.name, 'appium:useNewWDA':true,
+    'appium:udid':sim, 'appium:deviceName':choice.name,
+    'appium:showXcodeLog':true, 'appium:wdaLaunchTimeout':120000, 'appium:wdaStartupRetries':1,
+    'appium:wdaConnectionTimeout':180000,
     'appium:newCommandTimeout':600
   } } });
   const base = '/session/' + session.sessionId;
