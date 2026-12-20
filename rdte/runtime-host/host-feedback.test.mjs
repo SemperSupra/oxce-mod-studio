@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { observeBrowserHost, createLoadFeedback, cedarHostOptions } from '../host-feedback.mjs';
+import { observeBrowserHost, createLoadFeedback, cedarHostOptions } from './host-feedback.mjs';
 
 test('touch and hybrid devices preserve observed capabilities', () => {
   const host = { navigator: { maxTouchPoints: 5 }, isSecureContext: true, WebAssembly: {},

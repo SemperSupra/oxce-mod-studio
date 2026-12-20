@@ -3,7 +3,7 @@ name: Touch keyboard browser qualification
 on:
   push:
     branches: [rdte/touch-keyboard-matrix-20261220]
-    paths: ['.github/workflows/touch-keyboard-browser.yml', 'rdte/touch-keyboard-qualification/**']
+    paths: ['.github/workflows/touch-keyboard-browser.yml', 'rdte/touch-keyboard-qualification/**', 'rdte/runtime-host/**']
 
 permissions:
   contents: read
