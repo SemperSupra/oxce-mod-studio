@@ -101,6 +101,32 @@ async function playwrightDriver(url) {
     close: async () => { await context.close(); await browser.close(); browser = null; }
   };
 }
+async function androidDriver(url) {
+  const { chromium } = await import('playwright');
+  browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
+  const context = browser.contexts()[0], page = context.pages()[0] ?? await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  async function tap(x,y) {
+    await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{x,y}] });
+    await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
+  }
+  await page.goto(url, { waitUntil:'domcontentloaded', timeout:90000 });
+  await page.evaluate(installCapture);
+  return {
+    eval: (fn,arg) => page.evaluate(fn,arg),
+    click: async id => {
+      const el = page.locator('#' + id);
+      await el.scrollIntoViewIfNeeded();
+      const box = await el.boundingBox();
+      if (!box) throw Error('Element not visible: ' + id);
+      await tap(Math.round(box.x + box.width/2), Math.round(box.y + box.height/2));
+    },
+    fill: async (id,value) => page.locator('#' + id).fill(value),
+    visible: async id => page.locator('#' + id).isVisible(),
+    native: async (x,y) => { const p = await page.evaluate(canvasPoint,[x,y]); await tap(p.x,p.y); await sleep(1100); },
+    close: async () => { await cdp.detach(); await browser.close(); browser = null; }
+  };
+}
 async function iosDriver(url) {
   const devices = JSON.parse(simctl('list','devices','available','-j')).devices;
   const choices = Object.entries(devices).filter(([runtime]) => runtime.includes('.iOS-'))
@@ -158,9 +184,9 @@ async function iosDriver(url) {
 }
 
 try {
-  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  await new Promise(resolve => server.listen(target === 'android-chrome' ? 8765 : 0,'127.0.0.1',resolve));
   const url = 'http://127.0.0.1:' + server.address().port + '/preview/';
-  driver = target === 'ios-safari' ? await iosDriver(url) : await playwrightDriver(url);
+  driver = target === 'ios-safari' ? await iosDriver(url) : target === 'android-chrome' ? await androidDriver(url) : await playwrightDriver(url);
   const read = async () => { lastState = await driver.eval(state); return lastState; };
   await until(async () => (await read()).status?.includes('Choose'), 'project ready');
   await driver.click('prepare-stock');

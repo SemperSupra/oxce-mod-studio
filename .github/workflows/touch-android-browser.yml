@@ -1,0 +1,63 @@
+name: Android Chrome touch qualification
+on:
+  push:
+    branches: [rdte/touch-android-browser-20261220]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Fetch immutable public source-built stage
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/SemperSupra/oxce-mod-studio/actions/artifacts/17382050181/zip \
+            -o "$RUNNER_TEMP/stage.zip"
+          python3 - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          archive = root / 'stage.zip'
+          if hashlib.sha256(archive.read_bytes()).hexdigest() != '5d441af46dc51cb0afdeab9f37e2c79dd670c8a9ca34e4d1754c91c2ae459045':
+              raise SystemExit('Stage archive digest mismatch')
+          target = root / 'stage'
+          target.mkdir()
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  path = pathlib.PurePosixPath(item.filename)
+                  if path.is_absolute() or '..' in path.parts or ((item.external_attr >> 16) & 0o170000) == 0o120000:
+                      raise SystemExit('Unsafe archive entry')
+              z.extractall(target)
+          PY
+          python3 rdte/pages-preview/stage.py verify "$RUNNER_TEMP/stage"
+      - name: Install test dependencies and prepare host overlay
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          export STAGE_DIR="$RUNNER_TEMP/stage"
+          node rdte/touch-keyboard-qualification/overlay.mjs
+      - name: Run real Android Chrome in a disposable emulator
+        env:
+          TARGET: android-chrome
+          RECEIPT: ${{ runner.temp }}/touch-receipt.json
+          STAGE_DIR: ${{ runner.temp }}/stage
+        run: bash rdte/touch-keyboard-qualification/android-start.sh
+      - name: Upload public-safe receipt
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: android-chrome-touch
+          path: ${{ runner.temp }}/touch-receipt.json
+          if-no-files-found: warn
+          retention-days: 7
