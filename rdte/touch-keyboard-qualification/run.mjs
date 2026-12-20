@@ -80,7 +80,10 @@ function saveProbe() {
 }
 
 let driver, browser, appium, sim, appiumLog = '', lastState;
-const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args], { encoding:'utf8', timeout:240000 }).trim();
+const simctl = (...args) => {
+  console.log('Simulator:', args[0]);
+  return execFileSync('xcrun', ['simctl', ...args], { encoding:'utf8', timeout:45000, maxBuffer:16 * 1024 * 1024 }).trim();
+};
 async function playwrightDriver(url) {
   const pw = await import('playwright');
   const engine = target.startsWith('chromium') ? pw.chromium : target.startsWith('firefox') ? pw.firefox : pw.webkit;
@@ -140,12 +143,20 @@ async function iosDriver(url) {
   const choices = Object.entries(devices).filter(([runtime]) => runtime.includes('.iOS-'))
     .flatMap(([runtime, list]) => list.filter(d => d.isAvailable && d.name.startsWith('iPhone') && d.deviceTypeIdentifier)
       .map(d => ({ runtime, ...d })));
-  choices.sort((a,b) => b.runtime.localeCompare(a.runtime, undefined, { numeric:true }));
+  choices.sort((a,b) => b.runtime.localeCompare(a.runtime, undefined, { numeric:true }) ||
+    Number(b.name === 'iPhone 17e') - Number(a.name === 'iPhone 17e'));
   if (!choices.length) throw Error('No available iPhone simulator runtime');
   const choice = choices[0];
   sim = simctl('create', 'Touch-QA-' + process.pid, choice.deviceTypeIdentifier, choice.runtime);
   receipt.observations.simulator = { device: choice.name, runtime: choice.runtime };
-  simctl('boot', sim); simctl('bootstatus', sim, '-b');
+  simctl('boot', sim);
+  await until(() => {
+    const list = JSON.parse(simctl('list','devices','-j')).devices;
+    return Object.values(list).flat().some(d => d.udid === sim && d.state === 'Booted');
+  }, 'simulator Booted state', 120000);
+  simctl('getenv', sim, 'HOME');
+  simctl('spawn', sim, '/usr/bin/true');
+  console.log('Simulator guest process verified');
   appium = spawn(process.env.APPIUM_BIN, ['--address','127.0.0.1','--port','4723','--log-level','info'], { stdio:['ignore','pipe','pipe'] });
   for (const stream of [appium.stdout, appium.stderr]) stream.on('data', data => {
     const line = data.toString(); appiumLog = (appiumLog + line).slice(-16000);
