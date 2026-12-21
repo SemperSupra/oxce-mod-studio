@@ -152,7 +152,7 @@ test('dispatch targets the canvas with bubbling keyboard events', () => {
   assert.equal(received[1].which, 97);
 });
 
-test('native input stays local until explicitly sent, and resets on session end', () => {
+test('native input stays local until explicitly sent, and resets on session end', async () => {
   class Element extends EventTarget {
     constructor() { super(); this.hidden = true; this.value = ''; this.textContent = ''; this.attrs = {}; }
     setAttribute(k, v) { this.attrs[k] = v; }
@@ -170,14 +170,18 @@ test('native input stays local until explicitly sent, and resets on session end'
   elements['game-text'].value = 'First Base';
   assert.equal(sent.length, 0);
   elements['game-text-send'].click();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(sent[0].filter(e => e.type === 'keypress').map(e => e.key).join(''), 'First Base');
   elements['game-text'].value = '🙂'; elements['game-text-send'].click();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(sent.length, 1);
   assert.ok(elements['game-text-error'].textContent);
   elements['game-text'].value = '';
   elements['game-text-backspace'].click();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(sent[1][0].key, 'Backspace');
   elements['game-text-form'].dispatchEvent(new Event('submit', { cancelable: true }));
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(sent[2][0].key, 'Enter');
   assert.equal(elements['text-keyboard'].hidden, true);
   api.setAvailable(false);
