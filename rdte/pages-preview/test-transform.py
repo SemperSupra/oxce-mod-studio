@@ -17,7 +17,7 @@ for marker in (b"'stock', 'modlab'", b"'sdl-key-repeat-hint'", b"'modlab-textedi
     assert marker in touch_lane, marker
 raw = full_raw[:touch_at] + full_raw[touch_stop:]
 new_click = b"await page.locator('#game-text-submit').click();"
-assert raw.count(new_click) == 1
+assert raw.count(new_click) == 4
 raw = raw.replace(new_click, b"await page.getByRole('button', { name: 'Send and Enter' }).click();")
 # Correct only the interaction after cancellation diagnostics; preserve both
 # earlier A05 cancel checks and the entire named-save/readback/quit/resume tail.

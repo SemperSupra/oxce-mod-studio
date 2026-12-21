@@ -316,7 +316,7 @@ try {
   await clickNative(320, 205);
   await page.locator('#text-keyboard-toggle').click();
   await page.locator('#game-text').fill('Fixture Base');
-  await page.getByRole('button', { name: 'Send and Enter' }).click();
+  await page.locator('#game-text-submit').click();
   await expect(page.locator('#text-keyboard')).toBeHidden();
   await page.waitForTimeout(1500);
   const alternate = await nativeF5(fixtureId);
@@ -433,7 +433,7 @@ try {
   await clickNative(320, 205);
   await page.locator('#text-keyboard-toggle').click();
   await page.locator('#game-text').fill('Save Base');
-  await page.getByRole('button', { name: 'Send and Enter' }).click();
+  await page.locator('#game-text-submit').click();
   await expect(page.locator('#text-keyboard')).toBeHidden();
   // Native F5 is a deliberate earlier baseline, not a save-on-quit hook.
   const a05Baseline = await nativeF5(a05Id);
@@ -517,7 +517,7 @@ try {
   await page.waitForTimeout(600);
   await screenshot('a05-05a-named-row-before-confirmation');
   assert.deepEqual(await savedRows(a05Id), a05BaselineRows, 'Typing a fresh name committed before confirmation');
-  await page.getByRole('button', { name: 'Send and Enter' }).click();
+  await page.locator('#game-text-submit').click();
   await expect(page.locator('#text-keyboard')).toBeHidden();
   // The host's generic status may still describe the earlier quicksave. The
   // pass predicate is a new committed named slot, not the pre-existing text.
