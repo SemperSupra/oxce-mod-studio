@@ -87,6 +87,8 @@ self.addEventListener('message', event => {
     try {
       const manifest = await readManifest(), cache = await caches.open(activeCache);
       const entries = manifest.files.filter(f => f.onDemand === 'content' || f.onDemand === 'engine:' + event.data.engine);
+      const urls = entries.map(e => e.url);
+      if (!Array.isArray(event.data.urls) || JSON.stringify([...event.data.urls].sort()) !== JSON.stringify([...urls].sort())) throw new Error('Offline plan mismatch');
       let next = 0, complete = 0, failure;
       await Promise.allSettled(Array.from({ length: Math.min(8, entries.length) }, async () => {
         try {
