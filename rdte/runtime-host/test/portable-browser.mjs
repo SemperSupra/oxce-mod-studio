@@ -62,7 +62,14 @@ try {
     await page.locator('#save-zip').click();
     const download = await pending, output = resolve(temp, target + '-' + profile.name + '.zip');
     await download.saveAs(output);
+    assert.equal(await page.locator('#confirm-save').isVisible(), true);
+    assert.equal(await page.evaluate(() => {
+      const e = new Event('beforeunload', { cancelable:true });
+      window.dispatchEvent(e); return e.defaultPrevented;
+    }), true);
     const result = await unpackZip(new Uint8Array(await readFile(output)));
+    await page.locator('#confirm-save').click();
+    assert.equal(await page.locator('#confirm-save').isVisible(), false);
     assert.equal(dec.decode(result.find(f => f.path === 'notes.txt').bytes), 'Edited\r\n');
     assert.deepEqual(result.find(f => f.path === 'images/sample.bin').bytes, fixture[1].bytes);
     await page.locator('#zip').setInputFiles({ name:'bad.zip', mimeType:'application/zip', buffer:Buffer.from('bad') });
