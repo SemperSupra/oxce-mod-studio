@@ -96,9 +96,14 @@ async function diagnostics(name) {
   const download = await wait, path = `${evidence}/${name}.json`; await download.saveAs(path);
   return JSON.parse(await readFile(path, 'utf8'));
 }
-async function quitCampaign() {
+async function quitCampaign(evidencePrefix = null) {
   await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
-  await clickNative(256, 210); await clickNative(126, 300); await clickNative(420, 312);
+  if (evidencePrefix) await screenshot(`${evidencePrefix}-pause`);
+  await clickNative(256, 210);
+  if (evidencePrefix) await screenshot(`${evidencePrefix}-abandon-confirmation`);
+  await clickNative(126, 300);
+  if (evidencePrefix) await screenshot(`${evidencePrefix}-main-menu`);
+  await clickNative(420, 312);
   await expect(page.locator('#status')).toContainText('Session ended.', { timeout: 20000 });
   await expect(page.locator('#session-end')).toBeVisible();
   await expect(page.locator('#session-end-title')).toHaveText('Game session ended');
@@ -170,18 +175,27 @@ try {
   const continuationId = await page.locator('#save-id').inputValue();
   await page.locator('#start-runtime').click();
   await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
-  await expect.poll(async () => {
-    const report = await page.locator('#save-status').textContent();
-    await page.locator('#canvas').focus(); await page.keyboard.press('F5');
-    return report;
-  }, {timeout: 20000}).toContain('Saved in this browser');
+  // -continue enters the native LoadGameState; wait for its startup log and
+  // allow its asynchronous load to settle before sending exactly one F5.
+  // Never send input from a polling assertion: an extra quick-save can drain
+  // the SDL event queue and consume the subsequent Escape (SaveGameState::think).
+  await expect(page.locator('#log')).toContainText('Loading last saved game', { timeout: 60000 });
+  await page.waitForTimeout(2500); // same native-settle interval as the offline replay
+  await expect(page.locator('#save-status')).toHaveText('');
+  await screenshot('13a-host-resumed-geoscape');
+  await page.locator('#canvas').focus(); await page.keyboard.press('F5');
+  await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
   const recovered = await exportedSave('13b-host-resumed-save');
+  assert.notEqual(recovered.sha256, restored.sha256, 'the resumed engine must create a fresh native save, not merely export the copied bytes');
   assert.deepEqual(recovered.game.bases, restored.game.bases);
   assert.deepEqual(recovered.game.funds, restored.game.funds);
   const recovery = await diagnostics('13c-host-resume-receipt');
   assert.equal(recovery.receipt.saveId, continuationId);
   assert.deepEqual(recovery.receipt.resumeSelection, { path: '_quick_.asav', sha256: restored.sha256 });
-  await quitCampaign();
+  await quitCampaign('13d-host-resume-quit');
+  const resumedEnd = await diagnostics('13e-host-resume-normal-exit');
+  assert.equal(resumedEnd.exitCode, 0); assert.equal(resumedEnd.error, null);
+  assert.equal(resumedEnd.receipt.saveId, continuationId);
   await page.locator('#saved-campaign').selectOption('campaign-1');
   await expect(page.locator('#save-id')).toHaveValue('campaign-1');
   await expect(page.locator('#saved-slot')).toHaveValue('_quick_.asav');

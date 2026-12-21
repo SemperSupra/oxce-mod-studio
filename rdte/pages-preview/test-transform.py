@@ -16,7 +16,7 @@ for mode, changed in (([], False), ([], True), (['-O'], True)):
         else:
             assert result.returncode == 0, result.stderr
             out = generated.read_text()
-            for marker in ('observations.viewportFit = measurements', "toHaveText('Game session ended')", "locator('#return-to-workshop')).toBeEnabled()", 'assert.deepEqual(outside,[])', 'assert.deepEqual(errors, [])', 'observations.workerScope'):
+            for marker in ('observations.viewportFit = measurements', "toHaveText('Game session ended')", "locator('#return-to-workshop')).toBeEnabled()", 'assert.deepEqual(outside,[])', 'assert.deepEqual(errors, [])', 'observations.workerScope', "Loading last saved game", 'assert.notEqual(recovered.sha256, restored.sha256', "quitCampaign('13d-host-resume-quit')", 'assert.equal(resumedEnd.exitCode, 0)'):
                 assert marker in out, marker
             subprocess.run(['node', '--check', str(generated)], check=True)
         print('PASS', 'changed' if changed else 'exact', 'optimized' if mode else 'normal')
