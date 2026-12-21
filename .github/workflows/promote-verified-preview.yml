@@ -1,0 +1,107 @@
+name: Promote verified OXCE preview
+
+on:
+  workflow_run:
+    workflows: ["Source-build OXCE preview (deploy only on manual dispatch from main)"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  prepare:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == 'SemperSupra/oxce-mod-studio' &&
+      github.event.workflow_run.path == '.github/workflows/source-build-preview.yml'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: source-built-preview-stage-NOT-DEPLOYED
+          path: ${{ runner.temp }}/stage
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: source-build-receipt
+          path: ${{ runner.temp }}/receipt
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: preview-readback-plan
+          path: ${{ runner.temp }}/plan
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Verify the exact source-build stage and readback plan
+        env:
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          python3 rdte/pages-preview/stage.py verify "$RUNNER_TEMP/stage"
+          python3 scripts/verify-preview-promotion.py "$RUNNER_TEMP/stage" "$RUNNER_TEMP/receipt/source-build-receipt.json" "$SOURCE_SHA"
+          python3 scripts/source-build-preview.py readback "$RUNNER_TEMP/stage" "$RUNNER_TEMP/recomputed.json"
+          cmp "$RUNNER_TEMP/recomputed.json" "$RUNNER_TEMP/plan/preview-readback.json"
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: ${{ runner.temp }}/stage
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: verified-readback-plan
+          path: ${{ runner.temp }}/plan/preview-readback.json
+          if-no-files-found: error
+          retention-days: 30
+
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: oxce-mod-studio-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page-url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Refuse a superseded main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$SOURCE_SHA"
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+
+  verify-live:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: verified-readback-plan
+          path: ${{ runner.temp }}/plan
+      - name: Verify published bytes
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page-url }}
+        run: python3 scripts/check-r8-live.py "$PAGE_URL" "$RUNNER_TEMP/plan/preview-readback.json"
