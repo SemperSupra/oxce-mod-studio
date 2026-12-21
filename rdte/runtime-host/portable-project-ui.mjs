@@ -1,10 +1,13 @@
 import { LIMITS, prepareFiles, packProject, unpackProject } from './portable-project.mjs';
 const $ = id => document.getElementById(id);
 let files = [], dirty = false, busy = false;
+const projectId = new URL(location.href).searchParams.get('project');
 function message(s) { $('message').textContent = s; }
 function render() {
   $('summary').textContent = files.length + ' files · ' + files.reduce((n, f) => n + f.bytes.length, 0).toLocaleString() + ' bytes';
   $('save').disabled = $('clear').disabled = !files.length;
+  $('apply-workspace').disabled = !projectId || !files.length;
+  $('load-workspace').disabled = !projectId;
   const list = $('inventory'); list.replaceChildren();
   for (const f of files) {
     const row = document.createElement('li'), name = document.createElement('span');
@@ -80,3 +83,32 @@ $('clear').addEventListener('click', () => {
 });
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
 render();
+
+async function workingCopy() {
+  if (!projectId) throw new Error('Open this utility from a project to use its working copy.');
+  const [{ openIndexedStore }, { openStoredRepository }] = await Promise.all([
+    import('./workspace/indexeddb.mjs'), import('./workspace/index.mjs')]);
+  const store = await openIndexedStore();
+  try { return { store, workspace: await openStoredRepository({ store, projectId }) }; }
+  catch (error) { store.close(); throw error; }
+}
+$('load-workspace').addEventListener('click', () => run(async () => {
+  if (files.length && !confirm('Replace the current list with the working copy?')) return;
+  const { store, workspace } = await workingCopy();
+  try {
+    const snapshot = await workspace.snapshot();
+    files = await prepareFiles(snapshot.files); dirty = false; render(); message('Working copy loaded locally.');
+  } finally { store.close(); }
+}));
+$('apply-workspace').addEventListener('click', () => run(async () => {
+  const { store, workspace } = await workingCopy();
+  try {
+    const snapshot = await workspace.snapshot(), prior = new Map(snapshot.files.map(f => [f.path, f.sha256]));
+    const changes = files.map(f => ({ path: f.path, bytes: f.bytes, expectedSha256: prior.get(f.path) ?? null }));
+    const replacements = changes.filter(f => f.expectedSha256 !== null).length;
+    if (!confirm('Apply ' + changes.length + ' files to this working copy? ' + replacements +
+      ' existing paths will be replaced. No files will be deleted.')) return;
+    await workspace.writeFiles(changes);
+    message('Files applied to the local working copy. Review and rebuild in Studio before playing.');
+  } finally { store.close(); }
+}));
