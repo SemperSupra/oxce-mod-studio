@@ -5,7 +5,7 @@ export function safePath(path) {
   if (typeof path !== 'string' || !path || path.length > 240 || /[\\\u0000-\u001f<>:"|?*]/.test(path))
     throw new Error('Invalid relative file path');
   const parts = path.split('/');
-  if (parts.some(p => !p || p === '.' || p === '..' || /[. ]$/.test(p) ||
+  if (parts.some(p => !p || p === '.' || p === '..' || p.toLowerCase() === '.git' || p !== p.normalize('NFC') || /[. ]$/.test(p) ||
       /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(p)))
     throw new Error('Unsafe or nonportable file path');
   return path;
@@ -40,6 +40,11 @@ export async function prepareFiles(input) {
     if (total > LIMITS.bytes) throw new Error('Local package exceeds 32 MiB');
     const bytes = file.bytes.slice();
     result.push({ path, bytes, sha256: await digest(bytes) });
+  }
+  for (const key of seen) {
+    const parts = key.split('/');
+    for (let n = 1; n < parts.length; n++) if (seen.has(parts.slice(0, n).join('/')))
+      throw new Error('File and directory path collision');
   }
   return result.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
