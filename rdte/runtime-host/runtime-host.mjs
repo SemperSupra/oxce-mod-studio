@@ -188,6 +188,18 @@ export function requireCurrentBuild(snapshot, build) {
   }
 }
 
+/** Discover native-save campaigns via the existing pinned workspace adapter.
+ * The current store API returns values as well as keys; a key-only upstream API
+ * is a future optimization, not a local modification of the verified adapter.
+ */
+export async function listNativeSaveNamespaces(store, projectId, prefix) {
+  identifier(projectId); identifier(prefix);
+  const rows = await store.listSaves([projectId]);
+  return [...new Set(rows.map(({ key }) => key).filter(key => Array.isArray(key) && key.length === 3 &&
+    key[0] === projectId && typeof key[1] === 'string' && key[1].startsWith(prefix + '.') &&
+    typeof key[2] === 'string' && /\.(?:a?sav)$/.test(key[2])).map(key => key[1]))].sort();
+}
+
 /** Copy a selected native slot into a fresh recovery namespace. Never modify the source. */
 export async function copySaveForResume(workspace, { sourceNamespace, targetNamespace, name, expectedSha256 }) {
   relativePath(name);

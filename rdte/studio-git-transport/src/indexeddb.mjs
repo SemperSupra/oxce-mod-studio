@@ -43,18 +43,6 @@ export async function openIndexedStore(name = 'oxce-studio-working-copies-v1') {
     updateSource: (key, change) => update('source', key, change),
     readSave: key => read('saves', key),
     updateSave: (key, change) => update('saves', key, change),
-    listSaveKeys: prefix => new Promise((resolve, reject) => {
-      const tx = db.transaction('saves', 'readonly'), request = tx.objectStore('saves').openKeyCursor(), keys = [];
-      request.onsuccess = () => {
-        const cursor = request.result;
-        if (!cursor) return;
-        if (Array.isArray(cursor.key) && prefix.every((part, index) => cursor.key[index] === part)) keys.push(cursor.key);
-        cursor.continue();
-      };
-      tx.oncomplete = () => resolve(keys);
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error ?? new Error('Save listing aborted'));
-    }),
     listSaves: prefix => new Promise((resolve, reject) => {
       const tx = db.transaction('saves', 'readonly'), request = tx.objectStore('saves').openCursor(), entries = [];
       request.onsuccess = () => {
@@ -71,4 +59,3 @@ export async function openIndexedStore(name = 'oxce-studio-working-copies-v1') {
     close: () => { listeners.clear(); channel?.close(); db.close(); },
   };
 }
-

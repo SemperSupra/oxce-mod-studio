@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-import { requireCurrentBuild, prepareRuntime, createRuntimeSession, loadEngineFactory, sha256, relativePath, offlineStatus, copySaveForResume } from './runtime-host.mjs';
+import { requireCurrentBuild, prepareRuntime, createRuntimeSession, loadEngineFactory, sha256, relativePath, offlineStatus, copySaveForResume, listNativeSaveNamespaces } from './runtime-host.mjs';
 import { readLaunchIntent, requireLaunchBinding, validLaunchProbe, answerLaunchProbe } from './studio-launch-contract.mjs';
 import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } from './workspace/index.mjs';
 import { openIndexedStore } from './workspace/indexeddb.mjs';
@@ -166,7 +166,7 @@ async function refreshSavedGames() {
   try {
     const id = campaign();
     const [namespaces, entries] = await Promise.all([
-      workspace.listSaveNamespaces(project.state.saveNamespace), workspace.listSaves(namespace(id))
+      listNativeSaveNamespaces(store, project.id, project.state.saveNamespace), workspace.listSaves(namespace(id))
     ]);
     if (generation !== saveListGeneration) return;
     const prefix = project.state.saveNamespace + '.';

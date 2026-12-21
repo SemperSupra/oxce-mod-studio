@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { requireCurrentBuild, sha256, fileTreeHash, prepareRuntime, relativePath, verifyFiles,
-  inspectCompileTrace, createRuntimeSession, loadEngineFactory, engineResourceTreeIdentity, offlineStatus, copySaveForResume } from '../runtime-host.mjs';
+  inspectCompileTrace, createRuntimeSession, loadEngineFactory, engineResourceTreeIdentity, offlineStatus, copySaveForResume, listNativeSaveNamespaces } from '../runtime-host.mjs';
 
 const encode = value => new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value));
 async function file(path, value) { const bytes = encode(value); return { path, bytes, sha256: await sha256(bytes) }; }
@@ -343,7 +343,6 @@ test('resume copy preserves source, verifies bytes, refuses stale choice and non
 });
 
 test('campaign discovery is scoped by project and native-save namespace', async () => {
-  const { RepositoryWorkspace } = await import('../../studio-git-transport/src/index.mjs');
   const keys = [
     ['fixture', 'fixture.campaign-1', 'first.sav'],
     ['fixture', 'fixture.campaign-1', 'second.asav'],
@@ -353,9 +352,6 @@ test('campaign discovery is scoped by project and native-save namespace', async 
     ['fixture', 'settings.stock.campaign-1', 'options.cfg'],
     ['different-project', 'fixture.campaign-4', 'other.sav']
   ];
-  const store = { listSaveKeys: async prefix => { assert.deepEqual(prefix, ['fixture']); return keys; } };
-  const expected = ['fixture.campaign-1', 'fixture.campaign-2'];
-  assert.deepEqual(await new RepositoryWorkspace(store, 'fixture').listSaveNamespaces('fixture'), expected);
-  const fallback = { listSaves: async prefix => { assert.deepEqual(prefix, ['fixture']); return keys.map(key => ({ key })); } };
-  assert.deepEqual(await new RepositoryWorkspace(fallback, 'fixture').listSaveNamespaces('fixture'), expected);
+  const store = { listSaves: async prefix => { assert.deepEqual(prefix, ['fixture']); return keys.map(key => ({ key })); } };
+  assert.deepEqual(await listNativeSaveNamespaces(store, 'fixture', 'fixture'), ['fixture.campaign-1', 'fixture.campaign-2']);
 });

@@ -258,17 +258,9 @@ export class RepositoryWorkspace {
     const saved = await this.store.readSave([this.projectId, namespace, name]);
     return saved ? { bytes: saved.bytes.slice(), sha256: saved.sha256 } : null;
   }
-  async listSaveNamespaces(prefix) {
-    projectKey(prefix);
-    const keys = this.store.listSaveKeys ? await this.store.listSaveKeys([this.projectId]) :
-      (await this.store.listSaves([this.projectId])).map(({ key }) => key);
-    return [...new Set(keys.filter(key => key.length === 3 && key[0] === this.projectId && typeof key[1] === 'string' &&
-      key[1].startsWith(prefix + '.') && /\.(?:a?sav)$/.test(key[2])).map(key => key[1]))].sort();
-  }
   async listSaves(namespace) {
     projectKey(namespace);
     return (await this.store.listSaves([this.projectId, namespace])).map(({ key, value }) =>
       ({ name: key[2], sha256: value.sha256, size: value.bytes.byteLength, version: value.version }));
   }
 }
-
