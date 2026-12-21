@@ -7,21 +7,28 @@ import { openIndexedStore } from './workspace/indexeddb.mjs';
 import { planCedarDelivery } from './cedar-delivery.mjs';
 import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
-import { observeBrowserHost, createLoadFeedback, probeWebGL } from './host-feedback.mjs';
+import { observeBrowserHost, createLoadFeedback, probeWebGL, describeSessionEnd, bindGameViewport } from './host-feedback.mjs';
 
 const $ = id => document.getElementById(id);
 const trace = createPerformanceTrace();
 const finishOpen = trace.start('open-workspace');
 const touchText = bindTouchTextInput(document);
 const feedback = createLoadFeedback(document);
+const gameViewport = bindGameViewport($('canvas'), $('game-stage'));
+let sessionStarted = false;
 function describeHost() {
   const observation = observeBrowserHost(window);
   $('host-summary').textContent = 'Browser capabilities · ' + observation.host.join(', ') +
     ' · Physical keyboard: unknown';
   $('game-container').dataset.touchPreferred = String(observation.touchPreferred);
+  gameViewport.refresh();
 }
 describeHost();
 window.addEventListener('resize', describeHost);
+window.visualViewport?.addEventListener('resize', describeHost);
+window.matchMedia?.('(orientation: landscape)')?.addEventListener?.('change', () => {
+  if (document.body.dataset.gameActive === 'true') requestAnimationFrame(() => $('game-stage').scrollIntoView({ block: 'center', behavior: 'instant' }));
+});
 const base = new URL('./', location.href), decoder = new TextDecoder('utf-8', { fatal: true });
 let launchIntent=null, launchReady=false, finishLaunchCheck;
 const launchCheck=new Promise(resolve=>{finishLaunchCheck=resolve;});
@@ -57,6 +64,22 @@ function showError(error) {
 }
 function clearError() { $('error').hidden = true; $('error').textContent = ''; }
 function status(text) { $('status').textContent = text; }
+function showSessionEnd(presentation, pending = false) {
+  document.body.dataset.gameActive = 'false';
+  $('game-stage').hidden = true; $('empty-stage').hidden = true; $('fullscreen').hidden = true;
+  $('session-end').hidden = false; $('session-end').dataset.state = presentation.kind;
+  $('session-end-title').textContent = presentation.title; $('session-end-detail').textContent = presentation.detail;
+  $('return-to-workshop').disabled = pending; $('session-end-export').disabled = pending;
+  if (document.fullscreenElement === $('game-container')) {
+    document.exitFullscreen?.().catch(() => {});
+  }
+  if (!pending) $('session-end-title').focus({ preventScroll: true });
+}
+$('return-to-workshop').addEventListener('click', () => {
+  const button = $(mode === 'validate' ? 'prepare-validate' : mode === 'debug' ? 'prepare-debug' : 'prepare-stock');
+  button.scrollIntoView({ block: 'center' }); button.focus();
+});
+$('session-end-export').addEventListener('click', () => $('export-saves').click());
 function localURL(path, parent = base) {
   relativePath(path);
   const url = new URL(path.split('/').map(encodeURIComponent).join('/'), parent);
@@ -215,6 +238,7 @@ async function prepare(engineId, requestedMode) {
     await requireLaunchBinding(launchIntent, snapshot, mode);
     await requireLaunchBinding(launchIntent, sourceManifest, mode);
     requireCurrentBuild(snapshot, build);
+    $('session-end').hidden = true; $('empty-stage').hidden = false; sessionStarted = false;
     const graphicsAvailable = probeWebGL(document);
     selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
     output.length = 0; runtimeWarnings = 0; $('log').textContent = ''; $('runtime-alert').hidden = true; $('runtime-details').open = false;
@@ -252,6 +276,7 @@ async function prepare(engineId, requestedMode) {
       onState: state => {
         if (state === 'exited' || state === 'failed') {
           finalizing = true; touchText.setAvailable(false); $('touch-hint').hidden = true;
+          if (sessionStarted) showSessionEnd({ kind: 'pending', title: 'Finishing session…', detail: 'Capturing saved games and diagnostics.' }, true);
         }
         if (state === 'ready') status('Ready. Start when you want to enable game audio and input.');
         if (state === 'running') status(mode === 'validate' ? 'The engine is validating this project…' : 'Game running. Use the game’s Save menu or F5 to save your progress.');
@@ -263,15 +288,15 @@ async function prepare(engineId, requestedMode) {
     feedback.ready(mode === 'validate' ? 'Ready to run validation.' : 'Game ready. Tap Start game & audio to continue.');
     session.finished.then(async result => {
       clearInterval(saveTimer); $('start-runtime').hidden = true;
+      let persistenceFailed = false;
       try { await pendingSync; if (result.saves) await persistCapture(result); }
-      catch (error) { showError(error); }
+      catch (error) { persistenceFailed = true; showError(error); }
       if (result.error || result.exitCode !== 0 || result.traceError) {
-        status('This run needs attention. Your captured saves and diagnostics can be exported.');
         showError(result.error || result.traceError || `The engine exited with status ${result.exitCode}.`);
-      } else if (saveConflict || preferenceConflict) {
-        status('Session ended with unsaved state. Export your saved games or diagnostics before starting another session.');
-      } else status(mode === 'validate' ? 'Validation complete. The engine loaded the project successfully.' : 'Session ended. Your saved games are kept in this browser.');
-      finalizing = false; controls();
+      }
+      const presentation = describeSessionEnd({ mode, result, persistenceFailed, saveConflict, preferenceConflict });
+      status(presentation.status); finalizing = false; controls();
+      showSessionEnd(presentation); sessionStarted = false;
     }).catch(showError);
   } catch (error) {
     finalizing = false; feedback.fail();
@@ -287,11 +312,14 @@ $('prepare-validate').addEventListener('click', () => prepare('modlab', 'validat
 $('allow-diagnostic').addEventListener('change', controls);
 $('start-runtime').addEventListener('click', () => {
   try {
-    $('start-runtime').hidden = true; feedback.dismiss(); $('empty-stage').hidden = true; $('game-stage').hidden = mode === 'validate';
+    $('start-runtime').hidden = true; feedback.dismiss(); $('empty-stage').hidden = true; $('session-end').hidden = true;
+    sessionStarted = true; document.body.dataset.gameActive = String(mode !== 'validate');
+    $('game-stage').hidden = mode === 'validate'; gameViewport.refresh();
     $('fullscreen').hidden = mode === 'validate';
     touchText.setAvailable(mode !== 'validate');
     $('touch-hint').hidden = mode === 'validate' || !observeBrowserHost(window).host.includes('pointer.touch');
-    session.start(); $('canvas').focus(); $('game-stage').scrollIntoView({ block: 'center' });
+    session.start();
+    if (mode !== 'validate') { $('canvas').focus(); $('game-stage').scrollIntoView({ block: 'center' }); }
     saveTimer = setInterval(syncSaves, 2000);
   } catch (error) { showError(error); }
 });
