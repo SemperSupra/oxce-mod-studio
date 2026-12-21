@@ -4,3 +4,12 @@
 .touch-typing{margin-top:12px}.touch-typing form{padding:14px;border:1px solid var(--line);border-radius:8px;margin-top:8px}.touch-typing label{display:block;margin-bottom:6px}.touch-typing input{font-size:16px}.touch-typing #game-text-error{color:#f8d3c7}.touch-typing #game-text-error:empty{display:none}#game-container:fullscreen{background:#102126;padding:12px;overflow:auto}#game-container:fullscreen .game-stage{max-height:70vh;aspect-ratio:8/5;margin:auto}
 
 .load-feedback{border:1px solid #79975b;border-radius:8px;padding:14px 16px;margin:12px 0 18px;background:#1b3030}.load-feedback p{margin:0 0 8px}.load-feedback progress{width:100%;height:12px;accent-color:var(--accent)}.load-feedback[data-state=loading] #load-phase:before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;background:var(--accent);animation:load-pulse 1.4s ease-in-out infinite}.load-feedback[data-state=ready]{border-color:var(--accent)}.load-feedback[data-state=error]{border-color:#915557}.load-feedback button{min-height:48px}.load-feedback[data-state=ready] #load-phase{font-weight:650;color:var(--text)}@keyframes load-pulse{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.load-feedback[data-state=loading] #load-phase:before{animation:none}}@media(pointer:coarse){button,.button{min-height:48px}.touch-typing .button-row>*{min-height:48px}.touch-typing form{padding:16px}}
+/* Optional controls overlay stays inside the game surface in landscape. */
+.game-stage{position:relative}
+#virtual-pad{position:absolute;right:6px;bottom:6px;display:grid;grid-template-columns:repeat(4,minmax(42px,auto));gap:4px;padding:5px;border:1px solid #6b8886;border-radius:8px;background:rgba(16,32,38,.88);z-index:2;max-width:95%}
+#virtual-pad button{min-width:42px;min-height:44px;padding:4px 7px;background:#21383b;color:var(--text);border-color:#6b8886;touch-action:manipulation}
+#gamepad-cursor{position:absolute;width:18px;height:18px;border:2px solid #e8ffad;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:1;box-shadow:0 0 0 1px #172529}
+#game-virtual-letters{margin:10px 0;display:grid;gap:4px}
+.virtual-letter-row{display:flex;justify-content:center;gap:3px}
+.virtual-letter-row button{min-width:0;flex:1;padding:3px;min-height:42px}
+@media(orientation:landscape) and (pointer:coarse){#virtual-pad{right:4px;bottom:4px;opacity:.92}}

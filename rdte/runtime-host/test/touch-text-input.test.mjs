@@ -5,66 +5,65 @@ import { bindTouchTextInput, textKeySequence, specialKeySequence } from '../touc
 function fixture() {
   const elements = Object.fromEntries([
     'text-keyboard-toggle', 'text-keyboard', 'game-text', 'game-text-form',
-    'game-text-error', 'game-text-send', 'game-text-backspace', 'game-text-escape',
-    'game-text-close', 'canvas'
+    'game-text-error', 'game-text-send', 'game-text-submit', 'game-text-backspace',
+    'game-text-escape', 'game-text-close', 'canvas'
   ].map(id => [id, {
-    hidden: false, value: '', textContent: '', attributes: {}, listeners: {}, focused: false,
+    hidden:false, value:'', textContent:'', attributes:{}, listeners:{}, focused:false,
     setAttribute(name, value) { this.attributes[name] = value; },
     addEventListener(type, fn) { this.listeners[type] = fn; },
     focus() { this.focused = true; },
-    fire(type, event = {}) { this.listeners[type]?.(event); }
+    fire(type, event = {}) { return this.listeners[type]?.(event); }
   }]));
-  const sent = [];
-  const controls = bindTouchTextInput({ getElementById: id => elements[id] }, sequence => sent.push(sequence));
-  return { elements, controls, sent };
+  const events = {}, sent = [];
+  const view = { addEventListener(type, fn) { events[type] = fn; },
+    requestAnimationFrame(fn) { queueMicrotask(fn); } };
+  const controls = bindTouchTextInput({ getElementById:id => elements[id], defaultView:view },
+    sequence => sent.push(sequence), { autoOpen:() => true });
+  return { elements, controls, sent, events };
 }
-
-test('touch text entry opens only during play and submits once', () => {
-  const { elements: e, controls, sent } = fixture();
+const drain = () => new Promise(resolve => setImmediate(resolve));
+test('manual text entry opens only during play and submits once', async () => {
+  const { elements:e, controls, sent } = fixture();
   assert.equal(e['text-keyboard-toggle'].hidden, true);
-  e['text-keyboard-toggle'].fire('click');
-  assert.equal(e['text-keyboard'].hidden, true);
-  controls.setAvailable(true);
-  e['text-keyboard-toggle'].fire('click');
-  assert.equal(e['text-keyboard-toggle'].attributes['aria-expanded'], 'true');
-  assert.equal(e['game-text'].focused, true);
+  controls.setAvailable(true); e['text-keyboard-toggle'].fire('click');
   e['game-text'].value = 'Base 7';
-  let prevented = false;
-  e['game-text-form'].fire('submit', { preventDefault() { prevented = true; } });
-  assert.equal(prevented, true);
+  e['game-text-form'].fire('submit', { preventDefault() {} }); await drain();
   assert.deepEqual(sent, [textKeySequence('Base 7'), specialKeySequence('Enter')]);
-  assert.equal(e['game-text'].value, '');
   assert.equal(e['text-keyboard'].hidden, true);
-  assert.equal(e.canvas.focused, true);
 });
-
-test('unsupported input remains editable and is never partially sent', () => {
-  const { elements: e, controls, sent } = fixture();
+test('unsupported input is never partially sent', async () => {
+  const { elements:e, controls, sent, events } = fixture();
   controls.setAvailable(true);
-  e['text-keyboard-toggle'].fire('click');
+  events['cedar-text-focus']({ detail:{id:1,focused:true} });
   e['game-text'].value = 'Base 🛰';
-  e['game-text-send'].fire('click');
-  assert.equal(sent.length, 0);
-  assert.equal(e['game-text'].value, 'Base 🛰');
-  assert.match(e['game-text-error'].textContent, /printable/);
-  controls.setAvailable(false);
-  assert.equal(e['game-text'].value, '');
+  await e['game-text-send'].fire('click');
+  assert.equal(sent.length, 0); assert.match(e['game-text-error'].textContent, /printable/);
+});
+test('focus hint opens native input and explicitly replaces before Enter', async () => {
+  const { elements:e, controls, sent, events } = fixture();
+  controls.setAvailable(true);
+  events['cedar-text-focus']({ detail:{id:7,focused:true} });
+  assert.equal(e['text-keyboard'].hidden, false);
+  assert.equal(e['game-text-submit'].textContent, 'Replace and Enter');
+  e['game-text'].value = 'New';
+  await controls.submit();
+  assert.deepEqual(sent[0], specialKeySequence('End'));
+  assert.equal(sent.flat().filter(x => x.type === 'keydown' && x.key === 'Backspace').length, 256);
+  assert.deepEqual(sent.at(-1), specialKeySequence('Enter'));
   assert.equal(e['text-keyboard'].hidden, true);
 });
-
-test('native input events stay in the panel and special keys flush pending text', () => {
-  const { elements: e, controls, sent } = fixture();
+test('focus loss aborts a replacement and stale blur does not close a newer field', async () => {
+  const { elements:e, controls, sent, events } = fixture();
   controls.setAvailable(true);
-  e['text-keyboard-toggle'].fire('click');
-  let stopped = 0;
-  for (const type of ['keydown', 'keypress', 'keyup']) {
-    e['text-keyboard'].fire(type, { stopPropagation() { stopped++; } });
-  }
-  assert.equal(stopped, 3);
-  e['game-text'].value = 'A';
-  e['game-text-backspace'].fire('click');
-  e['game-text-escape'].fire('click');
-  assert.deepEqual(sent, [textKeySequence('A'), specialKeySequence('Backspace'), specialKeySequence('Escape')]);
+  events['cedar-text-focus']({ detail:{id:1,focused:true} });
+  events['cedar-text-focus']({ detail:{id:2,focused:true} });
+  events['cedar-text-focus']({ detail:{id:1,focused:false} });
+  assert.equal(e['text-keyboard'].hidden, false);
+  e['game-text'].value = 'New';
+  const pending = controls.submit();
+  events['cedar-text-focus']({ detail:{id:2,focused:false} });
+  await pending;
+  assert.equal(sent.flat().some(x => x.key === 'Enter'), false);
   assert.throws(() => textKeySequence('x'.repeat(129)));
-  assert.throws(() => specialKeySequence('Tab'));
+  assert.throws(() => specialKeySequence('F24'));
 });

@@ -25,6 +25,16 @@ const special = {
   Enter: { code: 'Enter', keyCode: 13 },
   Backspace: { code: 'Backspace', keyCode: 8 },
   Escape: { code: 'Escape', keyCode: 27 },
+  ArrowLeft: { code: 'ArrowLeft', keyCode: 37 },
+  ArrowUp: { code: 'ArrowUp', keyCode: 38 },
+  ArrowRight: { code: 'ArrowRight', keyCode: 39 },
+  ArrowDown: { code: 'ArrowDown', keyCode: 40 },
+  Tab: { code: 'Tab', keyCode: 9 },
+  Home: { code: 'Home', keyCode: 36 },
+  End: { code: 'End', keyCode: 35 },
+  Delete: { code: 'Delete', keyCode: 46 },
+  PageUp: { code: 'PageUp', keyCode: 33 },
+  PageDown: { code: 'PageDown', keyCode: 34 },
 };
 
 export function textKeySequence(text) {
@@ -55,47 +65,133 @@ export function dispatchGameKeys(canvas, sequence, Keyboard = KeyboardEvent) {
   }
 }
 
-export function bindTouchTextInput(document, send = sequence => dispatchGameKeys(document.getElementById('canvas'), sequence)) {
+export function bindTouchTextInput(document, send = sequence => dispatchGameKeys(document.getElementById('canvas'), sequence),
+    { autoOpen = () => false } = {}) {
   const get = id => document.getElementById(id);
   const toggle = get('text-keyboard-toggle'), panel = get('text-keyboard'),
     input = get('game-text'), form = get('game-text-form'), error = get('game-text-error');
-  let available = false;
+  let available = false, active = null, automatic = false, sending = false;
   const focus = () => input.focus();
   function close() {
     panel.hidden = true; toggle.setAttribute('aria-expanded', 'false');
-    error.textContent = '';
+    error.textContent = ''; automatic = false;
+  }
+  function open(auto = false) {
+    if (!available) return;
+    if (!panel.hidden && !auto) { focus(); return; }
+    automatic = auto; panel.hidden = false; toggle.setAttribute('aria-expanded', 'true');
+    input.value = ''; input.inputMode = 'text';
+    const sendButton = get('game-text-send'), submitButton = get('game-text-submit');
+    if (sendButton) sendButton.textContent = active ? 'Replace text' : 'Send text';
+    if (submitButton) submitButton.textContent = active ? 'Replace and Enter' : 'Send and Enter';
+    focus();
   }
   function setAvailable(value) {
     available = !!value; toggle.hidden = !available;
-    if (!available) { close(); input.value = ''; }
+    if (!available) { close(); active = null; input.value = ''; }
   }
-  function flush() {
+  const nextFrame = () => new Promise(resolve => {
+    if (document.defaultView?.requestAnimationFrame) document.defaultView.requestAnimationFrame(resolve);
+    else setTimeout(resolve, 16);
+  });
+  async function flush() {
+    if (sending) return false;
+    sending = true;
     try {
-      const sequence = textKeySequence(input.value);
-      if (sequence.length) send(sequence);
-      input.value = ''; error.textContent = ''; return true;
+      const value = input.value;
+      const typed = textKeySequence(value); // Validate before clearing anything.
+      if (active) {
+        const id = active.id;
+        if (active.committed === value || !value) return true;
+        // SDL has no widget value. An explicit send replaces up to 256
+        // characters in small batches to avoid overflowing the SDL queue.
+        send(specialKeySequence('End'));
+        for (let n = 0; n < 256; n += 8) {
+          if (!available || active?.id !== id) throw Error('Game text focus changed. Check the field before retrying.');
+          send(Array.from({length:8}, () => specialKeySequence('Backspace')).flat());
+          await nextFrame();
+        }
+        for (let n = 0; n < value.length; n += 8) {
+          if (!available || active?.id !== id) throw Error('Game text focus changed. Check the field before retrying.');
+          send(textKeySequence(value.slice(n, n + 8))); await nextFrame();
+        }
+        active.committed = value;
+      } else {
+        if (typed.length) send(typed);
+        input.value = '';
+      }
+      error.textContent = ''; return true;
     } catch (e) { error.textContent = e.message; return false; }
+    finally { sending = false; }
   }
-  function key(name) {
-    if (!available || !flush()) return;
+  async function key(name) {
+    if (!available || !await flush()) return;
     send(specialKeySequence(name)); focus();
   }
   toggle.addEventListener('click', () => {
     if (!available) return;
     if (!panel.hidden) { close(); return; }
-    panel.hidden = false; toggle.setAttribute('aria-expanded', 'true'); focus();
+    open();
+  });
+  document.defaultView?.addEventListener('cedar-text-focus', event => {
+    const detail = event.detail;
+    if (!available || !detail || typeof detail.id !== 'number') return;
+    if (detail.focused) {
+      active = { id:detail.id, committed:null };
+      if (autoOpen()) open(true);
+    } else if (active?.id === detail.id) {
+      active = null;
+      if (automatic) { close(); input.value = ''; }
+    }
   });
   // SDL listens on window. Do not send the native input's own keyboard
   // events to it as well as the explicitly forwarded events.
   for (const type of ['keydown', 'keypress', 'keyup']) panel.addEventListener(type, e => e.stopPropagation());
+  async function submit() {
+    if (available && await flush()) { send(specialKeySequence('Enter')); close(); get('canvas').focus(); }
+  }
   form.addEventListener('submit', e => {
     e.preventDefault();
-    if (available && flush()) { send(specialKeySequence('Enter')); close(); get('canvas').focus(); }
+    void submit();
   });
-  get('game-text-send').addEventListener('click', () => { if (available && flush()) focus(); });
+  get('game-text-send').addEventListener('click', async () => { if (available && await flush()) focus(); });
   get('game-text-backspace').addEventListener('click', () => key('Backspace'));
   get('game-text-escape').addEventListener('click', () => key('Escape'));
   get('game-text-close').addEventListener('click', () => { close(); get('canvas').focus(); });
   setAvailable(false);
-  return { setAvailable };
+  const letters = get('game-virtual-letters'), lettersToggle = get('game-letters-toggle');
+  lettersToggle?.addEventListener('click', () => {
+    letters.hidden = !letters.hidden; lettersToggle.setAttribute('aria-expanded', String(!letters.hidden));
+  });
+  if (letters) {
+    let shifted = false;
+    const render = () => {
+      letters.replaceChildren();
+      for (const row of ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm']) {
+        const line = document.createElement('div'); line.className = 'virtual-letter-row';
+        for (const char of row) {
+          const button = document.createElement('button'); button.type = 'button';
+          button.textContent = shifted ? char.toUpperCase() : char;
+          button.addEventListener('click', () => {
+            const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
+            input.setRangeText(button.textContent, start, end, 'end'); focus();
+          });
+          line.append(button);
+        }
+        letters.append(line);
+      }
+      const shift = document.createElement('button'); shift.type = 'button'; shift.textContent = shifted ? 'Lowercase' : 'Uppercase';
+      shift.addEventListener('click', () => { shifted = !shifted; render(); }); letters.append(shift);
+      const space = document.createElement('button'); space.type = 'button'; space.textContent = 'Space';
+      space.addEventListener('click', () => {
+        const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
+        input.setRangeText(' ', start, end, 'end'); focus();
+      }); letters.append(space);
+    };
+    render();
+  }
+  return { setAvailable, open:() => open(), isOpen:() => !panel.hidden,
+    submit,
+    cancel:() => { close(); get('canvas').focus(); },
+    sendKey:name => { if (available) send(specialKeySequence(name)); } };
 }

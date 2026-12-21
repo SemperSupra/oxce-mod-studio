@@ -51,10 +51,30 @@ static int Loaded_SDL20 = 0;
 #define LookupSDL20Sym(sym) OXCE_LookupNativeSDL2(sym)
 #define CloseSDL20Library() { Loaded_SDL20 = 0; }
 #elif defined(_WIN32)'''
-text=text.replace(anchor,adapter,1);source.write_text(text)
+text=text.replace(anchor,adapter,1)
+anchor='#include "sdl12-prefix.h"'
+assert text.count(anchor)==1
+text=text.replace(anchor,anchor+'\n#ifdef __EMSCRIPTEN__\n#include <emscripten.h>\n#endif',1)
+anchor='    KeyRepeatInterval = (Uint32) interval;\n    return 0;'
+assert text.count(anchor)==1
+text=text.replace(anchor,'''    KeyRepeatInterval = (Uint32) interval;
+#ifdef __EMSCRIPTEN__
+    /* A platform hint only. SDL has no widget identity or text value. */
+    {
+        static unsigned int serial = 0;
+        if (delay > 0) ++serial;
+        EM_ASM({
+            if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('oxce-sdl-text-focus', {
+                detail: { focused: $0 > 0, serial: $1 }
+            }));
+        }, delay, serial);
+    }
+#endif
+    return 0;''',1)
+source.write_text(text)
 receipt={'upstream':'libsdl-org/sdl12-compat@e5fdbd3fe054f19ffe410275435e38ad17ac2bee',
  'upstreamSourceSha256':hashlib.sha256(before.encode()).hexdigest(),'adaptedSourceSha256':hashlib.sha256(text.encode()).hexdigest(),
  'prefixSha256':hashlib.sha256(prefix.encode()).hexdigest(),'renamedSymbols':sorted(names),
  'clientPrefixSha256':hashlib.sha256(client_prefix.encode()).hexdigest(),'clientRetainedLibcMacros':sorted(names&libc_macros),
- 'scope':['export namespace','static SDL2 import resolution'],'engineGameplayChanges':False}
+ 'scope':['export namespace','static SDL2 import resolution','browser key-repeat focus hint'],'engineGameplayChanges':False}
 (out/'sdl12-adapter.json').write_text(json.dumps(receipt,indent=2)+'\n')

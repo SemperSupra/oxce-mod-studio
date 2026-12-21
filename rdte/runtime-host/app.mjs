@@ -7,12 +7,16 @@ import { openIndexedStore } from './workspace/indexeddb.mjs';
 import { planCedarDelivery } from './cedar-delivery.mjs';
 import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
+import { bindGameInputControls } from './game-input-controls.mjs';
+import { bindCedarInputBridge } from './cedar-input-bridge.mjs';
 import { observeBrowserHost, createLoadFeedback, probeWebGL } from './host-feedback.mjs';
 
 const $ = id => document.getElementById(id);
 const trace = createPerformanceTrace();
 const finishOpen = trace.start('open-workspace');
-const touchText = bindTouchTextInput(document);
+const touchText = bindTouchTextInput(document, undefined, { autoOpen:() => observeBrowserHost(window).touchPreferred });
+const gameInput = bindGameInputControls(document, touchText);
+const cedarInput = bindCedarInputBridge(window);
 const feedback = createLoadFeedback(document);
 function describeHost() {
   const observation = observeBrowserHost(window);
@@ -251,7 +255,7 @@ async function prepare(engineId, requestedMode) {
       locateFile: name => localURL(name, engineBase).href, onOutput: appendOutput,
       onState: state => {
         if (state === 'exited' || state === 'failed') {
-          finalizing = true; touchText.setAvailable(false); $('touch-hint').hidden = true;
+          finalizing = true; touchText.setAvailable(false); gameInput.setAvailable(false); cedarInput.setAvailable(false); $('touch-hint').hidden = true;
         }
         if (state === 'ready') status('Ready. Start when you want to enable game audio and input.');
         if (state === 'running') status(mode === 'validate' ? 'The engine is validating this project…' : 'Game running. Use the game’s Save menu or F5 to save your progress.');
@@ -290,6 +294,8 @@ $('start-runtime').addEventListener('click', () => {
     $('start-runtime').hidden = true; feedback.dismiss(); $('empty-stage').hidden = true; $('game-stage').hidden = mode === 'validate';
     $('fullscreen').hidden = mode === 'validate';
     touchText.setAvailable(mode !== 'validate');
+    gameInput.setAvailable(mode !== 'validate');
+    cedarInput.setAvailable(mode !== 'validate');
     $('touch-hint').hidden = mode === 'validate' || !observeBrowserHost(window).host.includes('pointer.touch');
     session.start(); $('canvas').focus(); $('game-stage').scrollIntoView({ block: 'center' });
     saveTimer = setInterval(syncSaves, 2000);

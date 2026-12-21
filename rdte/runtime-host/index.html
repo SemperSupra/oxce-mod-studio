@@ -50,16 +50,37 @@
         <div id="runtime-alert" class="notice" hidden><span id="log-alert" role="status"></span><button id="view-runtime-log" class="secondary" type="button">View log</button></div>
         <div id="empty-stage" class="empty-stage"><div class="orbit" aria-hidden="true"><span></span></div><h3>Make something worth exploring.</h3><p>One set of game files. A place to play, understand, and change them.</p></div>
         <div id="game-container">
-          <div id="game-stage" class="game-stage" hidden><canvas id="canvas" width="640" height="400" tabindex="0" aria-label="OXCE game canvas">This game needs a browser with WebAssembly and canvas support.</canvas></div>
+          <div id="game-stage" class="game-stage" hidden>
+            <canvas id="canvas" width="640" height="400" tabindex="0" aria-label="OXCE game canvas">This game needs a browser with WebAssembly and canvas support.</canvas>
+            <span id="gamepad-cursor" aria-hidden="true" hidden></span>
+            <div id="virtual-pad" role="group" aria-label="Game navigation keys" hidden>
+              <button type="button" data-key="ArrowUp" aria-label="Up">↑</button>
+              <button type="button" data-key="ArrowLeft" aria-label="Left">←</button>
+              <button type="button" data-key="ArrowDown" aria-label="Down">↓</button>
+              <button type="button" data-key="ArrowRight" aria-label="Right">→</button>
+              <button type="button" data-key="Tab">Tab</button>
+              <button type="button" data-key="Enter">Enter</button>
+              <button type="button" data-key="Escape">Esc</button>
+              <button type="button" data-key="Backspace">⌫</button>
+              <button type="button" data-key="Delete">Del</button>
+              <button type="button" data-key="Home">Home</button>
+              <button type="button" data-key="End">End</button>
+            </div>
+          </div>
           <div class="touch-typing">
-            <p id="touch-hint" class="subtle" hidden>For game text fields, tap Text keyboard to open your device keyboard.</p>
+            <p id="touch-hint" class="subtle" hidden>Text fields open the keyboard panel automatically. If your device keyboard stays closed, tap the text field. Device dictation can be used there.</p>
             <button type="button" id="text-keyboard-toggle" class="secondary" aria-expanded="false" aria-controls="text-keyboard" hidden>Text keyboard</button>
+            <button type="button" id="virtual-pad-toggle" class="secondary" aria-expanded="false" aria-controls="virtual-pad" hidden>Navigation keys</button>
+            <button type="button" id="gamepad-toggle" class="secondary" aria-pressed="false" hidden>Enable gamepad navigation</button>
+            <p id="gamepad-status" class="subtle" role="status"></p>
             <div id="text-keyboard" hidden>
               <form id="game-text-form">
                 <label for="game-text">Text to send to the game</label>
                 <input id="game-text" type="text" inputmode="text" enterkeyhint="done" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="128" aria-describedby="game-text-help game-text-error">
-                <p id="game-text-help" class="subtle">Type here, then send text or tap Done on your keyboard. The game receives printable US keyboard characters.</p>
+                <p id="game-text-help" class="subtle">Type or use device dictation. When a game field is detected, Replace and Enter clears its existing text before sending. On-screen letters are available. Printable US keyboard characters are supported.</p>
                 <p id="game-text-error" role="alert"></p>
+                <button type="button" id="game-letters-toggle" class="secondary" aria-expanded="false" aria-controls="game-virtual-letters">On-screen letters</button>
+                <div id="game-virtual-letters" role="group" aria-label="On-screen letters" hidden></div>
                 <div class="button-row">
                   <button type="button" id="game-text-send">Send text</button>
                   <button type="submit" id="game-text-submit" class="secondary">Send and Enter</button>
