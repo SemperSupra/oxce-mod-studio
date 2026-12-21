@@ -28,7 +28,7 @@ jobs:
         working-directory: tools/local-project-packer
         run: |
           set -euo pipefail
-          test -z "$(gofmt -l main.go main_test.go)"
+          if [[ "$RUNNER_OS" != "Windows" ]]; then test -z "$(gofmt -l main.go main_test.go)"; fi
           go test ./...
           go build -trimpath -o "local-project-packer${{ matrix.suffix }}" .
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
