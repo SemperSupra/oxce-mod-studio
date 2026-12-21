@@ -1,0 +1,46 @@
+name: Local project packer checks
+on:
+  pull_request:
+    paths: ['tools/local-project-packer/**', '.github/workflows/local-project-packer.yml']
+  push:
+    branches: [main]
+    paths: ['tools/local-project-packer/**', '.github/workflows/local-project-packer.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, suffix: ''}
+          - {runner: windows-2025, suffix: '.exe'}
+          - {runner: macos-26-intel, suffix: ''}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: 1.23.12
+          cache: false
+      - name: Test and build
+        shell: bash
+        working-directory: tools/local-project-packer
+        run: |
+          set -euo pipefail
+          gofmt -w main.go main_test.go
+          go test ./...
+          go build -trimpath -o "local-project-packer${{ matrix.suffix }}" .
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: local-project-packer-${{ matrix.runner }}
+          path: tools/local-project-packer/local-project-packer${{ matrix.suffix }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: matrix.runner == 'ubuntu-24.04'
+        with:
+          name: formatted-source
+          path: |
+            tools/local-project-packer/main.go
+            tools/local-project-packer/main_test.go
+          if-no-files-found: error
