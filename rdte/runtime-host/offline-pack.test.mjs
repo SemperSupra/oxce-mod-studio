@@ -34,7 +34,7 @@ async function fixture(tamper = false) {
 test('installs only shell, saves only selected game and project', async () => {
   const f = await fixture(); await f.fire('install');
   assert.deepEqual(f.fetched.sort(), ['index.html', 'precache.json']);
-  await f.fire('message', { source: f.source, data: { type: 'save-offline-pack', engine: 'stock' } });
+  await f.fire('message', { source: f.source, data: { type: 'save-offline-pack', engine: 'stock', urls: ['content/a', 'engines/stock/a'] } });
   assert(f.fetched.includes('content/a')); assert(f.fetched.includes('engines/stock/a'));
   assert(!f.fetched.includes('engines/modlab/a'));
   assert.equal(f.messages.at(-1).type, 'pack-ready');
