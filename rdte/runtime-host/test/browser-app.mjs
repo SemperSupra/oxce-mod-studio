@@ -119,8 +119,24 @@ try {
   await quitCampaign(); const ended = await diagnostics('09-normal-exit');
   assert.equal(ended.exitCode, 0); assert.equal(ended.error, null);
   assert.doesNotMatch(ended.log, /\[(?:ERROR|FATAL|WARN|WARNING)\]/);
-  await expect(page.locator('#offline-state')).toHaveText('Offline ready', { timeout: 90000 });
+  await expect(page.locator('#offline-state')).toContainText('App shell ready', { timeout: 90000 });
+  // Both variants are explicitly requested because the offline replay exercises both.
+  for (const engine of ['stock', 'modlab']) {
+    await page.locator('#offline-engine').selectOption(engine);
+    await page.locator('#offline-pack').click();
+    await expect(page.locator('#pack-status')).toContainText('saved for offline use', { timeout: 180000 });
+  }
   observations.offlineCacheReady = true;
+  await page.locator('.diagnostics').evaluate(element => { element.open = true; });
+  const timingWait = page.waitForEvent('download');
+  await page.locator('#export-performance').click();
+  const timingDownload = await timingWait, timingPath = `${evidence}/host-loading-timings.json`;
+  await timingDownload.saveAs(timingPath);
+  const timings = JSON.parse(await readFile(timingPath, 'utf8'));
+  assert.equal(timings.format, 'oxce-host-performance/v1');
+  assert(timings.phases.some(p => p.name === 'source-snapshot' && p.outcome === 'ok'));
+  assert(timings.phases.some(p => p.name === 'game-build' && p.outcome === 'ok'));
+  observations.loadingTimings = timings;
   await page.close(); await context.setOffline(true);
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
