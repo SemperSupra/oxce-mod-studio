@@ -64,3 +64,30 @@ test('the browser launch keeps its software fallback when WebGL is unavailable',
   assert.match(app, /const graphicsAvailable = probeWebGL\(document\)/);
   assert.doesNotMatch(app, /if \(!probeWebGL\(document\)\)/);
 });
+
+
+import { describeSessionEnd, bindGameViewport } from './host-feedback.mjs';
+test('end feedback distinguishes normal exits, no saves, validation, failure and persistence conflicts', () => {
+  const ok = { exitCode: 0, saves: [{ path: 'example.asav' }] };
+  assert.equal(describeSessionEnd({ mode: 'play', result: ok }).title, 'Game session ended');
+  assert.match(describeSessionEnd({ mode: 'play', result: ok }).detail, /kept in this browser/);
+  assert.match(describeSessionEnd({ mode: 'play', result: { exitCode:0, saves:[] } }).detail, /No saved game/);
+  assert.equal(describeSessionEnd({ mode: 'validate', result: ok }).title, 'Validation complete');
+  assert.equal(describeSessionEnd({ mode: 'play', result: { exitCode:1, error:'runtime failure' } }).kind, 'error');
+  assert.equal(describeSessionEnd({ mode: 'play', result:ok, persistenceFailed:true }).kind, 'warning');
+  assert.equal(describeSessionEnd({ mode: 'play', result:ok, saveConflict:true }).kind, 'warning');
+  assert.equal(describeSessionEnd({ mode: 'play', result:ok, preferenceConflict:true }).kind, 'warning');
+});
+test('viewport follows native drawing dimensions without changing the engine buffer', () => {
+  const canvas = { width:640, height:400 };
+  let aspect, callback, options, disconnected = false;
+  const stage = { style: { setProperty(name, value) { assert.equal(name, '--game-aspect'); aspect = value; } } };
+  class Observer { constructor(fn) { callback = fn; } observe(target, opts) { assert.equal(target, canvas); options = opts; } disconnect() { disconnected = true; } }
+  const fitted = bindGameViewport(canvas, stage, Observer);
+  assert.equal(aspect, '1.6');
+  assert.deepEqual(options.attributeFilter, ['width', 'height']);
+  canvas.width = 800; canvas.height = 600; callback();
+  assert.equal(aspect, String(800/600)); assert.deepEqual(canvas, { width:800,height:600 });
+  canvas.height = 0; assert.equal(fitted.refresh(), false); assert.equal(aspect, String(800/600));
+  fitted.disconnect(); assert.equal(disconnected, true);
+});

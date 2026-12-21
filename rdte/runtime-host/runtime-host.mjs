@@ -188,9 +188,38 @@ export function requireCurrentBuild(snapshot, build) {
   }
 }
 
+/** Discover native-save campaigns via the existing pinned workspace adapter.
+ * The current store API returns values as well as keys; a key-only upstream API
+ * is a future optimization, not a local modification of the verified adapter.
+ */
+export async function listNativeSaveNamespaces(store, projectId, prefix) {
+  identifier(projectId); identifier(prefix);
+  const rows = await store.listSaves([projectId]);
+  return [...new Set(rows.map(({ key }) => key).filter(key => Array.isArray(key) && key.length === 3 &&
+    key[0] === projectId && typeof key[1] === 'string' && key[1].startsWith(prefix + '.') &&
+    typeof key[2] === 'string' && /\.(?:a?sav)$/.test(key[2])).map(key => key[1]))].sort();
+}
+
+/** Copy a selected native slot into a fresh recovery namespace. Never modify the source. */
+export async function copySaveForResume(workspace, { sourceNamespace, targetNamespace, name, expectedSha256 }) {
+  relativePath(name);
+  requireValue(!name.includes('/') && /\.(?:a?sav)$/.test(name) && HASH.test(expectedSha256),
+    'SAVE', 'Select a native saved game with a verified digest');
+  requireValue(sourceNamespace !== targetNamespace && (await workspace.listSaves(targetNamespace)).length === 0,
+    'SAVE', 'The continuation campaign must be empty');
+  const source = await workspace.readSave(sourceNamespace, name);
+  requireValue(source && source.sha256 === expectedSha256 && await sha256(source.bytes) === expectedSha256,
+    'SAVE', 'The selected save changed or was corrupted; refresh the list and select it again');
+  await workspace.writeSave(targetNamespace, name, source.bytes, { expectedSha256: null });
+  const copied = await workspace.readSave(targetNamespace, name);
+  requireValue(copied && copied.sha256 === expectedSha256 && await sha256(copied.bytes) === expectedSha256,
+    'SAVE', 'Could not verify the continuation copy');
+  return { path: name, sha256: expectedSha256 };
+}
+
 /** Prepare and verify an immutable launch input before creating any runtime. */
 export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedFiles, engine, engineFiles,
-  saveFiles = [], preferencesFile = null, saveId, runId, mode = 'play', allowDiagnostic = false }) {
+  saveFiles = [], preferencesFile = null, saveId, runId, mode = 'play', allowDiagnostic = false, resumeSelection = null }) {
   requireValue(snapshot && COMMIT.test(snapshot.commit) && Number.isSafeInteger(snapshot.generation) && snapshot.generation >= 0,
     'IDENTITY', 'An exact checkout and working-copy generation are required');
   const sourceRepository = repository(snapshot.repository);
@@ -242,6 +271,11 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
   mounted.push(...stockFiles); pathsDoNotCollide(mounted);
   const saves = await verifyFiles(saveFiles, { allowEmpty: true });
   for (const file of saves) requireValue(!file.path.includes('/') && /\.(?:a?sav)$/.test(file.path), 'SAVE', 'Only selected native save files may enter the save directory');
+  if (resumeSelection !== null) {
+    requireValue(mode === 'play' && engine.variant === 'stock' && saves.length === 1 &&
+      saves[0].path === resumeSelection.path && saves[0].sha256 === resumeSelection.sha256,
+      'SAVE', 'Resume requires exactly the selected verified save in an isolated campaign');
+  }
   requireValue(mounted.some(file => file.path === `user/mods/${project.runtime.activeMaster}/metadata.yml`),
     'PROJECT', 'The staged active master metadata is missing');
   const environment = { LANG: 'en_US.UTF-8' };
@@ -263,11 +297,12 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
   return {
     project, files: mounted.map(file => ({ ...file, bytes: file.bytes.slice() })), saves,
     options, environment,
-    args: ['-data', '/runtime/data/', '-user', '/runtime/user/', '-config', '/runtime/config/', '-master', project.runtime.activeMaster],
+    args: ['-data', '/runtime/data/', '-user', '/runtime/user/', '-config', '/runtime/config/', '-master', project.runtime.activeMaster, ...(resumeSelection ? ['-continue'] : [])],
     receipt: { format: 'oxce-mod-studio/runtime-session/v0.1', runId, mode, projectId: project.id,
       source: { repository: sourceRepository, commit: snapshot.commit, generation: snapshot.generation, treeSha256 },
       archiveSha256: build.archive.sha256, pipelineReceiptSha256: build.pipeline.receiptSha256,
       engine: structuredClone(engine), saveId, saveNamespace: project.state.saveNamespace,
+      ...(resumeSelection ? { resumeSelection: { path: saves[0].path, sha256: saves[0].sha256 } } : {}),
       preferences: { origin: preferencesFile ? 'stored-native-options' : 'defaults', sha256: await sha256(options), variant: engine.variant },
       diagnostic, sourceGate: receipt.missionSourceGate, nativeGameplay: 'NOT_QUALIFIED_BY_LAUNCHER' },
   };
@@ -409,4 +444,5 @@ export function offlineStatus({ controlled = false, active = false, waiting = fa
   }
   return 'Preparing offline access';
 }
+
 
