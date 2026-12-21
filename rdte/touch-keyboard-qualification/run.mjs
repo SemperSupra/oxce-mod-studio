@@ -4,6 +4,7 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { parseAllDocuments } from 'yaml';
+import { captureViewport, viewportFailures, roundTrips, androidOrientationFailures } from './orientation.mjs';
 
 const root = resolve(process.env.STAGE_DIR, 'preview');
 const target = process.env.TARGET;
@@ -147,6 +148,13 @@ async function playwrightDriver(url) {
   const click = async id => { const el = page.locator('#' + id); if (mobile) await el.tap({ timeout: 30000 }); else await el.click({ timeout: 30000 }); };
   return {
     eval: (fn, arg) => page.evaluate(fn, arg), click,
+    // Layout-viewport emulation only; not Android/iOS device rotation.
+    viewport: () => page.viewportSize(),
+    mobileViewport: mobile,
+    rotateViewport: async size => {
+      await page.setViewportSize(size);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    },
     shot: async name => { try { await page.locator('#canvas').screenshot({ path: process.env.RECEIPT.replace('touch-receipt.json', 'touch-' + name + '.png') }); } catch {} },
     fill: async (id, value) => { await page.locator('#' + id).fill(value); },
     visible: async id => page.locator('#' + id).isVisible(),
@@ -163,6 +171,19 @@ async function androidDriver(url) {
   browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
   const context = browser.contexts()[0], page = context.pages()[0] ?? await context.newPage();
   const cdp = await context.newCDPSession(page);
+  // Only the disposable AVD selected by the existing startup script may rotate.
+  if (process.env.ANDROID_SERIAL !== 'emulator-5554') throw Error('Expected disposable AVD emulator-5554');
+  const adb = (...args) => execFileSync('adb', ['-s', 'emulator-5554', 'shell', ...args], { encoding:'utf8', timeout:15000 }).trim();
+  const lockOrientation = kind => {
+    const rotation = kind === 'portrait' ? '0' : kind === 'landscape' ? '1' : null;
+    if (rotation === null) throw Error('Invalid orientation request');
+    adb('wm','user-rotation','lock',rotation);
+    const observed = adb('wm','user-rotation');
+    if (observed !== 'lock ' + rotation) throw Error('AVD orientation lock readback mismatch: ' + observed.slice(0,100));
+    return { requested:kind, windowManager:observed };
+  };
+  receipt.observations.android = { os:adb('getprop','ro.build.version.release'), chrome:browser.version(), disposableAvd:true };
+  lockOrientation('portrait');
   async function tap(x,y) {
     await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{x,y}] });
     await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
@@ -171,6 +192,7 @@ async function androidDriver(url) {
   await page.evaluate(installCapture);
   return {
     eval: (fn,arg) => page.evaluate(fn,arg),
+    rotateAndroid: async kind => lockOrientation(kind),
     shot: async name => { try { await page.locator('#canvas').screenshot({ path: process.env.RECEIPT.replace('touch-receipt.json', 'touch-' + name + '.png') }); } catch {} },
     save: async () => { await page.locator('#canvas').focus(); await page.keyboard.press('F5'); },
     click: async id => {
@@ -291,17 +313,70 @@ try {
   if (!ready.feedbackHistory?.includes('loading') || !ready.feedbackHistory.includes('ready')) throw Error('Loading transitions were not observed');
   await driver.click('start-runtime');
   await until(async () => (await read()).log?.join('\n').includes('OpenXcom started successfully!'), 'engine startup', 90000);
+  receipt.observations.orientation = { result: 'NOT_RUN', kind: 'device-orientation-unavailable-in-driver' };
+  if (driver.rotateAndroid) {
+    // Real Chrome on a disposable Android emulator, not Playwright viewport emulation.
+    const samples = [];
+    receipt.observations.orientation = { result:'FAIL', kind:'android-emulator-window-rotation', samples };
+    let initial;
+    await until(async () => {
+      initial = await driver.eval(captureViewport);
+      return initial && initial.viewport.width < initial.viewport.height;
+    }, 'initial portrait canvas', 15000);
+    const backing = initial.backing;
+    for (const kind of ['portrait','landscape','portrait','landscape','portrait']) {
+      const sampleReceipt = { requested:kind, result:'FAIL' }; samples.push(sampleReceipt);
+      sampleReceipt.lock = await driver.rotateAndroid(kind);
+      let observed, consecutive = 0;
+      await until(async () => {
+        observed = await driver.eval(captureViewport);
+        const failures = androidOrientationFailures(observed,kind,backing);
+        Object.assign(sampleReceipt,{ observed, failures });
+        if (failures.length) { consecutive = 0; throw Error(failures.join(',')); }
+        return ++consecutive >= 2;
+      }, `stable ${kind} fitted canvas after Android rotation`, 15000);
+      sampleReceipt.result = 'PASS';
+    }
+    receipt.observations.orientation.result = 'PASS';
+  } else if (driver.rotateViewport) {
+    const initial = await until(() => driver.eval(captureViewport), 'visible game canvas', 15000);
+    const original = driver.viewport();
+    const samples = [];
+    receipt.observations.orientation = { result: 'FAIL', kind: 'browser-viewport-emulation', original, samples };
+    for (const size of roundTrips(original, driver.mobileViewport)) {
+      await driver.rotateViewport(size);
+      let sample;
+      try {
+        await until(async () => {
+          sample = await driver.eval(captureViewport);
+          const failures = viewportFailures(sample, size, initial.backing);
+          if (failures.length) throw Error(failures.join(','));
+          return true;
+        }, 'correct fitted viewport after resize', 10000);
+      } catch (error) {
+        samples.push({ expected:size, observed:sample, failures:viewportFailures(sample,size,initial.backing) });
+        throw error;
+      }
+      samples.push({ expected:size, observed:sample, failures:[] });
+    }
+    receipt.observations.orientation.result = 'PASS';
+  }
   await driver.eval(startFrameSample);
   await sleep(3000);
   receipt.observations.frameCallbacks = await driver.eval(frameSample);
   for (const [x,y] of [[220,200],[320,82],[238,344],[320,205]]) await driver.native(x,y);
   await driver.shot?.('before-text');
+  receipt.observations.textBridge = { activation:'manual-visible-CTA', delivery:'HTML-input-fill-then-touch-submit', systemIME:'NOT_RUN', physicalDevice:'NOT_RUN' };
+  if ((await read()).textPanel) throw Error('Text panel was already visible before manual CTA');
   await driver.click('text-keyboard-toggle');
+  await until(async () => (await read()).textPanel, 'manual text panel visible', 15000);
+  receipt.observations.textBridge.focus = await driver.eval(() => document.activeElement?.id ?? null);
   await driver.fill('game-text','Web Base');
   await driver.click('game-text-submit');
   await until(async () => !(await read()).textPanel, 'text panel closed', 15000);
   await sleep(1800);
   await driver.shot?.('after-text');
+  if ((await read()).saved?.includes('Saved in this browser')) throw Error('Unexpected already-persisted save before probe');
   if (driver.save) await driver.save(); else await driver.eval(saveProbe);
   await until(async () => (await read()).saved?.includes('Saved in this browser'), 'native save', 20000);
   await driver.click('export-saves');

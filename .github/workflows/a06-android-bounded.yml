@@ -1,0 +1,103 @@
+name: A06 bounded Android Chrome rotation and native touch-save witness (never deploy)
+
+# Review-only branch; the diagnostic cannot qualify or promote a release.
+on:
+  push:
+    branches: ['rdte/a06-android-bounded-20261221']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  android:
+    if: github.repository == 'SemperSupra/oxce-mod-studio'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Require only exact test changes against the retained stage source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = bbd8fa51884c259805b5c7003d7076aa86113c79
+          git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes.txt"
+          printf '%s\n' '.github/workflows/a06-android-bounded.yml' 'rdte/touch-keyboard-qualification/run.mjs' 'rdte/touch-keyboard-qualification/orientation.mjs' 'rdte/touch-keyboard-qualification/orientation.test.mjs' | sort > "$RUNNER_TEMP/expected-changes.txt"
+          diff -u "$RUNNER_TEMP/expected-changes.txt" "$RUNNER_TEMP/actual-changes.txt"
+          test "$(git hash-object rdte/touch-keyboard-qualification/run.mjs)" = 09ac96895e1b09c7c14eb82f6d72d3d9b747f494
+          test "$(git hash-object rdte/touch-keyboard-qualification/orientation.mjs)" = d52cc4e348cf5abd86b565ae62ea9b8f16ebb872
+          test "$(git hash-object rdte/touch-keyboard-qualification/orientation.test.mjs)" = 14e5a99e64980a1b4703ede8e6838833dc7d2a26
+          test "$(git hash-object rdte/touch-keyboard-qualification/android-start.sh)" = d95ee1a90ffb83ada218d30432b92895f24854da
+          test "$(git hash-object rdte/touch-keyboard-qualification/android-onboard.py)" = 7ba095d28d822dbea35bce7411394662ca6e588c
+          test "$(git hash-object rdte/touch-keyboard-qualification/overlay.mjs)" = b47b59a2141e92542d3f3ada3459db610ee0640a
+          test "$(git hash-object rdte/pages-preview/stage.py)" = 4d988d01f47cd59c0ce7e52cdcd81f5ab2ec475b
+          node --test rdte/touch-keyboard-qualification/orientation.test.mjs
+          node --check rdte/touch-keyboard-qualification/run.mjs
+          bash -n rdte/touch-keyboard-qualification/android-start.sh
+      - name: Verify the exact retained source-built stage (no host overlay needed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/a06-evidence" "$RUNNER_TEMP/stage"
+          api="repos/SemperSupra/oxce-mod-studio/actions/artifacts/17435593234"
+          gh api "$api" > "$RUNNER_TEMP/a06-evidence/stage-artifact.json"
+          python3 - <<'PY'
+          import os, json
+          from pathlib import Path
+          d=json.loads((Path(os.environ['RUNNER_TEMP'])/'a06-evidence/stage-artifact.json').read_text())
+          want={'id':17435593234,'name':'source-built-preview-stage-NOT-DEPLOYED','expired':False,'digest':'sha256:eae210873a02da87500db523f5e9a14d6d572ce8cfa51016d4eeb532d142ec1a'}
+          for k,v in want.items():
+              if d.get(k)!=v: raise SystemExit(f'Stage metadata mismatch: {k}')
+          w=d.get('workflow_run',{})
+          if w.get('id')!=50792343070 or w.get('head_sha')!='bbd8fa51884c259805b5c7003d7076aa86113c79': raise SystemExit('Stage run or source mismatch')
+          PY
+          gh api "$api/zip" > "$RUNNER_TEMP/stage.zip"
+          echo 'eae210873a02da87500db523f5e9a14d6d572ce8cfa51016d4eeb532d142ec1a  '"$RUNNER_TEMP/stage.zip" | sha256sum -c -
+          python3 - <<'PY'
+          import os, pathlib, zipfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          with zipfile.ZipFile(root/'stage.zip') as z:
+              seen=set()
+              for item in z.infolist():
+                  path=pathlib.PurePosixPath(item.filename)
+                  if path.is_absolute() or '..' in path.parts or '\\' in item.filename or path in seen or ((item.external_attr>>16)&0o170000)==0o120000:
+                      raise SystemExit('Unsafe or duplicate stage archive entry')
+                  seen.add(path)
+              if z.testzip() is not None: raise SystemExit('Stage ZIP CRC failure')
+              z.extractall(root/'stage')
+          PY
+          python3 -O rdte/pages-preview/stage.py verify "$RUNNER_TEMP/stage" | tee "$RUNNER_TEMP/a06-evidence/stage-before.json"
+          # Same source head: all four host files the old overlay would replace
+          # must already match exactly. Do not recalculate or mutate any stage file.
+          for name in index.html app.mjs styles.css host-feedback.mjs; do
+            cmp "rdte/runtime-host/$name" "$RUNNER_TEMP/stage/preview/$name"
+          done
+          printf '%s\n' 'stage_run=50792343070' 'stage_commit=bbd8fa51884c259805b5c7003d7076aa86113c79' "test_commit=$GITHUB_SHA" "test_blob=$(git hash-object rdte/touch-keyboard-qualification/run.mjs)" 'host_overlay=NOT_APPLIED_EXACT_SOURCE' > "$RUNNER_TEMP/a06-evidence/identity.txt"
+      - name: Install existing public test dependencies
+        run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+      - name: Actual Android Chrome on a disposable emulator (not physical device)
+        env:
+          TARGET: android-chrome
+          RECEIPT: ${{ runner.temp }}/a06-evidence/touch-receipt.json
+          STAGE_DIR: ${{ runner.temp }}/stage
+        run: bash rdte/touch-keyboard-qualification/android-start.sh
+      - name: Verify retained stage unchanged after diagnostic
+        if: always()
+        run: |
+          set -euo pipefail
+          if test -f "$RUNNER_TEMP/a06-evidence/stage-before.json"; then
+            python3 -O rdte/pages-preview/stage.py verify "$RUNNER_TEMP/stage" > "$RUNNER_TEMP/a06-evidence/stage-after.json"
+            cmp "$RUNNER_TEMP/a06-evidence/stage-before.json" "$RUNNER_TEMP/a06-evidence/stage-after.json"
+          fi
+      - name: Upload public-safe diagnostic receipt
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: a06-android-bounded-evidence-NOT-DEPLOYED
+          path: ${{ runner.temp }}/a06-evidence/
+          if-no-files-found: warn
+          retention-days: 7
