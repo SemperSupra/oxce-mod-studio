@@ -78,3 +78,25 @@ test('ModLab preloads the current value and clears only its measured length', as
   assert.equal(sent.flat().filter(x => x.type === 'keydown' && x.key === 'Backspace').length, 3);
   assert.deepEqual(sent.at(-1), specialKeySequence('Enter'));
 });
+test('sending a focused value clears the host field and Enter does not erase it', async () => {
+  const { elements:e, controls, sent, events } = fixture();
+  controls.setAvailable(true);
+  events['cedar-text-focus']({ detail:{id:4,focused:true,source:'modlab-textedit',value:'Old',length:3} });
+  e['game-text'].value = 'New';
+  await e['game-text-send'].fire('click');
+  assert.equal(e['game-text'].value, '');
+  const before = sent.length;
+  await controls.submit();
+  assert.deepEqual(sent.slice(before), [specialKeySequence('Enter')]);
+});
+test('closing the panel cancels a pending replacement', async () => {
+  const { elements:e, controls, sent, events } = fixture();
+  controls.setAvailable(true);
+  events['cedar-text-focus']({ detail:{id:5,focused:true} });
+  e['game-text'].value = 'New';
+  const pending = controls.submit();
+  e['game-text-close'].fire('click');
+  await pending;
+  assert.equal(sent.flat().some(x => x.key === 'Enter'), false);
+  assert.equal(e['text-keyboard'].hidden, true);
+});

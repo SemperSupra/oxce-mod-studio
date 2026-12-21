@@ -19,6 +19,12 @@ raw = full_raw[:touch_at] + full_raw[touch_stop:]
 new_click = b"await page.locator('#game-text-submit').click();"
 assert raw.count(new_click) == 4
 raw = raw.replace(new_click, b"await page.getByRole('button', { name: 'Send and Enter' }).click();")
+send_click = b"await page.locator('#game-text-send').click();"
+assert raw.count(send_click) == 2
+raw = raw.replace(send_click, b"await page.getByRole('button', { name: 'Send text', exact: true }).click();")
+assert b"getByRole('button', { name: 'Send text'" not in full_raw
+assert b"getByRole('button', { name: 'Send and Enter'" not in full_raw
+
 # Correct only the interaction after cancellation diagnostics; preserve both
 # earlier A05 cancel checks and the entire named-save/readback/quit/resume tail.
 corr_start = b'  // From the still-open pause menu, explicitly choose a *fresh* save row.'

@@ -459,7 +459,7 @@ try {
   await clickNative(200, 92);
   await page.locator('#text-keyboard-toggle').click();
   await page.locator('#game-text').fill(a05CancelName);
-  await page.getByRole('button', { name: 'Send text', exact: true }).click();
+  await page.locator('#game-text-send').click();
   await page.locator('#game-text-close').click();
   await expect(page.locator('#text-keyboard')).toBeHidden();
   await page.waitForTimeout(500); await screenshot('a05-03-cancel-before-commit');
@@ -512,7 +512,7 @@ try {
   await page.locator('#game-text').fill(a05Name);
   // Separate typed-name and Enter actions for a visible native intermediary.
   // Sending text alone cannot commit; preserve the existing one Enter gesture.
-  await page.getByRole('button', { name: 'Send text', exact: true }).click();
+  await page.locator('#game-text-send').click();
   await expect(page.locator('#game-text')).toHaveValue('');
   await page.waitForTimeout(600);
   await screenshot('a05-05a-named-row-before-confirmation');

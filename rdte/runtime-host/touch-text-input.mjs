@@ -70,9 +70,10 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
   const get = id => document.getElementById(id);
   const toggle = get('text-keyboard-toggle'), panel = get('text-keyboard'),
     input = get('game-text'), form = get('game-text-form'), error = get('game-text-error');
-  let available = false, active = null, automatic = false, sending = false;
+  let available = false, active = null, automatic = false, sending = false, generation = 0;
   const focus = () => input.focus();
   function close() {
+    generation++;
     panel.hidden = true; toggle.setAttribute('aria-expanded', 'false');
     error.textContent = ''; automatic = false;
   }
@@ -97,6 +98,7 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
   async function flush() {
     if (sending) return false;
     sending = true;
+    const started = generation;
     try {
       const value = input.value;
       const typed = textKeySequence(value); // Validate before clearing anything.
@@ -109,14 +111,15 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
         const clearLength = active.length === undefined ? 256 : Math.max(active.length, active.committed?.length ?? 0);
         if (clearLength > 256) throw Error('This field is too long to replace safely.');
         for (let n = 0; n < clearLength; n += 8) {
-          if (!available || active?.id !== id) throw Error('Game text focus changed. Check the field before retrying.');
+          if (!available || generation !== started || active?.id !== id) throw Error('Game text focus changed. Check the field before retrying.');
           send(Array.from({length:Math.min(8, clearLength - n)}, () => specialKeySequence('Backspace')).flat());
           await nextFrame();
         }
         for (let n = 0; n < value.length; n += 8) {
-          if (!available || active?.id !== id) throw Error('Game text focus changed. Check the field before retrying.');
+          if (!available || generation !== started || active?.id !== id) throw Error('Game text focus changed. Check the field before retrying.');
           send(textKeySequence(value.slice(n, n + 8))); await nextFrame();
         }
+        if (generation !== started || active?.id !== id) throw Error('Game text focus changed. Check the field before retrying.');
         active.committed = value;
       } else {
         if (typed.length) send(typed);
@@ -158,7 +161,9 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
     e.preventDefault();
     void submit();
   });
-  get('game-text-send').addEventListener('click', async () => { if (available && await flush()) focus(); });
+  get('game-text-send').addEventListener('click', async () => {
+    if (available && await flush()) { input.value = ''; focus(); }
+  });
   get('game-text-backspace').addEventListener('click', () => key('Backspace'));
   get('game-text-escape').addEventListener('click', () => key('Escape'));
   get('game-text-close').addEventListener('click', () => { close(); get('canvas').focus(); });
