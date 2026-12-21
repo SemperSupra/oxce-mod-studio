@@ -1,8 +1,9 @@
-import { LIMITS, prepareFiles, packProject, unpackProject, openLocalZip } from './portable-project.mjs';
+import { LIMITS, prepareFiles, packProject, unpackProject, openLocalZip, planWorkspaceChanges } from './portable-project.mjs';
 import { LIMITS as ZIP_LIMITS, packZip, readText } from './portable-files.mjs';
 const $ = id => document.getElementById(id);
 let files = [], dirty = false, busy = false;
 let editing = null, initialText = '';
+let workspaceBaseline = null;
 const encoder = new TextEncoder();
 const projectId = new URL(location.href).searchParams.get('project');
 function message(s) { $('message').textContent = s; }
@@ -69,7 +70,7 @@ $('zip').addEventListener('change', event => {
   run(async () => {
     if (selected.size > ZIP_LIMITS.bytes + 8 * 1024 * 1024) throw new Error('ZIP exceeds input limit.');
     const next = await openLocalZip(new Uint8Array(await selected.arrayBuffer()));
-    files = await prepareFiles(next); closeEditor(); dirty = true; render(); message('ZIP opened and verified.');
+    files = await prepareFiles(next); workspaceBaseline = null; closeEditor(); dirty = true; render(); message('ZIP opened and verified.');
   });
 });
 $('save-zip').addEventListener('click', () => run(async () => {
@@ -108,7 +109,7 @@ $('bundle').addEventListener('change', event => {
   run(async () => {
     if (selected.size > LIMITS.bundle) throw new Error('Bundle exceeds size limit.');
     const next = await unpackProject(await selected.text());
-    files = next; dirty = false; render(); message('Package verified and opened.');
+    files = next; workspaceBaseline = null; closeEditor(); dirty = false; render(); message('Package verified and opened.');
   });
 });
 function replaceFile(path) {
@@ -134,7 +135,7 @@ $('save').addEventListener('click', () => run(async () => {
 $('clear').addEventListener('click', () => {
   if (!finishDraft()) return;
   if (!confirm('Clear this list?')) return;
-  files = []; dirty = false; render(); message('List cleared.');
+  files = []; workspaceBaseline = null; dirty = false; render(); message('List cleared.');
 });
 window.addEventListener('beforeunload', event => {
   if (dirty || (editing && $('editing-text').value !== initialText)) { event.preventDefault(); event.returnValue = ''; }
@@ -155,19 +156,23 @@ $('load-workspace').addEventListener('click', () => run(async () => {
   const { store, workspace } = await workingCopy();
   try {
     const snapshot = await workspace.snapshot();
-    files = await prepareFiles(snapshot.files); dirty = false; render(); message('Working copy loaded locally.');
+    files = await prepareFiles(snapshot.files);
+    workspaceBaseline = new Map(snapshot.files.map(file => [file.path, file.sha256]));
+    dirty = false; render(); message('Working copy loaded locally.');
   } finally { store.close(); }
 }));
 $('apply-workspace').addEventListener('click', () => run(async () => {
   if (!finishDraft()) return;
   const { store, workspace } = await workingCopy();
   try {
-    const snapshot = await workspace.snapshot(), prior = new Map(snapshot.files.map(f => [f.path, f.sha256]));
-    const changes = files.map(f => ({ path: f.path, bytes: f.bytes, expectedSha256: prior.get(f.path) ?? null }));
+    const snapshot = await workspace.snapshot();
+    const { changes, nextBaseline } = planWorkspaceChanges(files, snapshot, workspaceBaseline);
+    if (!changes.length) { workspaceBaseline = nextBaseline; message('No local changes to apply.'); return; }
     const replacements = changes.filter(f => f.expectedSha256 !== null).length;
     if (!confirm('Apply ' + changes.length + ' files to this working copy? ' + replacements +
       ' existing paths will be replaced. No files will be deleted.')) return;
     await workspace.writeFiles(changes);
+    workspaceBaseline = nextBaseline;
     message('Files applied to the local working copy. Review and rebuild in Studio before playing.');
   } finally { store.close(); }
 }));

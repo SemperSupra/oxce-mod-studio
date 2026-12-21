@@ -22,11 +22,14 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: '24.22.1'
-      - run: node --test rdte/runtime-host/test/portable-files.test.mjs
+      - run: node --test rdte/runtime-host/test/portable-files.test.mjs rdte/runtime-host/test/workspace-apply-plan.test.mjs
       - run: |
           npm install --prefix "$RUNNER_TEMP/portable-test" --no-save --no-package-lock --ignore-scripts playwright@1.56.1
           ln -s "$RUNNER_TEMP/portable-test/node_modules" node_modules
       - run: node node_modules/playwright/cli.js install --with-deps ${{ matrix.browser }}
       - run: node rdte/runtime-host/test/portable-browser.mjs
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - run: node rdte/runtime-host/test/workspace-apply-browser.mjs
         env:
           BROWSER: ${{ matrix.browser }}
