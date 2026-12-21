@@ -2,7 +2,10 @@ import { LIMITS, prepareFiles, packProject, unpackProject, openLocalZip } from '
 import { LIMITS as ZIP_LIMITS, packZip, readText } from './portable-files.mjs';
 const $ = id => document.getElementById(id);
 let files = [], dirty = false, busy = false;
-let editing = null, initialText = '';
+let editing = null, initialText = '', pendingExport = false;
+function markDirty() { dirty = true; pendingExport = false; updateConfirmation(); }
+function updateConfirmation() { $('confirm-save').hidden = !pendingExport; }
+function requestConfirmation() { pendingExport = true; updateConfirmation(); }
 const encoder = new TextEncoder();
 const projectId = new URL(location.href).searchParams.get('project');
 function message(s) { $('message').textContent = s; }
@@ -21,7 +24,7 @@ function render() {
       ...(readText(f.bytes) === null ? [] : [['Edit text', () => openEditor(f.path)]]),
       ['Download', () => download(f.path.split('/').at(-1), f.bytes)],
       ['Replace', () => replaceFile(f.path)],
-      ['Remove', () => { files = files.filter(x => x.path !== f.path); dirty = true; render(); message('File removed.'); }]
+      ['Remove', () => { files = files.filter(x => x.path !== f.path); markDirty(); render(); message('File removed.'); }]
     ]) {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
       button.setAttribute('aria-label', label + ' ' + f.path);
@@ -57,7 +60,7 @@ $('apply-edit').addEventListener('click', () => run(async () => {
   if (bom) { bytes.set([239,187,191]); bytes.set(body,3); }
   if (bytes.length > ZIP_LIMITS.text) throw new Error('Text exceeds the 1 MiB editor limit.');
   files = await prepareFiles(files.map(f => f.path === editing ? { path:f.path, bytes } : f));
-  dirty = true; closeEditor(); render(); message('Text edit applied locally.');
+  markDirty(); closeEditor(); render(); message('Text edit applied locally.');
 }));
 $('cancel-edit').addEventListener('click', () => {
   if ($('editing-text').value !== initialText && !confirm('Discard the unapplied text edit?')) return;
@@ -69,14 +72,14 @@ $('zip').addEventListener('change', event => {
   run(async () => {
     if (selected.size > ZIP_LIMITS.bytes + 8 * 1024 * 1024) throw new Error('ZIP exceeds input limit.');
     const next = await openLocalZip(new Uint8Array(await selected.arrayBuffer()));
-    files = await prepareFiles(next); closeEditor(); dirty = true; render(); message('ZIP opened and verified.');
+    files = await prepareFiles(next); closeEditor(); markDirty(); render(); message('ZIP opened and verified.');
   });
 });
 $('save-zip').addEventListener('click', () => run(async () => {
   if (!finishDraft()) return;
   const blob = packZip(files), url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = 'local-edited.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
-  message('ZIP prepared for download. Confirm your browser saved it.');
+  requestConfirmation(); message('ZIP prepared for download. Confirm your browser saved it.');
 }));
 function download(name, bytes, type = 'application/octet-stream') {
   const url = URL.createObjectURL(new Blob([bytes], { type })), a = document.createElement('a');
@@ -99,7 +102,7 @@ for (const id of ['folder', 'files']) $(id).addEventListener('change', event => 
   run(async () => {
     const incoming = await readFiles(selected);
     const next = await prepareFiles([...files, ...incoming]);
-    files = next; dirty = true; render(); message('Files added.');
+    files = next; markDirty(); render(); message('Files added.');
   });
 });
 $('bundle').addEventListener('change', event => {
@@ -108,7 +111,7 @@ $('bundle').addEventListener('change', event => {
   run(async () => {
     if (selected.size > LIMITS.bundle) throw new Error('Bundle exceeds size limit.');
     const next = await unpackProject(await selected.text());
-    files = next; dirty = false; render(); message('Package verified and opened.');
+    files = next; dirty = false; pendingExport = false; updateConfirmation(); render(); message('Package verified and opened.');
   });
 });
 function replaceFile(path) {
@@ -120,7 +123,7 @@ function replaceFile(path) {
       if (priorSize + selected.size > LIMITS.bytes) throw new Error('Replacement exceeds package limits.');
       const bytes = new Uint8Array(await selected.arrayBuffer());
       const next = await prepareFiles(files.map(f => f.path === path ? { path, bytes } : f));
-      files = next; dirty = true; render(); message('File replaced at its original path.');
+      files = next; markDirty(); render(); message('File replaced at its original path.');
     });
   });
   input.click();
@@ -128,13 +131,18 @@ function replaceFile(path) {
 $('save').addEventListener('click', () => run(async () => {
   if (!finishDraft()) return;
   const json = await packProject(files);
-  download('local.oxce-project.json', json, 'application/json'); dirty = false;
+  download('local.oxce-project.json', json, 'application/json'); requestConfirmation();
   message('Package prepared for download. Confirm your browser saved it.');
 }));
 $('clear').addEventListener('click', () => {
   if (!finishDraft()) return;
   if (!confirm('Clear this list?')) return;
-  files = []; dirty = false; render(); message('List cleared.');
+  files = []; dirty = false; pendingExport = false; updateConfirmation(); render(); message('List cleared.');
+});
+$('confirm-save').addEventListener('click', () => {
+  if (!pendingExport) return;
+  dirty = false; pendingExport = false; updateConfirmation();
+  message('Save confirmed. Your local list remains available.');
 });
 window.addEventListener('beforeunload', event => {
   if (dirty || (editing && $('editing-text').value !== initialText)) { event.preventDefault(); event.returnValue = ''; }
@@ -155,7 +163,7 @@ $('load-workspace').addEventListener('click', () => run(async () => {
   const { store, workspace } = await workingCopy();
   try {
     const snapshot = await workspace.snapshot();
-    files = await prepareFiles(snapshot.files); dirty = false; render(); message('Working copy loaded locally.');
+    files = await prepareFiles(snapshot.files); dirty = false; pendingExport = false; updateConfirmation(); render(); message('Working copy loaded locally.');
   } finally { store.close(); }
 }));
 $('apply-workspace').addEventListener('click', () => run(async () => {
