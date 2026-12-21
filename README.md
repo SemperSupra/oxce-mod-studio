@@ -11,6 +11,21 @@ none. The preview runs the actual stock OXCE engine, and a ModLab
 observer/diagnostic build, as WebAssembly in your browser; saves stay in your
 browser and can be exported.
 
+## Start playing
+
+1. Open the [browser preview](https://sempersupra.github.io/oxce-mod-studio/preview/).
+2. Choose **Load game** under **OXCE** for the stock engine. Choose **Play &
+   inspect** under **ModLab** to see load and resource diagnostics, or **Validate**
+   to run its validation mode.
+3. The first launch downloads and verifies the selected game build and engine.
+   Keep the tab open while the progress indicator runs. When the game is ready,
+   choose **Start game & audio**. Browsers require this click before allowing
+   game audio and input.
+4. Save from the game menu or press **F5**. Saves and engine settings stay in this browser profile. **Export saved games** backs up `.sav` and `.asav` files; engine settings are not included. The **Import a save** control accepts an exported save file.
+5. To prepare for offline play, choose an engine in **Offline game** and select **Save selected game for offline use**. Browser storage can be evicted, so keep an exported save backup.
+
+The **Package or reopen local project files** link opens the browser utility for creating or reopening a portable project package. This is separate from the in-browser game save backup.
+
 ## Scope — read this first
 
 This is a **chapters I–IV development preview**, not a finished game.
