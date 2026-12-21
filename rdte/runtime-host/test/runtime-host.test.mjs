@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { requireCurrentBuild, sha256, fileTreeHash, prepareRuntime, relativePath, verifyFiles,
-  inspectCompileTrace, createRuntimeSession, loadEngineFactory, engineResourceTreeIdentity, offlineStatus } from '../runtime-host.mjs';
+  inspectCompileTrace, createRuntimeSession, loadEngineFactory, engineResourceTreeIdentity, offlineStatus, copySaveForResume } from '../runtime-host.mjs';
 
 const encode = value => new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value));
 async function file(path, value) { const bytes = encode(value); return { path, bytes, sha256: await sha256(bytes) }; }
@@ -300,3 +300,62 @@ test('offline readiness requires a controlling activated worker; late progress c
   assert.equal(offlineStatus({ progress: { complete: 2, total: 1 } }), 'Preparing offline access');
 });
 
+
+
+test('selected recovery accepts exactly one matching verified native save, using native Continue', async () => {
+  const input = await fixture(), save = await file('checkpoint.sav', 'synthetic save bytes');
+  const resumeSelection = { path: save.path, sha256: save.sha256 };
+  const prepared = await prepareRuntime({ ...input, saveFiles: [save], resumeSelection });
+  assert.equal(prepared.args.at(-1), '-continue');
+  assert.deepEqual(prepared.receipt.resumeSelection, resumeSelection);
+  assert.equal(prepared.args.includes('-load'), false);
+  for (const saveFiles of [[], [await file('other.sav', 'synthetic save bytes')], [await file('checkpoint.sav', 'changed')],
+    [save, await file('other.sav', 'other')]]) {
+    await assert.rejects(prepareRuntime({ ...input, saveFiles, resumeSelection }), hasCode('SAVE'));
+  }
+  assert.equal((await prepareRuntime({ ...input, saveFiles: [save] })).args.includes('-continue'), false);
+});
+
+test('resume copy preserves source, verifies bytes, refuses stale choice and nonempty destination', async () => {
+  const save = await file('checkpoint.sav', 'synthetic save bytes');
+  const rows = new Map([['origin/checkpoint.sav', { bytes: save.bytes, sha256: save.sha256 }]]);
+  const workspace = {
+    async listSaves(ns) { return [...rows.keys()].filter(k => k.startsWith(ns + '/')); },
+    async readSave(ns, name) { return rows.get(ns + '/' + name); },
+    async writeSave(ns, name, bytes, opt) {
+      assert.equal(opt.expectedSha256, null);
+      const key = ns + '/' + name;
+      assert.equal(rows.has(key), false);
+      rows.set(key, { bytes: bytes.slice(), sha256: await sha256(bytes) });
+    },
+  };
+  const request = { sourceNamespace: 'origin', targetNamespace: 'copy', name: save.path, expectedSha256: save.sha256 };
+  assert.deepEqual(await copySaveForResume(workspace, request), { path: save.path, sha256: save.sha256 });
+  assert.deepEqual(rows.get('origin/checkpoint.sav').bytes, save.bytes);
+  assert.deepEqual(rows.get('copy/checkpoint.sav').bytes, save.bytes);
+  assert.notEqual(rows.get('copy/checkpoint.sav').bytes, rows.get('origin/checkpoint.sav').bytes);
+  await assert.rejects(copySaveForResume(workspace, request), hasCode('SAVE'));
+  await assert.rejects(copySaveForResume(workspace, { ...request, targetNamespace: 'copy2', expectedSha256: 'f'.repeat(64) }), hasCode('SAVE'));
+  await assert.rejects(copySaveForResume(workspace, { ...request, targetNamespace: 'origin' }), hasCode('SAVE'));
+  rows.get('origin/checkpoint.sav').bytes = encode('corrupted');
+  await assert.rejects(copySaveForResume(workspace, { ...request, targetNamespace: 'copy3' }), hasCode('SAVE'));
+  assert.equal(rows.has('copy3/checkpoint.sav'), false);
+});
+
+test('campaign discovery is scoped by project and native-save namespace', async () => {
+  const { RepositoryWorkspace } = await import('../../studio-git-transport/src/index.mjs');
+  const keys = [
+    ['fixture', 'fixture.campaign-1', 'first.sav'],
+    ['fixture', 'fixture.campaign-1', 'second.asav'],
+    ['fixture', 'fixture.campaign-2', 'other.sav'],
+    ['fixture', 'fixture.bad', 'options.cfg'],
+    ['fixture', 'fixture2.campaign-3', 'other.sav'],
+    ['fixture', 'settings.stock.campaign-1', 'options.cfg'],
+    ['different-project', 'fixture.campaign-4', 'other.sav']
+  ];
+  const store = { listSaveKeys: async prefix => { assert.deepEqual(prefix, ['fixture']); return keys; } };
+  const expected = ['fixture.campaign-1', 'fixture.campaign-2'];
+  assert.deepEqual(await new RepositoryWorkspace(store, 'fixture').listSaveNamespaces('fixture'), expected);
+  const fallback = { listSaves: async prefix => { assert.deepEqual(prefix, ['fixture']); return keys.map(key => ({ key })); } };
+  assert.deepEqual(await new RepositoryWorkspace(fallback, 'fixture').listSaveNamespaces('fixture'), expected);
+});
