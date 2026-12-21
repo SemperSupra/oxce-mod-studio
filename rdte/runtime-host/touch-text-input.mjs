@@ -80,7 +80,7 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
     if (!available) return;
     if (!panel.hidden && !auto) { focus(); return; }
     automatic = auto; panel.hidden = false; toggle.setAttribute('aria-expanded', 'true');
-    input.value = ''; input.inputMode = 'text';
+    input.value = active?.value ?? ''; input.inputMode = 'text';
     const sendButton = get('game-text-send'), submitButton = get('game-text-submit');
     if (sendButton) sendButton.textContent = active ? 'Replace text' : 'Send text';
     if (submitButton) submitButton.textContent = active ? 'Replace and Enter' : 'Send and Enter';
@@ -106,9 +106,11 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
         // SDL has no widget value. An explicit send replaces up to 256
         // characters in small batches to avoid overflowing the SDL queue.
         send(specialKeySequence('End'));
-        for (let n = 0; n < 256; n += 8) {
+        const clearLength = active.length === undefined ? 256 : Math.max(active.length, active.committed?.length ?? 0);
+        if (clearLength > 256) throw Error('This field is too long to replace safely.');
+        for (let n = 0; n < clearLength; n += 8) {
           if (!available || active?.id !== id) throw Error('Game text focus changed. Check the field before retrying.');
-          send(Array.from({length:8}, () => specialKeySequence('Backspace')).flat());
+          send(Array.from({length:Math.min(8, clearLength - n)}, () => specialKeySequence('Backspace')).flat());
           await nextFrame();
         }
         for (let n = 0; n < value.length; n += 8) {
@@ -137,7 +139,9 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
     const detail = event.detail;
     if (!available || !detail || typeof detail.id !== 'number') return;
     if (detail.focused) {
-      active = { id:detail.id, committed:null };
+      active = { id:detail.id, committed:null,
+        value:typeof detail.value === 'string' ? detail.value : null,
+        length:detail.source === 'modlab-textedit' && Number.isSafeInteger(detail.length) ? detail.length : undefined };
       if (autoOpen()) open(true);
     } else if (active?.id === detail.id) {
       active = null;

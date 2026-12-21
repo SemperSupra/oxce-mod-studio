@@ -67,3 +67,14 @@ test('focus loss aborts a replacement and stale blur does not close a newer fiel
   assert.throws(() => textKeySequence('x'.repeat(129)));
   assert.throws(() => specialKeySequence('F24'));
 });
+
+test('ModLab preloads the current value and clears only its measured length', async () => {
+  const { elements:e, controls, sent, events } = fixture();
+  controls.setAvailable(true);
+  events['cedar-text-focus']({ detail:{id:3,focused:true,source:'modlab-textedit',value:'Old',length:3} });
+  assert.equal(e['game-text'].value, 'Old');
+  e['game-text'].value = 'New';
+  await controls.submit();
+  assert.equal(sent.flat().filter(x => x.type === 'keydown' && x.key === 'Backspace').length, 3);
+  assert.deepEqual(sent.at(-1), specialKeySequence('Enter'));
+});

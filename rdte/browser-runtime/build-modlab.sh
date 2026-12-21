@@ -11,6 +11,7 @@ tar -xzf "$work/source/engine.tar.gz" --strip-components=1 -C "$src"
 python3 "$adapter/overlay-modlab.py" "$overlay" "$src" "$evidence"
 python3 "$adapter/adapt-charconv.py" "$src" "$evidence"
 python3 "$adapter/adapt-engine.py" "$src" "$evidence" modlab
+python3 "$adapter/adapt-modlab-text.py" "$src" "$evidence"
 emcmake cmake -S "$src" -B "$work/build-modlab" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE='-O2 -DNDEBUG' -DCMAKE_CXX_FLAGS_RELEASE='-O2 -DNDEBUG' -DBUILD_PACKAGE=OFF -DDEV_BUILD=OFF -DOXCE_DEPS="$work/deps" -DOPENXCOM_VERSION_GIT='-wasm-modlab-668880bb'
 cmake --build "$work/build-modlab" --parallel 3
 cp "$work/build-modlab/bin/openxcom.mjs" "$work/build-modlab/bin/openxcom.wasm" "$out/"
