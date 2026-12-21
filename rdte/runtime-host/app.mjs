@@ -7,7 +7,7 @@ import { openIndexedStore } from './workspace/indexeddb.mjs';
 import { planCedarDelivery } from './cedar-delivery.mjs';
 import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
-import { observeBrowserHost, createLoadFeedback } from './host-feedback.mjs';
+import { observeBrowserHost, createLoadFeedback, probeWebGL } from './host-feedback.mjs';
 
 const $ = id => document.getElementById(id);
 const trace = createPerformanceTrace();
@@ -210,6 +210,7 @@ async function prepare(engineId, requestedMode) {
     await requireLaunchBinding(launchIntent, snapshot, mode);
     await requireLaunchBinding(launchIntent, sourceManifest, mode);
     requireCurrentBuild(snapshot, build);
+    if (!probeWebGL(document)) throw new Error('This browser could not initialize WebGL graphics for this build. Try another browser or a supported native download.');
     selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
     output.length = 0; runtimeWarnings = 0; $('log').textContent = ''; $('runtime-alert').hidden = true; $('runtime-details').open = false;
     preferenceNamespace = `settings.${engineId}.${selectedSaveId}`; preferenceConflict = false;

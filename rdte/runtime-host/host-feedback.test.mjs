@@ -45,3 +45,15 @@ test('Cedar options require independent admission', () => {
   assert.notEqual(options.host, observed.host);
   assert.deepEqual(options.admittedProfiles, ['touch']);
 });
+
+import { probeWebGL } from './host-feedback.mjs';
+test('graphics preflight rejects lost contexts and missing shaders', () => {
+  const doc = gl => ({ createElement: () => ({ getContext: () => gl }) });
+  assert.equal(probeWebGL(doc(null)), false);
+  assert.equal(probeWebGL(doc({ isContextLost: () => true })), false);
+  assert.equal(probeWebGL(doc({ isContextLost: () => false, createShader: () => null })), false);
+  let released = false;
+  const gl = { VERTEX_SHADER: 1, isContextLost: () => false, createShader: () => ({}), deleteShader() {},
+    getExtension: () => ({ loseContext() { released = true; } }) };
+  assert.equal(probeWebGL(doc(gl)), true); assert.equal(released, true);
+});
