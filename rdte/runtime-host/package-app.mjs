@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Assemble only measured engine/content/adapter artifacts into a static PWA.
  */
+import { createCedarDelivery } from './cedar-delivery.mjs';
 import { readFile, writeFile, mkdir, realpath, lstat, readdir } from 'node:fs/promises';
 import { resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -112,7 +113,7 @@ for (const name of ['index.mjs', 'indexeddb.mjs']) {
   const bytes = await safeRead(workspaceDir, name);
   adapter.push(await emit(`workspace/${name}`, bytes));
 }
-for (const name of ['index.html', 'app.mjs', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'runtime-host.mjs', 'studio-launch-contract.mjs', 'touch-text-input.mjs', 'host-feedback.mjs', 'portable-project.html', 'portable-project-ui.mjs', 'portable-project.mjs', 'performance-trace.mjs']) {
+for (const name of ['index.html', 'app.mjs', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'runtime-host.mjs', 'studio-launch-contract.mjs', 'touch-text-input.mjs', 'host-feedback.mjs', 'portable-project.html', 'portable-project-ui.mjs', 'portable-project.mjs', 'performance-trace.mjs', 'cedar-core.mjs', 'cedar-delivery.mjs']) {
   await emit(name, await safeRead(sourceDir, name));
 }
 let studio;
@@ -137,7 +138,9 @@ for (const artifact of config.nativeDownloads ?? []) {
   if (await sha256(bytes) !== artifact.sha256 || bytes.length > 256 * 1024 * 1024) throw new Error('Native artifact identity or size mismatch');
   nativeDownloads.push(await emitDownload(`downloads/${relativePath(artifact.name)}`, bytes, artifact.label));
 }
-const release = { format: 'oxce-workshop/release/v1', projectId: project.id,
+const delivery = await createCedarDelivery([...emitted.values()], engines.map(e => e.id));
+const cedarManifest = await emitJSON('cedar-delivery.json', delivery.manifest);
+const release = { cedar: { manifest: cedarManifest, policy: delivery.policy }, format: 'oxce-workshop/release/v1', projectId: project.id,
   sourceSnapshot: sourceEntry, gameBuild: buildEntry, engines, workspaceAdapter: adapter,
   ...(studio ? { studio } : {}), nativeDownloads, sourceDownloads,
   qualification: { packageIntegrity: 'PASS', browserExecution: 'NOT_RUN', pwaOffline: 'NOT_RUN',
