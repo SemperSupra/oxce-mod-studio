@@ -32,6 +32,7 @@ async function until(fn, description, ms = 90000) {
   throw Error('Timed out: ' + description + (last ? ' · ' + last.message : ''));
 }
 function installCapture() {
+  performance.setResourceTimingBufferSize?.(20000);
   const blobs = new Map(), create = URL.createObjectURL.bind(URL);
   const click = HTMLAnchorElement.prototype.click;
   window.__qa = { console: [], errors: [], exportText: null, feedback: [] };
@@ -65,6 +66,39 @@ function state() {
     error: get('error')?.hidden ? '' : get('error')?.textContent,
     saved: get('save-status')?.textContent, textPanel: !get('text-keyboard')?.hidden, host: get('host-summary')?.textContent,
     feedbackHistory: window.__qa?.feedback, console: window.__qa?.console, errors: window.__qa?.errors, exported: window.__qa?.exportText !== null };
+}
+function loadingMetrics() {
+  const resources = performance.getEntriesByType('resource');
+  const groups = {};
+  for (const entry of resources) {
+    const path = new URL(entry.name).pathname;
+    const group = path.includes('/engines/') ? 'engine' : path.includes('/content/') ? 'content' : 'app';
+    const item = groups[group] ??= { count: 0, transferBytes: 0, decodedBytes: 0, durationMs: 0 };
+    item.count++; item.transferBytes += entry.transferSize || 0; item.decodedBytes += entry.decodedBodySize || 0;
+    item.durationMs += entry.duration;
+  }
+  for (const item of Object.values(groups)) item.durationMs = Math.round(item.durationMs);
+  const nav = performance.getEntriesByType('navigation')[0];
+  return { elapsedMs: Math.round(performance.now()), navigationDomReadyMs: nav ? Math.round(nav.domContentLoadedEventEnd) : null,
+    resourceGroups: groups, transferSizesMayBeUnavailable: true };
+}
+function startFrameSample() {
+  const sample = window.__qaFrames = { intervals: [], start: performance.now(), last: null, done: false };
+  function tick(time) {
+    if (sample.last !== null && sample.intervals.length < 240) sample.intervals.push(time - sample.last);
+    sample.last = time;
+    if (performance.now() - sample.start < 2500 && sample.intervals.length < 240) requestAnimationFrame(tick);
+    else sample.done = true;
+  }
+  requestAnimationFrame(tick);
+}
+function frameSample() {
+  const sample = window.__qaFrames;
+  if (!sample) return null;
+  const values = [...sample.intervals].sort((a,b) => a-b);
+  const percentile = p => values.length ? Math.round(values[Math.floor((values.length-1)*p)] * 10) / 10 : null;
+  return { callbacks: values.length, p50Ms: percentile(.5), p95Ms: percentile(.95), maxMs: percentile(1),
+    completed: sample.done, meaning: 'requestAnimationFrame callback intervals, not game FPS' };
 }
 function canvasPoint(point) {
   const canvas = document.getElementById('canvas');
@@ -224,18 +258,22 @@ try {
     return lastState;
   };
   await until(async () => (await read()).status?.includes('Choose'), 'project ready');
+  receipt.observations.workspaceReadyTiming = await driver.eval(loadingMetrics);
   await driver.click('prepare-stock');
   // Sample while loading, including the case where a fast cache finishes immediately.
   const loading = await read(); receipt.observations.loadingState = loading.feedback;
   await until(() => driver.visible('start-runtime'), 'visible start action', 120000);
   const ready = await read();
   if (ready.feedback !== 'ready' || !ready.phase?.includes('ready')) throw Error('Missing ready indication');
+  receipt.observations.gameReadyTiming = await driver.eval(loadingMetrics);
   receipt.observations.ready = ready.phase;
   receipt.observations.feedbackTransitions = ready.feedbackHistory;
   if (!ready.feedbackHistory?.includes('loading') || !ready.feedbackHistory.includes('ready')) throw Error('Loading transitions were not observed');
   await driver.click('start-runtime');
   await until(async () => (await read()).log?.join('\n').includes('OpenXcom started successfully!'), 'engine startup', 90000);
-  await sleep(1500);
+  await driver.eval(startFrameSample);
+  await sleep(3000);
+  receipt.observations.frameCallbacks = await driver.eval(frameSample);
   for (const [x,y] of [[220,200],[320,82],[238,344],[320,205]]) await driver.native(x,y);
   await driver.shot?.('before-text');
   await driver.click('text-keyboard-toggle');
