@@ -4,6 +4,7 @@ import { readLaunchIntent, requireLaunchBinding, validLaunchProbe, answerLaunchP
 import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } from './workspace/index.mjs';
 import { openIndexedStore } from './workspace/indexeddb.mjs';
 
+import { planCedarDelivery } from './cedar-delivery.mjs';
 import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
 import { observeBrowserHost, createLoadFeedback } from './host-feedback.mjs';
@@ -457,10 +458,18 @@ $('export-performance').addEventListener('click', () => {
   download('oxce-host-performance.json', JSON.stringify(trace.snapshot(), null, 2), 'application/json');
 });
 
-$('offline-pack').addEventListener('click', () => {
+$('offline-pack').addEventListener('click', async () => {
   const worker = navigator.serviceWorker?.controller, engine = $('offline-engine').value;
   if (!worker || !release?.engines?.some(e => e.id === engine)) return;
   $('offline-pack').disabled = true;
-  $('pack-status').textContent = 'Preparing selected offline files…';
-  worker.postMessage({ type: 'save-offline-pack', engine });
+  $('pack-status').textContent = 'Checking selected offline files…';
+  try {
+    const manifest = await checkedJSON(release.cedar.manifest);
+    const plan = planCedarDelivery(manifest, release.cedar.policy, observeBrowserHost(window), engine);
+    $('pack-status').textContent = 'Saving ' + plan.materializedBytes.toLocaleString() + ' bytes for offline use…';
+    worker.postMessage({ type: 'save-offline-pack', engine, urls: plan.artifacts.map(a => a.url) });
+  } catch (error) {
+    $('pack-status').textContent = 'Offline plan unavailable: ' + error.message;
+    $('offline-pack').disabled = false;
+  }
 });
