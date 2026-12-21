@@ -100,6 +100,20 @@ function frameSample() {
   return { callbacks: values.length, p50Ms: percentile(.5), p95Ms: percentile(.95), maxMs: percentile(1),
     completed: sample.done, meaning: 'requestAnimationFrame callback intervals, not game FPS' };
 }
+function graphicsProbe() {
+  const result = {};
+  for (const kind of ['webgl', 'webgl2']) {
+    try {
+      const canvas = document.createElement('canvas'), gl = canvas.getContext(kind);
+      if (!gl) { result[kind] = { available: false }; continue; }
+      const shader = gl.createShader(gl.VERTEX_SHADER);
+      result[kind] = { available: true, contextLost: gl.isContextLost(), shaderCreated: !!shader };
+      if (shader) gl.deleteShader(shader);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch (error) { result[kind] = { error: String(error.message).slice(0, 300) }; }
+  }
+  return result;
+}
 function canvasPoint(point) {
   const canvas = document.getElementById('canvas');
   canvas.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -200,8 +214,14 @@ async function iosDriver(url) {
   appium.on('exit', (code, signal) => { appiumLog += ' Exit: ' + code + ' ' + signal; });
   const endpoint = 'http://127.0.0.1:4723';
   async function request(method, path, body) {
-    const response = await fetch(endpoint + path, { method, headers: { 'Content-Type':'application/json' },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(600000) });
+    let response;
+    try {
+      response = await fetch(endpoint + path, { method, headers: { 'Content-Type':'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(900000) });
+    } catch (error) {
+      throw Error('Appium ' + method + ' ' + path.split('/').slice(0, 2).join('/') + ': ' +
+        error.message + (error.cause ? ' · ' + String(error.cause.message ?? error.cause).slice(0, 300) : ''));
+    }
     const data = await response.json();
     if (!response.ok || data.value?.error) throw Error(data.value?.message?.slice(0, 800) ?? 'WebDriver HTTP ' + response.status);
     return data.value;
@@ -210,8 +230,8 @@ async function iosDriver(url) {
   const session = await request('POST','/session',{ capabilities: { alwaysMatch: {
     platformName:'iOS', browserName:'Safari', 'appium:automationName':'XCUITest',
     'appium:udid':sim, 'appium:deviceName':choice.name,
-    'appium:showXcodeLog':true, 'appium:wdaLaunchTimeout':120000, 'appium:wdaStartupRetries':1,
-    'appium:wdaConnectionTimeout':180000,
+    'appium:showXcodeLog':true, 'appium:wdaLaunchTimeout':300000, 'appium:wdaStartupRetries':1,
+    'appium:wdaConnectionTimeout':300000,
     'appium:newCommandTimeout':600
   } } });
   const base = '/session/' + session.sessionId;
@@ -300,6 +320,7 @@ try {
     try { lastState = await driver.eval(state); if (receipt.result !== 'PASS') await driver.shot?.('failure'); } catch {}
   }
   if (lastState) {
+    try { receipt.observations.graphicsProbe = await driver.eval(graphicsProbe); } catch {}
     receipt.observations.host = lastState.host;
     receipt.observations.finalStatus = lastState.status;
     receipt.logs = { engine: lastState.log?.slice(-100), console: lastState.console, errors: lastState.errors, uiError: lastState.error };
@@ -319,5 +340,5 @@ try {
   if (receipt.result !== 'PASS' && appiumLog) console.error('Appium diagnostic tail:', appiumLog.slice(-2000));
   await writeFile(process.env.RECEIPT, JSON.stringify(receipt, null, 2) + '\n');
   console.log(JSON.stringify({ target, result: receipt.result, observations: receipt.observations, error: receipt.error,
-    engineMessages: receipt.logs.engine?.length, consoleMessages: receipt.logs.console?.length }));
+    engineMessages: receipt.logs.engine?.length, consoleMessages: receipt.logs.console?.length, uiError: receipt.logs.uiError }));
 }
