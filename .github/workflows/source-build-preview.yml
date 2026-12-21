@@ -22,6 +22,9 @@ on:
       - 'rdte/pages-preview/**'
       - 'rdte/studio-git-transport/**'
       - 'scripts/source-build-preview.py'
+      - 'scripts/verify-preview-promotion.py'
+      - 'scripts/test-preview-promotion.py'
+      - '.github/workflows/promote-verified-preview.yml'
       - 'signal-frontier/**'
       - 'signal-frontier.snapshot.json'
   push:
@@ -34,6 +37,9 @@ on:
       - 'rdte/pages-preview/**'
       - 'rdte/studio-git-transport/**'
       - 'scripts/source-build-preview.py'
+      - 'scripts/verify-preview-promotion.py'
+      - 'scripts/test-preview-promotion.py'
+      - '.github/workflows/promote-verified-preview.yml'
       - 'signal-frontier/**'
       - 'signal-frontier.snapshot.json'
   workflow_dispatch:
@@ -74,6 +80,7 @@ jobs:
           set -euo pipefail
           node --test rdte/runtime-host/test/runtime-host.test.mjs rdte/runtime-host/test/preview_reliability.test.mjs rdte/runtime-host/host-feedback.test.mjs rdte/runtime-host/test/touch-text-input.test.mjs
           python3 rdte/pages-preview/probe.py
+          python3 scripts/test-preview-promotion.py
           python3 scripts/source-build-preview.py adapter rdte/studio-git-transport/src
       - name: Build Signal Frontier snapshot from in-repo source (no token, exit 0 required)
         env:
