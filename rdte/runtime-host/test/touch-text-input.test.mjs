@@ -89,6 +89,16 @@ test('sending a focused value clears the host field and Enter does not erase it'
   await controls.submit();
   assert.deepEqual(sent.slice(before), [specialKeySequence('Enter')]);
 });
+test('deliberately clearing a prefilled field replaces it with an empty value', async () => {
+  const { elements:e, controls, sent, events } = fixture();
+  controls.setAvailable(true);
+  events['cedar-text-focus']({ detail:{id:6,focused:true,source:'modlab-textedit',value:'Old',length:3} });
+  e['game-text'].value = '';
+  e['game-text'].fire('input');
+  await controls.submit();
+  assert.equal(sent.flat().filter(x => x.type === 'keydown' && x.key === 'Backspace').length, 3);
+  assert.deepEqual(sent.at(-1), specialKeySequence('Enter'));
+});
 test('closing the panel cancels a pending replacement', async () => {
   const { elements:e, controls, sent, events } = fixture();
   controls.setAvailable(true);
