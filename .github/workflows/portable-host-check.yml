@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'rdte/runtime-host/**'
+      - 'rdte/studio-git-transport/**'
       - '.github/workflows/portable-host-check.yml'
   push:
     branches: [main]
@@ -19,7 +20,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24.22.1
-      - run: node --test rdte/runtime-host/portable-project.test.mjs rdte/runtime-host/performance-trace.test.mjs rdte/runtime-host/offline-pack.test.mjs
+      - run: node --test rdte/runtime-host/portable-project.test.mjs rdte/runtime-host/performance-trace.test.mjs rdte/runtime-host/offline-pack.test.mjs rdte/runtime-host/workspace-import.test.mjs
       - run: |
           node --check rdte/runtime-host/app.mjs
           node --check rdte/runtime-host/portable-project-ui.mjs
