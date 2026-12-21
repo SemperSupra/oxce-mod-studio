@@ -421,6 +421,7 @@ try {
   // acknowledging readiness. Standalone recovery (including save export)
   // remains available; prepare() independently checks again for every run.
   if (launchIntent) requireCurrentBuild(openedSnapshot, build);
+  $('local-project-files').href = './portable-project.html?project=' + encodeURIComponent(project.id);
   $('project-name').textContent = project.name;
   $('project-description').textContent = 'An original chapters I–IV development preview for the OXCE engine. Source gate passes; complete campaign not qualified. License pending.';
   $('revision').textContent = (await workspace.snapshot()).commit.slice(0, 12);
