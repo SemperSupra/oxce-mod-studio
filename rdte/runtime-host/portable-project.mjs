@@ -1,14 +1,9 @@
+import { portablePath, validateFiles, unpackZip } from './portable-files.mjs';
 export const LIMITS = Object.freeze({ files: 2000, bytes: 32 * 1024 * 1024, bundle: 48 * 1024 * 1024 });
 const FORMAT = 'oxce-portable-project/v1';
 const encoder = new TextEncoder();
 export function safePath(path) {
-  if (typeof path !== 'string' || !path || path.length > 240 || /[\\\u0000-\u001f<>:"|?*]/.test(path))
-    throw new Error('Invalid relative file path');
-  const parts = path.split('/');
-  if (parts.some(p => !p || p === '.' || p === '..' || p.toLowerCase() === '.git' || p !== p.normalize('NFC') || /[. ]$/.test(p) ||
-      /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(p)))
-    throw new Error('Unsafe or nonportable file path');
-  return path;
+  return portablePath(path);
 }
 export async function digest(bytes) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
@@ -46,6 +41,7 @@ export async function prepareFiles(input) {
     for (let n = 1; n < parts.length; n++) if (seen.has(parts.slice(0, n).join('/')))
       throw new Error('File and directory path collision');
   }
+  if (result.length) validateFiles(result);
   return result.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
 export async function packProject(input) {
@@ -71,4 +67,28 @@ export async function unpackProject(json) {
     input.push({ path: f.path, bytes });
   }
   return prepareFiles(input);
+}
+// The offline Go packer wraps files/ entries with a verified manifest.
+export async function openLocalZip(bytes) {
+  const entries = await unpackZip(bytes);
+  const manifest = entries.find(f => f.path === 'manifest.json');
+  if (!manifest || !entries.some(f => f.path.startsWith('files/'))) return prepareFiles(entries);
+  let parsed;
+  try { parsed = JSON.parse(new TextDecoder('utf-8', { fatal:true }).decode(manifest.bytes)); }
+  catch { throw new Error('Invalid local packer manifest.'); }
+  if (parsed?.format !== 'oxce-local-files/v1') return prepareFiles(entries);
+  if (!Array.isArray(parsed.files) || parsed.files.length !== entries.length - 1)
+    throw new Error('Local packer manifest count differs.');
+  const byPath = new Map(entries.filter(f => f.path.startsWith('files/')).map(f => [f.path.slice(6), f]));
+  const files = [];
+  for (const record of parsed.files) {
+    if (!record || typeof record.path !== 'string') throw new Error('Invalid local packer record.');
+    const file = byPath.get(record.path);
+    if (!file || file.bytes.length !== record.size || await digest(file.bytes) !== record.sha256)
+      throw new Error('Local packer integrity check failed.');
+    byPath.delete(record.path);
+    files.push({ path:record.path, bytes:file.bytes });
+  }
+  if (byPath.size) throw new Error('Unexpected local packer entries.');
+  return prepareFiles(files);
 }
