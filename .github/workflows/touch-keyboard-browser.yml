@@ -1,6 +1,12 @@
 name: Touch keyboard browser qualification
 
 on:
+  workflow_run:
+    workflows: ['Source-build OXCE preview (deploy only on manual dispatch from main)']
+    types: [completed]
+    branches: [main]
+  pull_request:
+    paths: ['.github/workflows/touch-keyboard-browser.yml', 'rdte/touch-keyboard-qualification/**']
   workflow_dispatch:
     inputs:
       stage_artifact_id:
@@ -20,7 +26,19 @@ permissions:
   actions: read
 
 jobs:
+  contract:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - run: node --check rdte/touch-keyboard-qualification/run.mjs
   qualify:
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == 'SemperSupra/oxce-mod-studio' &&
+       github.event.workflow_run.path == '.github/workflows/source-build-preview.yml'))
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -33,16 +51,27 @@ jobs:
           - {runner: ubuntu-24.04, target: chromium-tablet}
           - {runner: ubuntu-24.04, target: webkit-tablet}
           - {runner: macos-26-intel, target: webkit-desktop}
+          - {runner: macos-26-intel, target: ios-safari}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24.22.1
+      - name: Fetch verified main source-build stage
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: source-built-preview-stage-NOT-DEPLOYED
+          path: ${{ runner.temp }}/stage
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
       - name: Fetch immutable public source-built stage
+        if: github.event_name != 'workflow_run'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,6 +101,8 @@ jobs:
               z.extractall(target)
           PY
           python3 rdte/pages-preview/stage.py verify "$RUNNER_TEMP/stage"
+      - name: Verify source-build stage
+        run: python3 rdte/pages-preview/stage.py verify "$RUNNER_TEMP/stage"
       - name: Install browser test dependencies
         shell: bash
         env:
