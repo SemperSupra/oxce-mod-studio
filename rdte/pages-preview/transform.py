@@ -7,7 +7,10 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1])
 raw=p.read_bytes()
-assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()=='5e8bbbab44e7317af995082699b27f632d6df95d'
+expected = '8cdaa1293cd664f17b1ded543a8d4d66f40dd61a'
+actual = hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+if actual != expected:
+    raise SystemExit(f'Oracle input blob mismatch: expected {expected}, observed {actual}')
 s=raw.decode()
 def one(a,b):
     global s
