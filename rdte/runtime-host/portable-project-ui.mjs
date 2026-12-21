@@ -1,11 +1,15 @@
-import { LIMITS, prepareFiles, packProject, unpackProject } from './portable-project.mjs';
+import { LIMITS, prepareFiles, packProject, unpackProject, openLocalZip } from './portable-project.mjs';
+import { LIMITS as ZIP_LIMITS, packZip, readText } from './portable-files.mjs';
 const $ = id => document.getElementById(id);
 let files = [], dirty = false, busy = false;
+let editing = null, initialText = '';
+const encoder = new TextEncoder();
 const projectId = new URL(location.href).searchParams.get('project');
 function message(s) { $('message').textContent = s; }
 function render() {
   $('summary').textContent = files.length + ' files · ' + files.reduce((n, f) => n + f.bytes.length, 0).toLocaleString() + ' bytes';
   $('save').disabled = $('clear').disabled = !files.length;
+  $('save-zip').disabled = !files.length;
   $('apply-workspace').disabled = !projectId || !files.length;
   $('load-workspace').disabled = !projectId;
   const list = $('inventory'); list.replaceChildren();
@@ -14,6 +18,7 @@ function render() {
     name.textContent = f.path + ' · ' + f.bytes.length.toLocaleString() + ' bytes ';
     row.append(name);
     for (const [label, action] of [
+      ...(readText(f.bytes) === null ? [] : [['Edit text', () => openEditor(f.path)]]),
       ['Download', () => download(f.path.split('/').at(-1), f.bytes)],
       ['Replace', () => replaceFile(f.path)],
       ['Remove', () => { files = files.filter(x => x.path !== f.path); dirty = true; render(); message('File removed.'); }]
@@ -25,6 +30,54 @@ function render() {
     list.append(row);
   }
 }
+function closeEditor() {
+  editing = null; $('editor').hidden = true; $('editing-text').value = '';
+}
+function finishDraft() {
+  if (editing && $('editing-text').value !== initialText && !confirm('Discard the unapplied text edit?')) return false;
+  closeEditor(); return true;
+}
+function openEditor(path) {
+  if (editing && $('editing-text').value !== initialText && !confirm('Discard the unapplied text edit?')) return;
+  const file = files.find(f => f.path === path), text = file && readText(file.bytes);
+  if (text == null) return;
+  editing = path; initialText = text.replace(/\r\n?/g, '\n');
+  $('editing-path').textContent = path; $('editing-text').value = initialText;
+  $('editor').hidden = false; $('editing-text').focus();
+}
+$('apply-edit').addEventListener('click', () => run(async () => {
+  const file = files.find(f => f.path === editing);
+  if (!file) throw new Error('File is no longer available.');
+  const original = readText(file.bytes);
+  if (original === null) throw new Error('File is not editable text.');
+  let value = $('editing-text').value;
+  if (/\r\n/.test(original) && !/(^|[^\r])\n/.test(original)) value = value.replace(/\n/g, '\r\n');
+  const body = encoder.encode(value), bom = file.bytes[0] === 239 && file.bytes[1] === 187 && file.bytes[2] === 191;
+  const bytes = bom ? new Uint8Array(body.length + 3) : body;
+  if (bom) { bytes.set([239,187,191]); bytes.set(body,3); }
+  if (bytes.length > ZIP_LIMITS.text) throw new Error('Text exceeds the 1 MiB editor limit.');
+  files = await prepareFiles(files.map(f => f.path === editing ? { path:f.path, bytes } : f));
+  dirty = true; closeEditor(); render(); message('Text edit applied locally.');
+}));
+$('cancel-edit').addEventListener('click', () => {
+  if ($('editing-text').value !== initialText && !confirm('Discard the unapplied text edit?')) return;
+  closeEditor();
+});
+$('zip').addEventListener('change', event => {
+  const input = event.target, selected = input.files[0]; input.value = '';
+  if (!selected || (files.length && !confirm('Replace the current list with this ZIP?'))) return;
+  run(async () => {
+    if (selected.size > ZIP_LIMITS.bytes + 8 * 1024 * 1024) throw new Error('ZIP exceeds input limit.');
+    const next = await openLocalZip(new Uint8Array(await selected.arrayBuffer()));
+    files = await prepareFiles(next); closeEditor(); dirty = true; render(); message('ZIP opened and verified.');
+  });
+});
+$('save-zip').addEventListener('click', () => run(async () => {
+  if (!finishDraft()) return;
+  const blob = packZip(files), url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = 'local-edited.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+  message('ZIP prepared for download. Confirm your browser saved it.');
+}));
 function download(name, bytes, type = 'application/octet-stream') {
   const url = URL.createObjectURL(new Blob([bytes], { type })), a = document.createElement('a');
   a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
@@ -38,7 +91,7 @@ async function run(action) {
 async function readFiles(selected) {
   if (selected.length > LIMITS.files || selected.reduce((n, f) => n + f.size, 0) > LIMITS.bytes)
     throw new Error('Selection exceeds package limits.');
-  return Promise.all(selected.map(async f => ({ path: f.webkitRelativePath || f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
+  return Promise.all(selected.map(async f => ({ path: f.webkitRelativePath ? f.webkitRelativePath.split('/').slice(1).join('/') : f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
 }
 for (const id of ['folder', 'files']) $(id).addEventListener('change', event => {
   const input = event.target, selected = Array.from(input.files); input.value = '';
@@ -73,15 +126,19 @@ function replaceFile(path) {
   input.click();
 }
 $('save').addEventListener('click', () => run(async () => {
+  if (!finishDraft()) return;
   const json = await packProject(files);
   download('local.oxce-project.json', json, 'application/json'); dirty = false;
   message('Package prepared for download. Confirm your browser saved it.');
 }));
 $('clear').addEventListener('click', () => {
+  if (!finishDraft()) return;
   if (!confirm('Clear this list?')) return;
   files = []; dirty = false; render(); message('List cleared.');
 });
-window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+window.addEventListener('beforeunload', event => {
+  if (dirty || (editing && $('editing-text').value !== initialText)) { event.preventDefault(); event.returnValue = ''; }
+});
 render();
 
 async function workingCopy() {
@@ -93,6 +150,7 @@ async function workingCopy() {
   catch (error) { store.close(); throw error; }
 }
 $('load-workspace').addEventListener('click', () => run(async () => {
+  if (!finishDraft()) return;
   if (files.length && !confirm('Replace the current list with the working copy?')) return;
   const { store, workspace } = await workingCopy();
   try {
@@ -101,6 +159,7 @@ $('load-workspace').addEventListener('click', () => run(async () => {
   } finally { store.close(); }
 }));
 $('apply-workspace').addEventListener('click', () => run(async () => {
+  if (!finishDraft()) return;
   const { store, workspace } = await workingCopy();
   try {
     const snapshot = await workspace.snapshot(), prior = new Map(snapshot.files.map(f => [f.path, f.sha256]));

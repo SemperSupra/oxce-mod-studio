@@ -18,11 +18,20 @@
       <p><label>Choose a folder <input id="folder" type="file" webkitdirectory multiple></label></p>
       <p><label>Or choose individual files <input id="files" type="file" multiple></label></p>
       <p><label>Open a package <input id="bundle" type="file" accept=".json,.oxce-project.json,application/json"></label></p>
+      <p><label>Open a ZIP <input id="zip" type="file" accept=".zip,application/zip"></label></p>
       <p><button id="load-workspace" type="button" disabled>Load working copy</button> <button id="apply-workspace" type="button" disabled>Apply files to working copy</button></p>
-      <p><button id="save" type="button" disabled>Save package</button> <button id="clear" type="button" disabled>Clear list</button></p>
+      <p><button id="save" type="button" disabled>Save package</button> <button id="save-zip" type="button" disabled>Download ZIP</button> <button id="clear" type="button" disabled>Clear list</button></p>
+      <p>For local folder transfers, use the repository's offline Go folder packer.</p>
       <p id="summary">No files selected.</p>
       <ul id="inventory"></ul>
     </fieldset>
+    <section id="editor" hidden>
+      <h2>Text editor</h2>
+      <p id="editing-path"></p>
+      <label for="editing-text">File contents</label>
+      <textarea id="editing-text" rows="16" spellcheck="false"></textarea>
+      <p><button id="apply-edit" type="button">Apply edit</button> <button id="cancel-edit" type="button">Close editor</button></p>
+    </section>
     <p id="message" role="status" aria-live="polite"></p>
   </main>
 </body>
