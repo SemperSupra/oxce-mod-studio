@@ -28,19 +28,11 @@ jobs:
         working-directory: tools/local-project-packer
         run: |
           set -euo pipefail
-          gofmt -w main.go main_test.go
+          test -z "$(gofmt -l main.go main_test.go)"
           go test ./...
           go build -trimpath -o "local-project-packer${{ matrix.suffix }}" .
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: local-project-packer-${{ matrix.runner }}
           path: tools/local-project-packer/local-project-packer${{ matrix.suffix }}
-          if-no-files-found: error
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: matrix.runner == 'ubuntu-24.04'
-        with:
-          name: formatted-source
-          path: |
-            tools/local-project-packer/main.go
-            tools/local-project-packer/main_test.go
           if-no-files-found: error
