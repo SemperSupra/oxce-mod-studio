@@ -92,3 +92,27 @@ export async function openLocalZip(bytes) {
   if (byPath.size) throw new Error('Unexpected local packer entries.');
   return prepareFiles(files);
 }
+
+// Only write locally changed files. A baseline captured when the working copy
+// was loaded prevents a stale editor from authorizing a newer source revision.
+// The repository's atomic writeFiles check still guards the race after planning.
+export function planWorkspaceChanges(files, snapshot, baseline = null) {
+  const current = new Map(snapshot.files.map(file => [file.path, file.sha256]));
+  const expected = baseline ?? current;
+  const nextBaseline = new Map(expected);
+  const changes = [];
+  for (const file of files) {
+    const prior = expected.get(file.path) ?? null;
+    const now = current.get(file.path) ?? null;
+    if (file.sha256 === prior) continue;
+    if (file.sha256 === now) {
+      nextBaseline.set(file.path, now);
+      continue;
+    }
+    if (now !== prior) throw new Error('Working copy changed: ' + file.path +
+      '. Download your edits, then reload the working copy before applying.');
+    changes.push({ path:file.path, bytes:file.bytes, expectedSha256:prior });
+    nextBaseline.set(file.path, file.sha256);
+  }
+  return { changes, nextBaseline };
+}
