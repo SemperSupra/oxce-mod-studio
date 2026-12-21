@@ -34,6 +34,8 @@
         <section class="tool-card selected"><h2>OXCE</h2><p>Play your game with the stock engine.</p><button id="prepare-stock" disabled>Load game</button></section>
         <section class="tool-card"><h2>ModLab</h2><p>Run the same game with load and resource diagnostics.</p><div class="button-row"><button id="prepare-debug" class="secondary" disabled>Play &amp; inspect</button><button id="prepare-validate" class="text-button" disabled>Validate</button></div></section>
         <section class="tool-card"><h2>Mod Studio</h2><p>Edit the project, build your changes, then test them here.</p><a id="open-studio" class="button secondary" hidden target="_blank" rel="noopener">Open Studio</a><p id="studio-status" class="subtle">This release does not include a standalone Studio app.</p></section>
+        <p><a id="local-project-files" href="./portable-project.html">Package or reopen local project files</a></p>
+        <section class="save-settings"><label for="offline-engine">Offline game</label><select id="offline-engine"></select><button id="offline-pack" type="button" class="text-button" disabled>Save selected game for offline use</button><p id="pack-status" role="status" class="subtle">Downloads the project and selected engine to this browser.</p></section>
         <section class="save-settings"><label for="save-id">Campaign</label><input id="save-id" value="campaign-1" maxlength="64" pattern="[a-z0-9][a-z0-9._-]*" spellcheck="false" autocomplete="off"><p class="subtle">OXCE and ModLab share the selected campaign’s saved games.</p><button id="export-saves" class="text-button" disabled>Export saved games</button><label class="button text-button import-label" for="import-save">Import a save</label><input id="import-save" type="file" accept=".sav,.asav" hidden disabled></section>
       </aside>
       <section class="runtime-panel" aria-labelledby="runtime-title">
@@ -71,7 +73,7 @@
         </div>
         <div class="session-controls"><span id="save-status" class="subtle" role="status"></span></div>
         <div id="error" class="error" role="alert" hidden></div>
-        <details id="runtime-details" class="diagnostics"><summary>Run details and troubleshooting</summary><p id="session-detail" class="subtle">No engine has been started.</p><p id="host-summary" class="subtle"></p><div class="button-row"><button id="export-diagnostics" class="text-button" disabled>Download diagnostics</button></div><pre id="log" aria-label="Engine output"></pre></details>
+        <details id="runtime-details" class="diagnostics"><summary>Run details and troubleshooting</summary><p id="session-detail" class="subtle">No engine has been started.</p><p id="host-summary" class="subtle"></p><div class="button-row"><button id="export-performance" class="text-button">Download loading timings</button><button id="export-diagnostics" class="text-button" disabled>Download diagnostics</button></div><pre id="log" aria-label="Engine output"></pre></details>
       </section>
     </div>
     <footer><span>Engine resources + original project assets.</span><span id="source-downloads" aria-label="Source downloads"></span><span id="native-downloads" aria-label="Installable downloads"></span></footer>

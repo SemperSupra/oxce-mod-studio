@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local project files · OXCE Toolchain</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./portable-project-ui.mjs"></script>
+</head>
+<body>
+  <main>
+    <p><a href="./">Back to toolchain</a></p>
+    <h1>Local project files</h1>
+    <p>Package your own files for transfer or editing. Files stay on this device. Nothing is uploaded.</p>
+    <p>Up to 2,000 files and 32 MiB of file data per package. Choose only files you are entitled to use. This utility preserves file bytes and paths.</p>
+    <fieldset id="tools">
+      <legend>Files and packages</legend>
+      <p><label>Choose a folder <input id="folder" type="file" webkitdirectory multiple></label></p>
+      <p><label>Or choose individual files <input id="files" type="file" multiple></label></p>
+      <p><label>Open a package <input id="bundle" type="file" accept=".json,.oxce-project.json,application/json"></label></p>
+      <p><button id="load-workspace" type="button" disabled>Load working copy</button> <button id="apply-workspace" type="button" disabled>Apply files to working copy</button></p>
+      <p><button id="save" type="button" disabled>Save package</button> <button id="clear" type="button" disabled>Clear list</button></p>
+      <p id="summary">No files selected.</p>
+      <ul id="inventory"></ul>
+    </fieldset>
+    <p id="message" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

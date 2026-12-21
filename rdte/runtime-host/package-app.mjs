@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Assemble only measured engine/content/adapter artifacts into a static PWA.
  */
+import { createCedarDelivery } from './cedar-delivery.mjs';
 import { readFile, writeFile, mkdir, realpath, lstat, readdir } from 'node:fs/promises';
 import { resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +22,7 @@ async function safeRead(root, name) {
   if (actual !== path || !actual.startsWith(root + sep) || !(await lstat(path)).isFile()) throw new Error(`Not an ordinary contained file: ${name}`);
   return new Uint8Array(await readFile(path));
 }
-async function emit(name, bytes, { offline = true } = {}) {
+async function emit(name, bytes, { offline = true, onDemand } = {}) {
   relativePath(name);
   const digest = await sha256(bytes);
   const previous = emitted.get(name);
@@ -29,7 +30,7 @@ async function emit(name, bytes, { offline = true } = {}) {
   if (!previous) {
     const target = resolve(out, name); await mkdir(dirname(target), { recursive: true });
     await writeFile(target, bytes, { flag: 'wx' });
-    emitted.set(name, { url: name, sha256: digest, size: bytes.length, offline });
+    emitted.set(name, { url: name, sha256: digest, size: bytes.length, offline, ...(onDemand ? { onDemand } : {}) });
   }
   return emitted.get(name);
 }
@@ -57,7 +58,7 @@ async function contentFiles(entries) {
   for (const entry of entries) {
     if (entry.url !== `objects/${entry.sha256}`) throw new Error('Unexpected game object path');
     const bytes = await safeRead(contentDir, entry.url);
-    files.push({ ...entry, bytes }); await emit(`content/${binaryReference(entry).url}`, bytes);
+    files.push({ ...entry, bytes }); await emit(`content/${binaryReference(entry).url}`, bytes, { offline: false, onDemand: 'content' });
   }
   return verifyFiles(files);
 }
@@ -68,7 +69,7 @@ if (await fileTreeHash(sourceFiles) !== snapshot.treeSha256 || await fileTreeHas
 const project = readProject(sourceFiles.find(file => file.path === 'modstudio.project.json').bytes);
 const receipt = await safeRead(contentDir, build.pipelineReceipt.url);
 if (await sha256(receipt) !== build.pipelineReceipt.sha256) throw new Error('Pipeline receipt mismatch');
-await emit(`content/${binaryReference(build.pipelineReceipt).url}`, receipt);
+await emit(`content/${binaryReference(build.pipelineReceipt).url}`, receipt, { offline: false, onDemand: 'content' });
 const sourceEntry = await emitJSON('content/source-snapshot.json', { ...snapshot, files: snapshot.files.map(binaryReference) });
 const buildEntry = await emitJSON('content/game-build.json', { ...build, files: build.files.map(binaryReference), pipelineReceipt: binaryReference(build.pipelineReceipt) });
 const engines = [];
@@ -97,7 +98,7 @@ for (const directory of config.engineDirectories) {
     }
     else {
       if (file.bytes.length > 25 * 1024 * 1024) throw new Error(`Runtime asset exceeds the static host limit: ${file.path}`);
-      await emit(`engines/${raw.variant}/${file.path}`, file.bytes);
+      await emit(`engines/${raw.variant}/${file.path}`, file.bytes, { offline: false, onDemand: `engine:${raw.variant}` });
     }
   }
   await emit(`engines/${raw.variant}/source-manifest.json`, manifestBytes);
@@ -112,7 +113,7 @@ for (const name of ['index.mjs', 'indexeddb.mjs']) {
   const bytes = await safeRead(workspaceDir, name);
   adapter.push(await emit(`workspace/${name}`, bytes));
 }
-for (const name of ['index.html', 'app.mjs', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'runtime-host.mjs', 'studio-launch-contract.mjs', 'touch-text-input.mjs', 'host-feedback.mjs']) {
+for (const name of ['index.html', 'app.mjs', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'runtime-host.mjs', 'studio-launch-contract.mjs', 'touch-text-input.mjs', 'host-feedback.mjs', 'portable-project.html', 'portable-project-ui.mjs', 'portable-project.mjs', 'performance-trace.mjs', 'cedar-core.mjs', 'cedar-delivery.mjs']) {
   await emit(name, await safeRead(sourceDir, name));
 }
 let studio;
@@ -137,7 +138,9 @@ for (const artifact of config.nativeDownloads ?? []) {
   if (await sha256(bytes) !== artifact.sha256 || bytes.length > 256 * 1024 * 1024) throw new Error('Native artifact identity or size mismatch');
   nativeDownloads.push(await emitDownload(`downloads/${relativePath(artifact.name)}`, bytes, artifact.label));
 }
-const release = { format: 'oxce-workshop/release/v1', projectId: project.id,
+const delivery = await createCedarDelivery([...emitted.values()], engines.map(e => e.id));
+const cedarManifest = await emitJSON('cedar-delivery.json', delivery.manifest);
+const release = { cedar: { manifest: cedarManifest, policy: delivery.policy }, format: 'oxce-workshop/release/v1', projectId: project.id,
   sourceSnapshot: sourceEntry, gameBuild: buildEntry, engines, workspaceAdapter: adapter,
   ...(studio ? { studio } : {}), nativeDownloads, sourceDownloads,
   qualification: { packageIntegrity: 'PASS', browserExecution: 'NOT_RUN', pwaOffline: 'NOT_RUN',

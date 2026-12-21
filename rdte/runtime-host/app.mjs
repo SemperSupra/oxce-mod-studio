@@ -4,10 +4,14 @@ import { readLaunchIntent, requireLaunchBinding, validLaunchProbe, answerLaunchP
 import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } from './workspace/index.mjs';
 import { openIndexedStore } from './workspace/indexeddb.mjs';
 
+import { planCedarDelivery } from './cedar-delivery.mjs';
+import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
 import { observeBrowserHost, createLoadFeedback } from './host-feedback.mjs';
 
 const $ = id => document.getElementById(id);
+const trace = createPerformanceTrace();
+const finishOpen = trace.start('open-workspace');
 const touchText = bindTouchTextInput(document);
 const feedback = createLoadFeedback(document);
 function describeHost() {
@@ -70,14 +74,18 @@ async function fetchChecked(entry, parent = base) {
   return bytes;
 }
 async function checkedJSON(entry, parent) { return JSON.parse(decoder.decode(await fetchChecked(entry, parent))); }
-async function hydrate(entries, parent, progress = () => {}) {
+async function hydrate(entries, parent, progress = () => {}, phase = 'files') {
+  const finish = trace.start(phase);
   if (!Array.isArray(entries) || entries.length > 16384) throw new Error('Invalid release file count');
   const result = Array(entries.length); let next = 0, complete = 0;
   progress(0, entries.length);
-  await Promise.all(Array.from({ length: Math.min(8, entries.length) }, async () => {
-    while (next < entries.length) { const i = next++; result[i] = { ...entries[i], bytes: await fetchChecked(entries[i], parent) }; progress(++complete, entries.length); }
-  }));
-  return result;
+  try {
+    await Promise.all(Array.from({ length: Math.min(8, entries.length) }, async () => {
+      while (next < entries.length) { const i = next++; result[i] = { ...entries[i], bytes: await fetchChecked(entries[i], parent) }; progress(++complete, entries.length); }
+    }));
+    finish({ files: result.length, bytes: result.reduce((n, f) => n + f.bytes.length, 0) });
+    return result;
+  } catch (error) { finish({ files: complete, outcome: 'failed' }); throw error; }
 }
 let runtimeWarnings = 0;
 function appendOutput(row) {
@@ -216,8 +224,15 @@ async function prepare(engineId, requestedMode) {
     const saves = await selectedSaves(selectedSaveId);
     sessionHashes = new Map(saves.map(file => [file.path, file.sha256]));
     feedback.phase('Loading and checking game resources…');
+    if (!gameFiles) {
+      feedback.phase('Loading the selected game build…');
+      const contentBase = new URL('./', localURL(release.gameBuild.url));
+      pipelineReceipt = await fetchChecked(build.pipelineReceipt, contentBase);
+      gameFiles = await hydrate(build.files, contentBase, (complete, total) =>
+        feedback.phase('Loading game build · ' + complete + '/' + total, complete, total), 'game-build');
+    }
     const resources = await hydrate(engine.resources, engineBase, (complete, total) =>
-      feedback.phase('Loading and checking game resources · ' + complete + '/' + total, complete, total));
+      feedback.phase('Loading and checking game resources · ' + complete + '/' + total, complete, total), 'engine-resources');
     feedback.phase('Verifying the project and preparing the engine…');
     activePrepared = await prepareRuntime({ snapshot, build, pipelineReceipt, stagedFiles: gameFiles,
       engine: engine.identity, engineFiles: resources, saveFiles: saves, saveId: selectedSaveId,
@@ -323,7 +338,8 @@ async function offlineSetup() {
       active: registration?.active?.state === 'activated',
       waiting: !!registration?.waiting,
       progress, failure,
-    });
+    }).replace('Offline ready', 'App shell ready · game files on demand');
+    $('offline-pack').disabled = !serviceWorker.controller || !release?.engines?.length;
   };
   const watch = worker => {
     if (!worker || watched.has(worker)) return;
@@ -338,7 +354,15 @@ async function offlineSetup() {
   serviceWorker.addEventListener('controllerchange', show);
   serviceWorker.addEventListener('message', event => {
     if (event.source?.scriptURL !== new URL('./sw.js', base).href) return;
-    if (event.data?.type === 'offline-progress') {
+    if (event.data?.type === 'pack-progress') {
+      $('pack-status').textContent = 'Saving selected offline files · ' + event.data.complete + '/' + event.data.total;
+    } else if (event.data?.type === 'pack-ready') {
+      $('pack-status').textContent = 'Selected game and project saved for offline use.';
+      $('offline-pack').disabled = false;
+    } else if (event.data?.type === 'pack-failed') {
+      $('pack-status').textContent = 'Offline download failed. Reconnect and retry.';
+      $('offline-pack').disabled = false;
+    } else if (event.data?.type === 'offline-progress') {
       progress = { complete: event.data.complete, total: event.data.total };
       show();
     } else if (event.data?.type === 'offline-failed') {
@@ -375,10 +399,7 @@ try {
   // Refuse the wrong published revision before importing or adopting source.
   await requireLaunchBinding(launchIntent, sourceManifest);
   build = await checkedJSON(release.gameBuild);
-  const contentBase = new URL('./', localURL(release.gameBuild.url));
-  const sourceFiles = await hydrate(sourceManifest.files, new URL('./', localURL(release.sourceSnapshot.url)));
-  pipelineReceipt = await fetchChecked(build.pipelineReceipt, contentBase);
-  gameFiles = await hydrate(build.files, contentBase);
+  const sourceFiles = await hydrate(sourceManifest.files, new URL('./', localURL(release.sourceSnapshot.url)), () => {}, 'source-snapshot');
   project = JSON.parse(decoder.decode(sourceFiles.find(file => file.path === 'modstudio.project.json').bytes));
   store = await openIndexedStore();
   const incoming = { store, projectId: project.id, repository: sourceManifest.repository,
@@ -401,6 +422,7 @@ try {
   // acknowledging readiness. Standalone recovery (including save export)
   // remains available; prepare() independently checks again for every run.
   if (launchIntent) requireCurrentBuild(openedSnapshot, build);
+  $('local-project-files').href = './portable-project.html?project=' + encodeURIComponent(project.id);
   $('project-name').textContent = project.name;
   $('project-description').textContent = 'An original chapters I–IV development preview for the OXCE engine. Source gate passes; complete campaign not qualified. License pending.';
   $('revision').textContent = (await workspace.snapshot()).commit.slice(0, 12);
@@ -409,6 +431,9 @@ try {
     const url = new URL(release.studio.url, base);
     if (url.protocol !== 'https:' && url.origin !== base.origin) throw new Error('Invalid Studio entry point');
     $('open-studio').href = url.href; $('open-studio').hidden = false; $('studio-status').hidden = true;
+  }
+  for (const engine of release.engines) {
+    const option = document.createElement('option'); option.value = engine.id; option.textContent = engine.id === 'stock' ? 'OXCE' : 'ModLab'; $('offline-engine').append(option);
   }
   for (const target of release.nativeDownloads ?? []) {
     const button = document.createElement('button'); button.className = 'text-button'; button.textContent = target.label;
@@ -426,5 +451,25 @@ try {
   const requested = launchIntent && ({play:'stock OXCE',debug:'ModLab debug',validate:'ModLab validation'}[launchIntent.mode]);
   if (launchIntent && !release.engines.some(engine=>engine.id===(launchIntent.mode==='play'?'stock':'modlab'))) throw new Error('Requested engine is not available in this workshop release');
   status(requested ? 'Studio requested ' + requested + ' for this exact saved project. Choose Load to prepare the engine.' : release.engines.length ? 'Choose OXCE to play or ModLab to inspect the same project.' : 'No engine build is included in this release.');
-  launchReady=true; controls(); finishLaunchCheck(true); offlineSetup();
-} catch (error) { launchReady=false; finishLaunchCheck(false); status('The workshop could not open this project.'); $('offline-state').textContent = 'Unavailable'; showError(error); controls(); }
+  finishOpen(); launchReady=true; controls(); finishLaunchCheck(true); offlineSetup();
+} catch (error) { finishOpen({ outcome: 'failed' }); launchReady=false; finishLaunchCheck(false); status('The workshop could not open this project.'); $('offline-state').textContent = 'Unavailable'; showError(error); controls(); }
+
+$('export-performance').addEventListener('click', () => {
+  download('oxce-host-performance.json', JSON.stringify(trace.snapshot(), null, 2), 'application/json');
+});
+
+$('offline-pack').addEventListener('click', async () => {
+  const worker = navigator.serviceWorker?.controller, engine = $('offline-engine').value;
+  if (!worker || !release?.engines?.some(e => e.id === engine)) return;
+  $('offline-pack').disabled = true;
+  $('pack-status').textContent = 'Checking selected offline files…';
+  try {
+    const manifest = await checkedJSON(release.cedar.manifest);
+    const plan = planCedarDelivery(manifest, release.cedar.policy, observeBrowserHost(window), engine);
+    $('pack-status').textContent = 'Saving ' + plan.materializedBytes.toLocaleString() + ' bytes for offline use…';
+    worker.postMessage({ type: 'save-offline-pack', engine, urls: plan.artifacts.map(a => a.url) });
+  } catch (error) {
+    $('pack-status').textContent = 'Offline plan unavailable: ' + error.message;
+    $('offline-pack').disabled = false;
+  }
+});

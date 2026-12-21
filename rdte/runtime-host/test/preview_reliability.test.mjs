@@ -33,8 +33,9 @@ function createWorker(storage, scope, release, contents, { corrupt = false } = {
   const handlers = new Map();
   const network = { count: 0 };
   const expected = new TextEncoder().encode(contents);
-  const manifest = { format: 'oxce-workshop/precache/v1', release,
-    files: [{ url: 'index.html', sha256: sha256(expected), size: expected.byteLength, offline: true }] };
+  const files = [{ url: 'index.html', sha256: sha256(expected), size: expected.byteLength, offline: true }];
+  release = sha256(JSON.stringify(files));
+  const manifest = { format: 'oxce-workshop/precache/v1', release, files };
   const self = {
     registration: { scope }, location: { origin: new URL(scope).origin },
     clients: { matchAll: async () => [], claim: async () => {} },
@@ -51,7 +52,7 @@ function createWorker(storage, scope, release, contents, { corrupt = false } = {
   };
   const source = workerSource.replace('__RELEASE_ID__', release);
   assert.notEqual(source, workerSource, 'packager placeholder must exist');
-  vm.runInNewContext(source, { self, caches: storage, fetch, URL, Response, crypto: webcrypto });
+  vm.runInNewContext(source, { self, caches: storage, fetch, URL, Response, TextEncoder, crypto: webcrypto });
   async function lifecycle(name) {
     let pending;
     const handler = handlers.get(name);

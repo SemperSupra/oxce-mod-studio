@@ -15,7 +15,8 @@ export function observeBrowserHost(host = globalThis) {
     ['display.visual-viewport', !!host.visualViewport],
     ['input.virtual-keyboard-api', !!nav.virtualKeyboard],
     ['runtime.wasm', typeof host.WebAssembly === 'object'],
-    ['storage.indexeddb', !!host.indexedDB], ['context.secure', host.isSecureContext === true],
+    ['storage.indexeddb', !!host.indexedDB], ['storage.cache-api', !!host.caches],
+    ['runtime.service-worker', !!nav.serviceWorker], ['context.secure', host.isSecureContext === true],
   ].filter(([, present]) => present).map(([id]) => id);
   return { schema: 1, host: capabilities, touchPreferred: primaryCoarse || (touch || coarse) && !fine,
     physicalKeyboard: 'unknown' };

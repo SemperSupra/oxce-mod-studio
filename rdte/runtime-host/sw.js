@@ -14,11 +14,25 @@ function localURL(path) {
   if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope) || url.search || url.hash) throw new Error('Cache entry escaped release scope');
   return url.href;
 }
-self.addEventListener('install', event => event.waitUntil((async () => {
+async function readManifest() {
   const response = await fetch(new URL('precache.json', self.registration.scope), { cache: 'no-store', credentials: 'omit', redirect: 'error' });
   if (!response.ok) throw new Error('No complete release cache manifest');
   const manifest = await response.json();
-  if (manifest.format !== 'oxce-workshop/precache/v1' || manifest.release !== RELEASE_ID || !/^[a-f0-9]{64}$/.test(manifest.release) || !Array.isArray(manifest.files) || manifest.files.length > 20000) throw new Error('Invalid release cache manifest');
+  if (manifest.format !== 'oxce-workshop/precache/v1' || manifest.release !== RELEASE_ID ||
+      !/^[a-f0-9]{64}$/.test(manifest.release) || !Array.isArray(manifest.files) || manifest.files.length > 20000 ||
+      await digest(new TextEncoder().encode(JSON.stringify(manifest.files))) !== RELEASE_ID)
+    throw new Error('Invalid release cache manifest');
+  const seen = new Set();
+  for (const entry of manifest.files) {
+    const url = localURL(entry.url);
+    if (seen.has(url) || !/^[a-f0-9]{64}$/.test(entry.sha256) || !Number.isSafeInteger(entry.size) ||
+        entry.size < 0 || entry.size > 512 * 1024 * 1024) throw new Error('Invalid cache entry');
+    seen.add(url);
+  }
+  return manifest;
+}
+self.addEventListener('install', event => event.waitUntil((async () => {
+  const manifest = await readManifest();
   const name = activeCache, cache = await caches.open(name);
   const complete = await cache.match(new URL('__release_identity__', self.registration.scope));
   if (complete && await complete.text() === name) return;
@@ -61,5 +75,38 @@ self.addEventListener('fetch', event => {
       if (stored) return stored;
     }
     return fetch(request); // unlisted responses are never added to the cache
+  })());
+});
+
+// Optional packs contain only entries bound to this release's manifest.
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'save-offline-pack' || !['stock', 'modlab'].includes(event.data.engine) ||
+      !event.source?.url?.startsWith(self.registration.scope)) return;
+  event.waitUntil((async () => {
+    const send = (type, detail = {}) => event.source.postMessage({ type, ...detail });
+    try {
+      const manifest = await readManifest(), cache = await caches.open(activeCache);
+      const entries = manifest.files.filter(f => f.onDemand === 'content' || f.onDemand === 'engine:' + event.data.engine);
+      const urls = entries.map(e => e.url);
+      if (!Array.isArray(event.data.urls) || JSON.stringify([...event.data.urls].sort()) !== JSON.stringify([...urls].sort())) throw new Error('Offline plan mismatch');
+      let next = 0, complete = 0, failure;
+      await Promise.allSettled(Array.from({ length: Math.min(8, entries.length) }, async () => {
+        try {
+          while (!failure && next < entries.length) {
+            const entry = entries[next++], url = localURL(entry.url);
+            if (!await cache.match(url)) {
+              const response = await fetch(url, { credentials: 'omit', redirect: 'error' });
+              if (!response.ok) throw new Error('Offline file unavailable');
+              const bytes = await response.clone().arrayBuffer();
+              if (bytes.byteLength !== entry.size || await digest(bytes) !== entry.sha256) throw new Error('Offline integrity check failed');
+              await cache.put(url, response);
+            }
+            send('pack-progress', { complete: ++complete, total: entries.length });
+          }
+        } catch (error) { failure ??= error; throw error; }
+      }));
+      if (failure) throw failure;
+      send('pack-ready');
+    } catch { send('pack-failed'); }
   })());
 });
