@@ -159,6 +159,37 @@ try {
   assert.equal(parse(offline.preferences.nativeOptions).options.soundVolume, selectedSoundVolume);
   observations.offlineReload = { actualGame: true, exactBasesAndFunds: true, nativeSaveSHA256: restored.sha256, soundVolume: selectedSoundVolume };
   await screenshot('13-offline-geoscape'); await quitCampaign();
+  // The host recovery list must survive a new page and allow explicit recovery
+  // without manually navigating the native Load Game menu.
+  await page.locator('#session-end-saves').click();
+  await expect(page.locator('#saved-slot')).toHaveValue('_quick_.asav');
+  await expect(page.locator('#saved-campaign')).toHaveValue('campaign-1');
+  await page.locator('#resume-copy').click();
+  await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
+  await expect(page.locator('#save-id')).toHaveValue(/^resume-/);
+  const continuationId = await page.locator('#save-id').inputValue();
+  await page.locator('#start-runtime').click();
+  await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
+  await expect.poll(async () => {
+    const report = await page.locator('#save-status').textContent();
+    await page.locator('#canvas').focus(); await page.keyboard.press('F5');
+    return report;
+  }, {timeout: 20000}).toContain('Saved in this browser');
+  const recovered = await exportedSave('13b-host-resumed-save');
+  assert.deepEqual(recovered.game.bases, restored.game.bases);
+  assert.deepEqual(recovered.game.funds, restored.game.funds);
+  const recovery = await diagnostics('13c-host-resume-receipt');
+  assert.equal(recovery.receipt.saveId, continuationId);
+  assert.deepEqual(recovery.receipt.resumeSelection, { path: '_quick_.asav', sha256: restored.sha256 });
+  await quitCampaign();
+  await page.locator('#saved-campaign').selectOption('campaign-1');
+  await expect(page.locator('#save-id')).toHaveValue('campaign-1');
+  await expect(page.locator('#saved-slot')).toHaveValue('_quick_.asav');
+  const original = await exportedSave('13d-original-preserved');
+  assert.equal(original.sha256, restored.sha256);
+  observations.hostResume = { explicitSelection: true, exactBasesAndFunds: true, originalPreserved: true,
+    resumeSelection: recovery.receipt.resumeSelection, continuationId };
+
 
   // The actual instrumented engine is a second compiled executable. Validate
   // and play it from the same offline project and native save namespace.
