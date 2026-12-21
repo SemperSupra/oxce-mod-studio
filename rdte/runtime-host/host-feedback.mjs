@@ -69,3 +69,20 @@ export function cedarHostOptions(observation, { job, profile, admittedRelease, a
   return { job, ...(profile ? { profile } : {}), host: [...observation.host],
     admittedRelease, admittedProfiles: [...admittedProfiles] };
 }
+
+// Probe a separate canvas before allocating the engine. A usable context is
+// necessary for this browser build, but does not guarantee engine startup.
+export function probeWebGL(document) {
+  let gl;
+  try {
+    gl = document.createElement('canvas').getContext('webgl');
+    if (!gl || gl.isContextLost()) return false;
+    const shader = gl.createShader(gl.VERTEX_SHADER);
+    if (!shader) return false;
+    gl.deleteShader(shader);
+    return !gl.isContextLost();
+  } catch { return false; }
+  finally {
+    try { gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
+  }
+}
