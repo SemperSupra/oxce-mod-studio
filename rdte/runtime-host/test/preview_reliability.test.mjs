@@ -102,8 +102,15 @@ test('corresponding-source naming and failed-persistence status are explicit', a
   assert.match(packager, /oxce-stock-corresponding-source\.tar\.gz/);
   assert.match(packager, /oxce-modlab-corresponding-source\.tar\.gz/);
   assert.match(packager, /\$\{downloadName\}/);
-  assert.match(app, /else if \(saveConflict \|\| preferenceConflict\)/);
-  assert.match(app, /Session ended with unsaved state/);
+  assert.match(app, /describeSessionEnd\(\{ mode, result, persistenceFailed, saveConflict, preferenceConflict \}\)/);
+  const { describeSessionEnd } = await import('../host-feedback.mjs');
+  const normal = { mode: 'play', result: { exitCode: 0, saves: [{ path: 'example.asav' }] } };
+  for (const reason of ['saveConflict', 'preferenceConflict', 'persistenceFailed']) {
+    const ended = describeSessionEnd({ ...normal, [reason]: true });
+    assert.equal(ended.kind, 'warning');
+    assert.match(ended.status, /Session ended with unsaved state/);
+    assert.doesNotMatch(ended.status, /saved games are kept/);
+  }
 });
 
 import { textKeySequence, specialKeySequence, dispatchGameKeys, bindTouchTextInput } from '../touch-text-input.mjs';
