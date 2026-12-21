@@ -57,3 +57,10 @@ test('graphics preflight rejects lost contexts and missing shaders', () => {
     getExtension: () => ({ loseContext() { released = true; } }) };
   assert.equal(probeWebGL(doc(gl)), true); assert.equal(released, true);
 });
+
+test('the browser launch keeps its software fallback when WebGL is unavailable', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = await readFile(new URL('./app.mjs', import.meta.url), 'utf8');
+  assert.match(app, /const graphicsAvailable = probeWebGL\(document\)/);
+  assert.doesNotMatch(app, /if \(!probeWebGL\(document\)\)/);
+});

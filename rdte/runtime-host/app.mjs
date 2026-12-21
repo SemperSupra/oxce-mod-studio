@@ -49,7 +49,12 @@ let pendingSync = Promise.resolve();
 let preferenceNamespace, preferenceHash = null, preferenceConflict = false;
 const output = [];
 
-function showError(error) { $('error').textContent = error?.message ?? String(error); $('error').hidden = false; }
+function showError(error) {
+  const message = error?.message ?? String(error);
+  $('error').textContent = /shaderSource|WebGLShader|WebGL.*context/i.test(message)
+    ? message + ' · Browser graphics could not start. Try another browser or an available native download.' : message;
+  $('error').hidden = false;
+}
 function clearError() { $('error').hidden = true; $('error').textContent = ''; }
 function status(text) { $('status').textContent = text; }
 function localURL(path, parent = base) {
@@ -210,7 +215,7 @@ async function prepare(engineId, requestedMode) {
     await requireLaunchBinding(launchIntent, snapshot, mode);
     await requireLaunchBinding(launchIntent, sourceManifest, mode);
     requireCurrentBuild(snapshot, build);
-    if (!probeWebGL(document)) throw new Error('This browser could not initialize WebGL graphics for this build. Try another browser or a supported native download.');
+    const graphicsAvailable = probeWebGL(document);
     selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
     output.length = 0; runtimeWarnings = 0; $('log').textContent = ''; $('runtime-alert').hidden = true; $('runtime-details').open = false;
     preferenceNamespace = `settings.${engineId}.${selectedSaveId}`; preferenceConflict = false;
@@ -218,7 +223,7 @@ async function prepare(engineId, requestedMode) {
     preferenceHash = preferencesFile?.sha256 ?? null;
     $('save-status').textContent = ''; $('start-runtime').hidden = true;
     $('runtime-title').textContent = engineId === 'stock' ? 'OXCE · play' : mode === 'validate' ? 'ModLab · validate' : 'ModLab · play & inspect';
-    status('Loading the engine and verifying this project’s build…');
+    status(graphicsAvailable ? 'Loading the engine and verifying this project’s build…' : 'WebGL is unavailable. Trying the browser rendering fallback…');
     const entry = release.engines.find(item => item.id === engineId);
     const engineBase = new URL('./', localURL(entry.manifest.url));
     const engine = await checkedJSON(entry.manifest);
