@@ -141,6 +141,44 @@ export class RepositoryWorkspace {
     if (!file) throw new Error(`Source file not found: ${name}`);
     return file.bytes.slice();
   }
+  // Apply a reviewed set in one store transaction. A concurrent edit rejects the
+  // entire import, preserving the previous working copy.
+  async writeFiles(input) {
+    if (!Array.isArray(input) || !input.length || input.length > MAX_FILES) throw new Error('Invalid import file count');
+    checkPaths(input);
+    let total = 0;
+    const prepared = [];
+    for (const entry of input) {
+      if (entry.expectedSha256 !== null && !SHA.test(entry.expectedSha256))
+        throw new Error('Expected prior source hash is required');
+      const bytes = copyBytes(entry.bytes); total += bytes.byteLength;
+      if (total > MAX_BYTES) throw new Error('Repository byte budget exceeded');
+      prepared.push({ path: sourcePath(entry.path), bytes, sha256: await sha256(bytes), expectedSha256: entry.expectedSha256 });
+    }
+    const updated = await this.store.updateSource(this.projectId, source => {
+      if (!source) throw new Error('Stored project not found');
+      const byPath = new Map(source.files.map(file => [file.path, file]));
+      for (const entry of prepared) if ((byPath.get(entry.path)?.sha256 ?? null) !== entry.expectedSha256)
+        throw new WorkspaceConflict('Source changed: ' + entry.path);
+      let changed = 0;
+      for (const entry of prepared) {
+        const file = byPath.get(entry.path);
+        if (file?.sha256 === entry.sha256) continue;
+        const base = file ?? source.deleted.find(x => x.path === entry.path);
+        byPath.set(entry.path, { path: entry.path, bytes: entry.bytes, sha256: entry.sha256,
+          baseSha256: base?.baseSha256 ?? null, baseBlobSha1: base?.baseBlobSha1 ?? null,
+          version: (file?.version ?? 0) + 1, modifiedAt: Math.max(Date.now(), (file?.modifiedAt ?? 0) + 1) });
+        changed++;
+      }
+      const files = [...byPath.values()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+      if (files.length > MAX_FILES || files.reduce((n, file) => n + file.bytes.byteLength, 0) > MAX_BYTES)
+        throw new Error('Repository budget exceeded');
+      checkPaths(files);
+      return changed ? { ...source, files, generation: source.generation + 1,
+        deleted: source.deleted.filter(x => !prepared.some(entry => entry.path === x.path)) } : source;
+    });
+    return { generation: updated.generation };
+  }
   async writeFile(name, value, { expectedSha256 } = {}) {
     sourcePath(name);
     if (expectedSha256 !== null && !SHA.test(expectedSha256)) throw new Error('Expected prior source hash is required; use null only for creation');
