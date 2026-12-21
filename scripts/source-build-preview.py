@@ -22,7 +22,7 @@ GAME_GATE = "PASS_RUNTIME_UNVERIFIED"
 STOCK_COMMIT = "668880bb756852f0734cfe92e438e400080a2f4d"
 MODLAB_COMMIT = "e9b79d6ebb76f1a14425f841736ffc874bd13baa"
 ADAPTER_BLOBS = {
-    "index.mjs": "6ad61a5db9341e68558b8727c0ced4a7ac117d29",
+    "index.mjs": "8df28e8af9be3574d177ba94956dec6fe76c6857",
     "indexeddb.mjs": "17210edbbdde0c268884f0c9cd90ecf6918ea7b3",
 }
 
