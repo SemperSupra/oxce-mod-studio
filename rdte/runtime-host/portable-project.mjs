@@ -1,0 +1,69 @@
+export const LIMITS = Object.freeze({ files: 2000, bytes: 32 * 1024 * 1024, bundle: 48 * 1024 * 1024 });
+const FORMAT = 'oxce-portable-project/v1';
+const encoder = new TextEncoder();
+export function safePath(path) {
+  if (typeof path !== 'string' || !path || path.length > 240 || /[\\\u0000-\u001f<>:"|?*]/.test(path))
+    throw new Error('Invalid relative file path');
+  const parts = path.split('/');
+  if (parts.some(p => !p || p === '.' || p === '..' || /[. ]$/.test(p) ||
+      /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(p)))
+    throw new Error('Unsafe or nonportable file path');
+  return path;
+}
+export async function digest(bytes) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
+}
+function encode(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(s);
+}
+function decode(s) {
+  if (typeof s !== 'string' || s.length > Math.ceil(LIMITS.bytes / 3) * 4 ||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(s))
+    throw new Error('Invalid base64 data');
+  const raw = atob(s);
+  const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
+  if (encode(bytes) !== s) throw new Error('Noncanonical base64 data');
+  return bytes;
+}
+export async function prepareFiles(input) {
+  if (!Array.isArray(input) || input.length > LIMITS.files) throw new Error('Too many files');
+  const seen = new Set(), result = []; let total = 0;
+  for (const file of input) {
+    const path = safePath(file.path), key = path.toLowerCase();
+    if (seen.has(key)) throw new Error('Duplicate file path: ' + path);
+    seen.add(key);
+    if (!(file.bytes instanceof Uint8Array)) throw new Error('Invalid file bytes');
+    total += file.bytes.length;
+    if (total > LIMITS.bytes) throw new Error('Local package exceeds 32 MiB');
+    const bytes = file.bytes.slice();
+    result.push({ path, bytes, sha256: await digest(bytes) });
+  }
+  return result.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+}
+export async function packProject(input) {
+  const files = await prepareFiles(input);
+  return JSON.stringify({ format: FORMAT, files: files.map(f => ({
+    path: f.path, size: f.bytes.length, sha256: f.sha256, base64: encode(f.bytes)
+  })) });
+}
+export async function unpackProject(json) {
+  if (typeof json !== 'string' || encoder.encode(json).length > LIMITS.bundle) throw new Error('Bundle exceeds size limit');
+  const bundle = JSON.parse(json);
+  if (bundle?.format !== FORMAT || !Array.isArray(bundle.files) || bundle.files.length > LIMITS.files)
+    throw new Error('Unsupported portable project');
+  let total = 0; const input = [];
+  for (const f of bundle.files) {
+    if (!f || !Number.isSafeInteger(f.size) || f.size < 0 || !/^[a-f0-9]{64}$/.test(f.sha256))
+      throw new Error('Invalid file metadata');
+    total += f.size;
+    if (total > LIMITS.bytes || typeof f.base64 !== 'string' || f.base64.length !== Math.ceil(f.size / 3) * 4)
+      throw new Error('Invalid file size');
+    const bytes = decode(f.base64);
+    if (bytes.length !== f.size || await digest(bytes) !== f.sha256) throw new Error('Integrity mismatch');
+    input.push({ path: f.path, bytes });
+  }
+  return prepareFiles(input);
+}
