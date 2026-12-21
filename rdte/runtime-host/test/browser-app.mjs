@@ -96,9 +96,14 @@ async function diagnostics(name) {
   const download = await wait, path = `${evidence}/${name}.json`; await download.saveAs(path);
   return JSON.parse(await readFile(path, 'utf8'));
 }
-async function quitCampaign() {
+async function quitCampaign(evidencePrefix = null) {
   await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
-  await clickNative(256, 210); await clickNative(126, 300); await clickNative(420, 312);
+  if (evidencePrefix) await screenshot(`${evidencePrefix}-pause`);
+  await clickNative(256, 210);
+  if (evidencePrefix) await screenshot(`${evidencePrefix}-abandon-confirmation`);
+  await clickNative(126, 300);
+  if (evidencePrefix) await screenshot(`${evidencePrefix}-main-menu`);
+  await clickNative(420, 312);
   await expect(page.locator('#status')).toContainText('Session ended.', { timeout: 20000 });
   await expect(page.locator('#session-end')).toBeVisible();
   await expect(page.locator('#session-end-title')).toHaveText('Game session ended');
@@ -170,18 +175,27 @@ try {
   const continuationId = await page.locator('#save-id').inputValue();
   await page.locator('#start-runtime').click();
   await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
-  await expect.poll(async () => {
-    const report = await page.locator('#save-status').textContent();
-    await page.locator('#canvas').focus(); await page.keyboard.press('F5');
-    return report;
-  }, {timeout: 20000}).toContain('Saved in this browser');
+  // -continue enters the native LoadGameState; wait for its startup log and
+  // allow its asynchronous load to settle before sending exactly one F5.
+  // Never send input from a polling assertion: an extra quick-save can drain
+  // the SDL event queue and consume the subsequent Escape (SaveGameState::think).
+  await expect(page.locator('#log')).toContainText('Loading last saved game', { timeout: 60000 });
+  await page.waitForTimeout(2500); // same native-settle interval as the offline replay
+  await expect(page.locator('#save-status')).toHaveText('');
+  await screenshot('13a-host-resumed-geoscape');
+  await page.locator('#canvas').focus(); await page.keyboard.press('F5');
+  await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
   const recovered = await exportedSave('13b-host-resumed-save');
+  assert.notEqual(recovered.sha256, restored.sha256, 'the resumed engine must create a fresh native save, not merely export the copied bytes');
   assert.deepEqual(recovered.game.bases, restored.game.bases);
   assert.deepEqual(recovered.game.funds, restored.game.funds);
   const recovery = await diagnostics('13c-host-resume-receipt');
   assert.equal(recovery.receipt.saveId, continuationId);
   assert.deepEqual(recovery.receipt.resumeSelection, { path: '_quick_.asav', sha256: restored.sha256 });
-  await quitCampaign();
+  await quitCampaign('13d-host-resume-quit');
+  const resumedEnd = await diagnostics('13e-host-resume-normal-exit');
+  assert.equal(resumedEnd.exitCode, 0); assert.equal(resumedEnd.error, null);
+  assert.equal(resumedEnd.receipt.saveId, continuationId);
   await page.locator('#saved-campaign').selectOption('campaign-1');
   await expect(page.locator('#save-id')).toHaveValue('campaign-1');
   await expect(page.locator('#saved-slot')).toHaveValue('_quick_.asav');
@@ -190,6 +204,373 @@ try {
   observations.hostResume = { explicitSelection: true, exactBasesAndFunds: true, originalPreserved: true,
     resumeSelection: recovery.receipt.resumeSelection, continuationId };
 
+
+  // Additional isolated actual-browser qualification lane. Two distinguishable
+  // slots use native F5 bytes, not rewritten YAML or invented game state.
+  // The earlier one comes from the already-tested native first save; the newer
+  // one comes from a second native campaign in this disposable context.
+  const fixtureId = 'multi-slot-fixture';
+  const olderSlot = 'older-native.asav', quickSlot = '_quick_.asav';
+  const fixtureCampaign = async (id) => {
+    await page.locator('#save-id').fill(id);
+    await page.locator('#save-id').dispatchEvent('change');
+  };
+  const savedRows = async (id, includeBytes = '') => page.evaluate(async ({ id, includeBytes }) => {
+    // Use the actual pinned adapter; additionally hash the actual read bytes.
+    const { openIndexedStore } = await import('./workspace/indexeddb.mjs');
+    const store = await openIndexedStore();
+    try {
+      const rows = (await store.listSaves(['signal-frontier'])).filter(({ key }) =>
+        key.length === 3 && key[0] === 'signal-frontier' &&
+        key[1].endsWith('.' + id) && /\.(?:a?sav)$/.test(key[2]));
+      const hashes = await Promise.all(rows.map(async ({ key, value }) => ({
+        key, name: key[2], sha256: value.sha256, version: value.version,
+        bytesDigest: Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', value.bytes)),
+          byte => byte.toString(16).padStart(2, '0')).join(''),
+        ...(includeBytes === key[2] ? { bytes: Array.from(value.bytes) } : {})
+      })));
+      return hashes.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    } finally { store.close(); }
+  }, { id, includeBytes });
+  const projectNativeKeys = async () => page.evaluate(async () => {
+    const { openIndexedStore } = await import('./workspace/indexeddb.mjs');
+    const store = await openIndexedStore();
+    try {
+      return (await store.listSaves(['signal-frontier'])).map(({ key }) => key)
+        .filter(key => key.length === 3 && /\.(?:a?sav)$/.test(key[2]))
+        .map(key => JSON.stringify(key)).sort();
+    } finally { store.close(); }
+  });
+  const verifyRows = rows => {
+    assert.ok(rows.every(row => row.sha256 === row.bytesDigest), 'Persisted slot bytes differ from metadata');
+    assert.equal(new Set(rows.map(row => row.key[1])).size, 1);
+  };
+  // No raw DB manipulation of ordinary campaign state. This test seam is
+  // restricted to one fictional slot; it intentionally omits BroadcastChannel
+  // notification so the stale-list race is deterministic rather than timed.
+  const replaceFixtureSlot = async (key, oldDigest, replacement, declaredDigest) => {
+    assert.equal(key[0], 'signal-frontier'); assert.ok(key[1].endsWith('.' + fixtureId));
+    assert.equal(key[2], olderSlot);
+    await page.evaluate(async ({ key, oldDigest, replacement, declaredDigest }) => {
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open('oxce-studio-working-copies-v1', 1);
+        req.onupgradeneeded = () => req.transaction.abort();
+        req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+      });
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction('saves', 'readwrite'), store = tx.objectStore('saves');
+          const get = store.get(key); let refusal;
+          get.onsuccess = () => {
+            try {
+              if (!get.result || get.result.sha256 !== oldDigest || !Number.isSafeInteger(get.result.version))
+                throw new Error('Unexpected fictional slot precondition');
+              store.put({ ...get.result, bytes: new Uint8Array(replacement), sha256: declaredDigest,
+                version: get.result.version + 1 }, key);
+            } catch (error) { refusal = error; tx.abort(); }
+          };
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(refusal ?? tx.error);
+          tx.onabort = () => reject(refusal ?? tx.error ?? new Error('Fixture transaction aborted'));
+        });
+      } finally { db.close(); }
+    }, { key, oldDigest, replacement: Array.from(replacement), declaredDigest });
+  };
+  // Avoid adding raw save or diagnostics files to evidence for this lane.
+  const inMemoryDiagnostics = async () => {
+    await page.locator('.diagnostics').evaluate(element => { element.open = true; });
+    const waiting = page.waitForEvent('download');
+    await page.locator('#export-diagnostics').click();
+    const received = await waiting;
+    try { return JSON.parse(await readFile(await received.path(), 'utf8')); }
+    finally { await received.delete(); }
+  };
+  const nativeF5 = async (id, { continuing = false } = {}) => {
+    // No repeated input: the actual native save routine drains the SDL queue.
+    // Both branches settle on the actual native load/base naming flow, then
+    // issue exactly one F5 and wait on passive, durable-store observations.
+    assert.ok(!(await savedRows(id)).some(row => row.name === quickSlot));
+    if (continuing) await expect(page.locator('#log')).toContainText('Loading last saved game', { timeout: 60000 });
+    await page.waitForTimeout(2500);
+    await expect(page.locator('#save-status')).toHaveText('');
+    await page.locator('#canvas').focus(); await page.keyboard.press('F5');
+    await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
+    await expect.poll(async () => (await savedRows(id)).some(row => row.name === quickSlot), { timeout: 20000 }).toBe(true);
+    const rows = await savedRows(id, quickSlot); verifyRows(rows);
+    const row = rows.find(row => row.name === quickSlot);
+    return { sha256: row.sha256, bytes: Buffer.from(row.bytes), game: campaign(Buffer.from(row.bytes)) };
+  };
+
+  await fixtureCampaign(fixtureId);
+  await expect(page.locator('#save-library-status')).toContainText('No saved games in this campaign.');
+  await expect(page.locator('#resume-copy')).toBeDisabled();
+  assert.deepEqual(await savedRows(fixtureId), []);
+  // The native import input must refuse an invalid file extension; no save added.
+  await page.locator('#import-save').setInputFiles({ name: 'fixture.invalid', mimeType: 'application/octet-stream', buffer: first.bytes });
+  await expect(page.locator('#error')).toContainText('Select a native .sav or .asav file.');
+  assert.deepEqual(await savedRows(fixtureId), []);
+  await expect(page.locator('#resume-copy')).toBeDisabled();
+
+  await prepare();
+  await clickNative(220, 200); await clickNative(320, 82); await clickNative(238, 344);
+  await clickNative(320, 205);
+  await page.locator('#text-keyboard-toggle').click();
+  await page.locator('#game-text').fill('Fixture Base');
+  await page.getByRole('button', { name: 'Send and Enter' }).click();
+  await expect(page.locator('#text-keyboard')).toBeHidden();
+  await page.waitForTimeout(1500);
+  const alternate = await nativeF5(fixtureId);
+  assert.equal(alternate.game.bases.length, 1);
+  assert.equal(alternate.game.bases[0].name, 'Fixture Base');
+  assert.notDeepEqual(alternate.game.bases, first.game.bases);
+  assert.notEqual(alternate.sha256, first.sha256);
+  await quitCampaign();
+  const alternateExit = await inMemoryDiagnostics(); assert.equal(alternateExit.exitCode, 0); assert.equal(alternateExit.error, null);
+  assert.equal(alternateExit.receipt.saveId, fixtureId);
+  await expect(page.locator('#save-library-status')).toContainText('1 saved game(s)');
+  await page.locator('#import-save').setInputFiles({ name: olderSlot, mimeType: 'application/octet-stream', buffer: first.bytes });
+  await expect(page.locator('#save-library-status')).toContainText('2 saved game(s)');
+  await expect(page.locator('#saved-slot')).toHaveValue(quickSlot);
+  const originalSlots = await savedRows(fixtureId); verifyRows(originalSlots);
+  assert.deepEqual(originalSlots.map(row => row.name), [quickSlot, olderSlot]);
+  assert.equal(originalSlots.find(row => row.name === quickSlot).sha256, alternate.sha256);
+  assert.equal(originalSlots.find(row => row.name === olderSlot).sha256, first.sha256);
+  const selectedKey = originalSlots.find(row => row.name === olderSlot).key;
+
+  // Exercise both changed metadata/digest and silently corrupt content cases.
+  // After each negative, the source is restored via the same isolated seam;
+  // the affirmative replay then proves that the restored two-slot fixture is
+  // unchanged across the host recovery copy and subsequent native play/save.
+  const sourceKeys = await projectNativeKeys();
+  const rejected = [];
+  for (const [label, declaredDigest] of [['stale', alternate.sha256], ['corrupt', first.sha256]]) {
+    await page.locator('#saved-slot').selectOption(olderSlot);
+    await expect(page.locator('#resume-copy')).toBeEnabled();
+    await replaceFixtureSlot(selectedKey, first.sha256, alternate.bytes, declaredDigest);
+    const altered = await savedRows(fixtureId), alteredSlot = altered.find(row => row.name === olderSlot);
+    assert.equal(alteredSlot.sha256, declaredDigest); assert.equal(alteredSlot.bytesDigest, alternate.sha256);
+    const requested = [];
+    const record = req => requested.push(new URL(req.url()).pathname);
+    page.on('request', record);
+    try {
+      await page.locator('#resume-copy').click();
+      await expect(page.locator('#error')).toContainText('The selected save changed or was corrupted');
+      await expect(page.locator('#start-runtime')).toBeHidden();
+      await expect(page.locator('#save-id')).toHaveValue(fixtureId);
+      await expect(page.locator('#game-stage')).toBeHidden();
+      await expect(page.locator('#resume-copy')).toBeEnabled();
+    } finally { page.off('request', record); }
+    assert.deepEqual(requested, [], `${label} selection requested new resources`);
+    assert.deepEqual(await projectNativeKeys(), sourceKeys, `${label} selection created a native save key`);
+    assert.deepEqual(await savedRows(fixtureId), altered, `${label} selection modified source`);
+    assert.deepEqual(await inMemoryDiagnostics(), alternateExit, `${label} selection changed last run evidence`);
+    await replaceFixtureSlot(selectedKey, declaredDigest, first.bytes, first.sha256);
+    await page.locator('#saved-campaign').dispatchEvent('change');
+    await expect(page.locator('#save-library-status')).toContainText('2 saved game(s)');
+    await expect(page.locator('#resume-copy')).toBeEnabled();
+    rejected.push({ case: label, engineRequests: requested.length, newNativeKeys: 0, priorRunUnchanged: true });
+  }
+  const restoredSlots = await savedRows(fixtureId); verifyRows(restoredSlots);
+  assert.deepEqual(restoredSlots.map(({ version, ...row }) => row), originalSlots.map(({ version, ...row }) => row));
+  // Explicitly select a nondefault, older native slot, not the current F5.
+  await page.locator('#saved-slot').selectOption(quickSlot);
+  await expect(page.locator('#saved-slot')).toHaveValue(quickSlot);
+  await page.locator('#saved-slot').selectOption(olderSlot);
+  await expect(page.locator('#saved-slot')).toHaveValue(olderSlot);
+  await page.locator('#resume-copy').click();
+  await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
+  await expect(page.locator('#save-id')).toHaveValue(/^resume-/);
+  const multiResumeId = await page.locator('#save-id').inputValue();
+  const copiedRows = await savedRows(multiResumeId); verifyRows(copiedRows);
+  assert.equal(copiedRows.length, 1);
+  assert.equal(copiedRows[0].name, olderSlot); assert.equal(copiedRows[0].sha256, first.sha256);
+  await page.locator('#start-runtime').click();
+  await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
+  const olderRecovery = await nativeF5(multiResumeId, { continuing: true });
+  assert.notEqual(olderRecovery.sha256, first.sha256, 'the selected older save must yield new native F5 bytes');
+  assert.deepEqual(olderRecovery.game.bases, first.game.bases);
+  assert.deepEqual(olderRecovery.game.funds, first.game.funds);
+  assert.notDeepEqual(olderRecovery.game.bases, alternate.game.bases);
+  const multiRecoveryReceipt = await inMemoryDiagnostics();
+  assert.equal(multiRecoveryReceipt.receipt.saveId, multiResumeId);
+  assert.deepEqual(multiRecoveryReceipt.receipt.resumeSelection, { path: olderSlot, sha256: first.sha256 });
+  await quitCampaign();
+  const multiEnd = await inMemoryDiagnostics();
+  assert.equal(multiEnd.exitCode, 0); assert.equal(multiEnd.error, null);
+  assert.equal(multiEnd.receipt.saveId, multiResumeId);
+  assert.deepEqual(await savedRows(fixtureId), restoredSlots, 'Successful recovery modified either original slot');
+  const continuedSlots = await savedRows(multiResumeId); verifyRows(continuedSlots);
+  assert.deepEqual(continuedSlots.map(row => row.name), [quickSlot, olderSlot]);
+  assert.equal(continuedSlots.find(row => row.name === olderSlot).sha256, first.sha256);
+  assert.equal(continuedSlots.find(row => row.name === quickSlot).sha256, olderRecovery.sha256);
+  observations.multiSlotRecovery = { olderSlot, defaultSlot: quickSlot, sourceSlotCount: 2,
+    olderDigest: first.sha256, currentDigest: alternate.sha256, distinctCampaigns: true,
+    explicitlySelected: true, isolatedMountedSlot: true, nativeF5Digest: olderRecovery.sha256,
+    exactSelectedBasesAndFunds: true, sourceSlotsUnchanged: true, nativeExit: multiEnd.exitCode, invalidExtensionRefused: true,
+    emptyCampaignResumeDisabled: true, rejected };
+  // Additional isolated A05 geoscape-only native named-save-and-leave lane.
+  // Exact stock coordinates previously exercised by the browser-engine smoke
+  // (51bb94cc5a7018ac5c2b5eb2172d2571fb1ee0b9), not synthetic file creation.
+  const a05Id = 'a05-safe', a05Name = 'a05-leave', a05Path = `${a05Name}.sav`;
+  const a05CancelName = 'a05-cancel';
+  const a05 = observations.safeNamedSave = { scope: 'ordinary nonironman idle geoscape',
+    qualification: 'IN_PROGRESS', tactical: 'NOT_RUN', ironman: 'NOT_RUN',
+    terminalCampaign: 'NOT_RUN', injectedWriteFailure: 'NOT_RUN', fullBrowserProcessRestart: 'NOT_RUN' };
+  // Meta-data and independently measured bytes must agree. Check the exact
+  // namespace from the real session receipt, not merely a suffix match.
+  const a05VerifyRows = (rows, receipt) => {
+    verifyRows(rows);
+    for (const row of rows) {
+      assert.deepEqual(row.key, [receipt.projectId, `${receipt.saveNamespace}.${receipt.saveId}`, row.name]);
+      assert.ok(Number.isSafeInteger(row.version) && row.version >= 1);
+    }
+  };
+  await fixtureCampaign(a05Id);
+  await expect(page.locator('#save-library-status')).toContainText('No saved games in this campaign.');
+  assert.deepEqual(await savedRows(a05Id), []);
+  await prepare();
+  await clickNative(220, 200); await clickNative(320, 82); await clickNative(238, 344);
+  await clickNative(320, 205);
+  await page.locator('#text-keyboard-toggle').click();
+  await page.locator('#game-text').fill('Save Base');
+  await page.getByRole('button', { name: 'Send and Enter' }).click();
+  await expect(page.locator('#text-keyboard')).toBeHidden();
+  // Native F5 is a deliberate earlier baseline, not a save-on-quit hook.
+  const a05Baseline = await nativeF5(a05Id);
+  assert.equal(a05Baseline.game.bases.length, 1);
+  assert.equal(a05Baseline.game.bases[0].name, 'Save Base');
+  assert.equal(a05Baseline.game.end, 0);
+  const a05BaselineDiag = await inMemoryDiagnostics();
+  assert.equal(a05BaselineDiag.receipt.saveId, a05Id);
+  assert.equal(a05BaselineDiag.receipt.engine.variant, 'stock');
+  assert.deepEqual(a05BaselineDiag.saves, [{ path: quickSlot, sha256: a05Baseline.sha256 }]);
+  const a05BaselineRows = await savedRows(a05Id); a05VerifyRows(a05BaselineRows, a05BaselineDiag.receipt);
+  assert.equal(a05BaselineRows.length, 1);
+  assert.equal(a05BaselineRows[0].name, quickSlot);
+  assert.equal(a05BaselineRows[0].sha256, a05Baseline.sha256);
+  a05.baselineDigest = a05Baseline.sha256;
+
+  // Open the normal native geoscape pause menu and use its Save Game button.
+  // Cancellation is before confirmation; never infer that an entered save can
+  // still be cancelled. Screens preserve the actual native UI if it differs.
+  await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
+  await screenshot('a05-01-pause');
+  await clickNative(256, 166); await screenshot('a05-02-save-list');
+  await clickNative(200, 92);
+  await page.locator('#text-keyboard-toggle').click();
+  await page.locator('#game-text').fill(a05CancelName);
+  await page.getByRole('button', { name: 'Send text', exact: true }).click();
+  await page.locator('#game-text-close').click();
+  await expect(page.locator('#text-keyboard')).toBeHidden();
+  await page.waitForTimeout(500); await screenshot('a05-03-cancel-before-commit');
+  // ListSaveState nonironman moves Cancel to x=180; 80x16 logical bounds,
+  // center 220,180, doubled for the 640x400 framebuffer (440,360).
+  await clickNative(440, 360); await screenshot('a05-04-cancelled-to-pause');
+  await page.waitForTimeout(4500); // two periodic capture opportunities; no input
+  assert.deepEqual(await savedRows(a05Id), a05BaselineRows, 'Cancelled native named save changed committed slots');
+  await expect(page.locator('#game-stage')).toBeVisible();
+  await expect(page.locator('#session-end')).toBeHidden();
+  const a05CancelledDiag = await inMemoryDiagnostics();
+  assert.equal(a05CancelledDiag.receipt.runId, a05BaselineDiag.receipt.runId);
+  assert.deepEqual(a05CancelledDiag.saves, a05BaselineDiag.saves);
+  a05.cancelBeforeConfirmation = { nativeFileAbsent: true, sourceSlotsUnchanged: true, sessionStillRunning: true };
+
+  // From the still-open pause menu, explicitly choose a *fresh* save row.
+  // Single text-and-Enter gesture; never repeat input inside a polling oracle.
+  await clickNative(256, 166); await screenshot('a05-05-save-list');
+  await clickNative(200, 92);
+  await page.locator('#text-keyboard-toggle').click();
+  await page.locator('#game-text').fill(a05Name);
+  await page.getByRole('button', { name: 'Send and Enter' }).click();
+  await expect(page.locator('#text-keyboard')).toBeHidden();
+  // The host's generic status may still describe the earlier quicksave. The
+  // pass predicate is a new committed named slot, not the pre-existing text.
+  await expect.poll(async () => (await savedRows(a05Id)).some(row => row.name === a05Path), { timeout: 20000 }).toBe(true);
+  await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
+  const a05SavedWithBytes = await savedRows(a05Id, a05Path); a05VerifyRows(a05SavedWithBytes, a05BaselineDiag.receipt);
+  const a05NamedRow = a05SavedWithBytes.find(row => row.name === a05Path);
+  const a05NamedBytes = Buffer.from(a05NamedRow.bytes);
+  assert.notEqual(a05NamedRow.sha256, a05Baseline.sha256);
+  const a05Docs = parseAllDocuments(a05NamedBytes.toString());
+  assert.equal(a05Docs.length, 2);
+  assert.equal(a05Docs[0].toJSON().name, a05Name);
+  const a05NamedGame = campaign(a05NamedBytes);
+  assert.equal(a05NamedGame.end, 0);
+  assert.deepEqual(a05NamedGame.bases, a05Baseline.game.bases);
+  assert.deepEqual(a05NamedGame.funds, a05Baseline.game.funds);
+  const a05SavedRows = a05SavedWithBytes.map(({ bytes, ...row }) => row);
+  assert.deepEqual(a05SavedRows.map(row => row.name), [quickSlot, a05Path]);
+  assert.deepEqual(a05SavedRows.find(row => row.name === quickSlot), a05BaselineRows[0]);
+  const a05NamedDiag = await inMemoryDiagnostics();
+  assert.equal(a05NamedDiag.receipt.runId, a05BaselineDiag.receipt.runId);
+  assert.deepEqual(a05NamedDiag.saves.map(row => row.path).sort(), [quickSlot, a05Path].sort());
+  assert.equal(a05NamedDiag.saves.find(row => row.path === a05Path).sha256, a05NamedRow.sha256);
+  assert.equal(a05NamedDiag.saves.find(row => row.path === quickSlot).sha256, a05Baseline.sha256);
+  assert.deepEqual(await savedRows(a05Id), a05SavedRows, 'New named row changed after committed readback');
+  a05.namedSave = { path: a05Path, sha256: a05NamedRow.sha256, version: a05NamedRow.version,
+    matchedNativeCapture: true, exactBaselineBasesAndFunds: true, baselineSlotUnchanged: true };
+  await screenshot('a05-06-after-committed-save');
+
+  // Only after verified persistence, use the ordinary native Abandon → Quit.
+  // SaveGameState drained input before returning from the named save, so wait
+  // on the committed digest, not a synthetic automatic save or quit sequence.
+  await quitCampaign();
+  const a05Exit = await inMemoryDiagnostics();
+  assert.equal(a05Exit.exitCode, 0); assert.equal(a05Exit.error, null);
+  assert.equal(a05Exit.receipt.runId, a05BaselineDiag.receipt.runId);
+  assert.equal(a05Exit.receipt.saveId, a05Id);
+  assert.equal(a05Exit.saves.find(row => row.path === a05Path).sha256, a05NamedRow.sha256);
+  assert.deepEqual(await savedRows(a05Id), a05SavedRows, 'Ordinary native exit changed committed slots');
+  await expect(page.locator('#session-end-saves')).toBeEnabled();
+  a05.normalExit = { exitCode: 0, terminalError: null, retainedOriginalRows: true };
+
+  // Fresh page and native runtime in the same offline browser context, not a
+  // full browser restart. Select the named slot explicitly, into a copy.
+  await expect.poll(async () => page.evaluate(() => navigator.serviceWorker.controller?.state ?? null)).toBe('activated');
+  await page.close(); await context.setOffline(true);
+  page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
+  await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.onLine), false);
+  assert.deepEqual(await savedRows(a05Id), a05SavedRows, 'Offline page did not recover exact committed rows');
+  await page.locator('#saved-campaign').selectOption(a05Id);
+  await expect(page.locator('#save-id')).toHaveValue(a05Id);
+  await page.locator('#saved-slot').selectOption(a05Path);
+  await expect(page.locator('#saved-slot')).toHaveValue(a05Path);
+  await page.locator('#resume-copy').click();
+  await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
+  await expect(page.locator('#save-id')).toHaveValue(/^resume-/);
+  const a05ResumeId = await page.locator('#save-id').inputValue();
+  const a05CopiedRows = await savedRows(a05ResumeId); verifyRows(a05CopiedRows);
+  assert.equal(a05CopiedRows.length, 1);
+  assert.equal(a05CopiedRows[0].name, a05Path); assert.equal(a05CopiedRows[0].sha256, a05NamedRow.sha256);
+  await page.locator('#start-runtime').click();
+  await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
+  // Legal subsequent native quicksave in the new stable loaded campaign;
+  // this is not part of save-and-leave and is not sent by a polling loop.
+  const a05Recovered = await nativeF5(a05ResumeId, { continuing: true });
+  assert.notEqual(a05Recovered.sha256, a05NamedRow.sha256);
+  assert.deepEqual(a05Recovered.game.bases, a05NamedGame.bases);
+  assert.deepEqual(a05Recovered.game.funds, a05NamedGame.funds);
+  const a05RecoveredDiag = await inMemoryDiagnostics();
+  assert.equal(a05RecoveredDiag.receipt.saveId, a05ResumeId);
+  assert.deepEqual(a05RecoveredDiag.receipt.resumeSelection, { path: a05Path, sha256: a05NamedRow.sha256 });
+  await quitCampaign();
+  const a05RecoveredExit = await inMemoryDiagnostics();
+  assert.equal(a05RecoveredExit.exitCode, 0); assert.equal(a05RecoveredExit.error, null);
+  assert.equal(a05RecoveredExit.receipt.saveId, a05ResumeId);
+  assert.deepEqual(await savedRows(a05Id), a05SavedRows, 'Named continuation modified either original slot');
+  const a05ContinuedRows = await savedRows(a05ResumeId); a05VerifyRows(a05ContinuedRows, a05RecoveredDiag.receipt);
+  assert.deepEqual(a05ContinuedRows.map(row => row.name), [quickSlot, a05Path]);
+  assert.equal(a05ContinuedRows.find(row => row.name === a05Path).sha256, a05NamedRow.sha256);
+  assert.equal(a05ContinuedRows.find(row => row.name === quickSlot).sha256, a05Recovered.sha256);
+  a05.namedResume = { explicitSelection: a05RecoveredDiag.receipt.resumeSelection, continuationId: a05ResumeId,
+    newPageOffline: true, isolatedMountedSlot: true, exactNamedBasesAndFunds: true,
+    freshNativeQuickDigest: a05Recovered.sha256, originalSlotsUnchanged: true, nativeExit: 0 };
+  a05.qualification = 'PASS';
+  // Return to the original campaign for the unchanged ModLab qualification.
+  await page.locator('#saved-campaign').selectOption('campaign-1');
+  await expect(page.locator('#save-id')).toHaveValue('campaign-1');
+  await expect(page.locator('#saved-slot')).toHaveValue(quickSlot);
 
   // The actual instrumented engine is a second compiled executable. Validate
   // and play it from the same offline project and native save namespace.

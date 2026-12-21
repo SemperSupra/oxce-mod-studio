@@ -1,0 +1,78 @@
+name: A05 bounded same-stage named-save-and-leave replay (never deploy)
+
+# Isolated test-only branch; no PR required to acquire this witness.
+# Full source-build gate still runs for a candidate PR; this job cannot promote.
+on:
+  push:
+    branches: ['rdte/a05-named-save-bounded-20261221']
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  replay:
+    if: github.repository == 'SemperSupra/oxce-mod-studio'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Require only test corrections relative to the stage's exact source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = bbd8fa51884c259805b5c7003d7076aa86113c79
+          git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes.txt"
+          printf '%s\n' '.github/workflows/a05-named-save-replay.yml' 'rdte/pages-preview/test-transform.py' 'rdte/pages-preview/transform.py' 'rdte/runtime-host/test/browser-app.mjs' | sort > "$RUNNER_TEMP/expected-changes.txt"
+          diff -u "$RUNNER_TEMP/expected-changes.txt" "$RUNNER_TEMP/actual-changes.txt"
+          # Prove qualified A03+A04 survive removing additive A05.
+          python3 rdte/pages-preview/test-transform.py
+          test "$(git hash-object rdte/runtime-host/test/browser-app.mjs)" = 109c200cd57b98ca742ead03aa1f6fd63c5b116f
+      - name: Retrieve exact pre-existing public stage, verify immutable ZIP and inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/replay-evidence" "$RUNNER_TEMP/pages-stage"
+          api="repos/SemperSupra/oxce-mod-studio/actions/artifacts/17435593234"
+          gh api "$api" > "$RUNNER_TEMP/replay-evidence/stage-artifact.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          d=json.loads((Path(os.environ['RUNNER_TEMP'])/'replay-evidence/stage-artifact.json').read_text())
+          want={'id':17435593234,'name':'source-built-preview-stage-NOT-DEPLOYED','expired':False,'digest':'sha256:eae210873a02da87500db523f5e9a14d6d572ce8cfa51016d4eeb532d142ec1a'}
+          for k,v in want.items():
+              if d.get(k)!=v: raise SystemExit(f'Stage metadata mismatch: {k}')
+          w=d.get('workflow_run',{})
+          if w.get('id')!=50792343070 or w.get('head_sha')!='bbd8fa51884c259805b5c7003d7076aa86113c79': raise SystemExit('Stage run or source mismatch')
+          PY
+          gh api "$api/zip" > "$RUNNER_TEMP/stage.zip"
+          echo 'eae210873a02da87500db523f5e9a14d6d572ce8cfa51016d4eeb532d142ec1a  '"$RUNNER_TEMP/stage.zip" | sha256sum -c -
+          unzip -tq "$RUNNER_TEMP/stage.zip"
+          unzip -q "$RUNNER_TEMP/stage.zip" -d "$RUNNER_TEMP/pages-stage"
+          python3 -O rdte/pages-preview/stage.py verify "$RUNNER_TEMP/pages-stage"
+          printf '%s\n' 'stage_run=50792343070' 'stage_commit=bbd8fa51884c259805b5c7003d7076aa86113c79' "test_commit=$GITHUB_SHA" "test_blob=$(git hash-object rdte/runtime-host/test/browser-app.mjs)" > "$RUNNER_TEMP/replay-evidence/replay-identity.txt"
+      - name: Full A03+A04 and additive A05 actual Chromium oracle against exact stage bytes
+        env:
+          PWA_DIRECTORY: ${{ runner.temp }}/pages-stage/preview
+          EVIDENCE_DIR: ${{ runner.temp }}/replay-evidence/pages-evidence
+          PWA_BROWSER: chromium
+          PWA_PATH_PREFIX: /oxce-mod-studio/preview/
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          npx playwright install --with-deps chromium
+          python3 rdte/pages-preview/transform.py rdte/runtime-host/test/browser-app.mjs
+          node rdte/runtime-host/test/browser-pages-path-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: a05-same-stage-named-save-evidence-NOT-DEPLOYED
+          path: ${{ runner.temp }}/replay-evidence/
+          retention-days: 30
+          if-no-files-found: warn
