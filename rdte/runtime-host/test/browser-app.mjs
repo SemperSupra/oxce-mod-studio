@@ -198,6 +198,42 @@ try {
     previousDiagnosticRun: retained.receipt.runId, previousDiagnosticsUnchanged: true,
     saveSHA256: retainedSave.sha256, saveUnchanged: true, newRuntimeStarted: false };
   await screenshot('19-edited-source-refused');
+  // Touch emulation exercises the compiled widget's focus signal and the
+  // browser text bridge without using a physical keyboard for name entry.
+  if (browser.browserType().name() === 'chromium') {
+  const touchContext = await browser.newContext({ viewport:{width:900,height:900}, isMobile:true, hasTouch:true });
+  try {
+    const mobile = await touchContext.newPage();
+    mobile.on('pageerror', error => errors.push(String(error)));
+    await mobile.goto(url);
+    await mobile.locator('#prepare-stock').click();
+    await mobile.locator('#start-runtime').waitFor({state:'visible', timeout:90000});
+    await mobile.locator('#start-runtime').click();
+    await expect(mobile.locator('#log')).toContainText('OpenXcom started successfully!', {timeout:60000});
+    async function tap(x, y) {
+      const canvas = mobile.locator('#canvas');
+      await canvas.scrollIntoViewIfNeeded();
+      const box = await canvas.boundingBox();
+      await mobile.touchscreen.tap(box.x + x * box.width / 640, box.y + y * box.height / 400);
+      await mobile.waitForTimeout(1000);
+    }
+    await tap(220,200); await tap(320,82); await tap(238,344); await tap(320,205);
+    await expect(mobile.locator('#text-keyboard')).toBeVisible({timeout:15000});
+    await mobile.locator('#game-text').fill('Touch Base');
+    await mobile.getByRole('button', {name:'Send and Enter'}).click();
+    await expect(mobile.locator('#text-keyboard')).toBeHidden();
+    // F5 is used only by the test oracle to inspect the generated save.
+    await mobile.locator('#canvas').focus(); await mobile.keyboard.press('F5');
+    await expect(mobile.locator('#save-status')).toContainText('Saved in this browser', {timeout:15000});
+    const pending = mobile.waitForEvent('download'); await mobile.locator('#export-saves').click();
+    const download = await pending, path = `${evidence}/touch-native-save.asav`;
+    await download.saveAs(path);
+    const saved = campaign(await readFile(path));
+    assert.equal(saved.bases[0].name, 'Touch Base');
+    observations.touchText = { automaticFocus: true, input: 'native HTML text field', savedName: saved.bases[0].name,
+      environment:'Chromium mobile emulation', physicalDevice:'NOT_RUN' };
+  } finally { await touchContext.close(); }
+  } else observations.touchText = { automaticFocus:'NOT_RUN', reason:'Mobile emulation requires Chromium' };
   assert.deepEqual(errors, []); observations.result = 'PASS';
 } catch (error) {
   observations.result = 'FAIL'; observations.error = String(error); process.exitCode = 1;

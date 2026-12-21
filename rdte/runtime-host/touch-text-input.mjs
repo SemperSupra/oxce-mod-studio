@@ -25,6 +25,16 @@ const special = {
   Enter: { code: 'Enter', keyCode: 13 },
   Backspace: { code: 'Backspace', keyCode: 8 },
   Escape: { code: 'Escape', keyCode: 27 },
+  ArrowLeft: { code: 'ArrowLeft', keyCode: 37 },
+  ArrowUp: { code: 'ArrowUp', keyCode: 38 },
+  ArrowRight: { code: 'ArrowRight', keyCode: 39 },
+  ArrowDown: { code: 'ArrowDown', keyCode: 40 },
+  Tab: { code: 'Tab', keyCode: 9 },
+  Home: { code: 'Home', keyCode: 36 },
+  End: { code: 'End', keyCode: 35 },
+  Delete: { code: 'Delete', keyCode: 46 },
+  PageUp: { code: 'PageUp', keyCode: 33 },
+  PageDown: { code: 'PageDown', keyCode: 34 },
 };
 
 export function textKeySequence(text) {
@@ -55,25 +65,44 @@ export function dispatchGameKeys(canvas, sequence, Keyboard = KeyboardEvent) {
   }
 }
 
-export function bindTouchTextInput(document, send = sequence => dispatchGameKeys(document.getElementById('canvas'), sequence)) {
+export function bindTouchTextInput(document, send = sequence => dispatchGameKeys(document.getElementById('canvas'), sequence),
+    { autoOpen = () => false } = {}) {
   const get = id => document.getElementById(id);
   const toggle = get('text-keyboard-toggle'), panel = get('text-keyboard'),
     input = get('game-text'), form = get('game-text-form'), error = get('game-text-error');
-  let available = false;
+  let available = false, active = null, initial = '', automatic = false;
   const focus = () => input.focus();
   function close() {
     panel.hidden = true; toggle.setAttribute('aria-expanded', 'false');
-    error.textContent = '';
+    error.textContent = ''; automatic = false; initial = '';
+  }
+  function open(auto = false) {
+    if (!available) return;
+    if (!panel.hidden && !auto) { focus(); return; }
+    automatic = auto; panel.hidden = false; toggle.setAttribute('aria-expanded', 'true');
+    initial = active?.value ?? ''; input.value = initial;
+    input.inputMode = active?.constraint === 1 ? 'numeric' : active?.constraint === 2 ? 'text' : 'text';
+    focus();
   }
   function setAvailable(value) {
     available = !!value; toggle.hidden = !available;
-    if (!available) { close(); input.value = ''; }
+    if (!available) { close(); active = null; input.value = ''; }
   }
   function flush() {
     try {
-      const sequence = textKeySequence(input.value);
+      let sequence;
+      if (active) {
+        if (input.value === initial) return true;
+        // Validate before sending any destructive editing keys.
+        const typed = textKeySequence(input.value);
+        sequence = [...specialKeySequence('End')];
+        for (let n = 0; n < [...initial].length; n++) sequence.push(...specialKeySequence('Backspace'));
+        sequence.push(...typed);
+        initial = input.value; active.value = initial;
+      } else sequence = textKeySequence(input.value);
       if (sequence.length) send(sequence);
-      input.value = ''; error.textContent = ''; return true;
+      if (!active) input.value = '';
+      error.textContent = ''; return true;
     } catch (e) { error.textContent = e.message; return false; }
   }
   function key(name) {
@@ -83,7 +112,18 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
   toggle.addEventListener('click', () => {
     if (!available) return;
     if (!panel.hidden) { close(); return; }
-    panel.hidden = false; toggle.setAttribute('aria-expanded', 'true'); focus();
+    open();
+  });
+  document.defaultView?.addEventListener('oxce-text-focus', event => {
+    const detail = event.detail;
+    if (!available || !detail || typeof detail.id !== 'number') return;
+    if (detail.focused) {
+      active = { id:detail.id, value:String(detail.value ?? ''), constraint:detail.constraint };
+      if (autoOpen()) open(true);
+    } else if (active?.id === detail.id) {
+      active = null;
+      if (automatic) { close(); input.value = ''; }
+    }
   });
   // SDL listens on window. Do not send the native input's own keyboard
   // events to it as well as the explicitly forwarded events.
@@ -97,5 +137,39 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
   get('game-text-escape').addEventListener('click', () => key('Escape'));
   get('game-text-close').addEventListener('click', () => { close(); get('canvas').focus(); });
   setAvailable(false);
-  return { setAvailable };
+  const letters = get('game-virtual-letters'), lettersToggle = get('game-letters-toggle');
+  lettersToggle?.addEventListener('click', () => {
+    letters.hidden = !letters.hidden; lettersToggle.setAttribute('aria-expanded', String(!letters.hidden));
+  });
+  if (letters) {
+    let shifted = false;
+    const render = () => {
+      letters.replaceChildren();
+      for (const row of ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm']) {
+        const line = document.createElement('div'); line.className = 'virtual-letter-row';
+        for (const char of row) {
+          const button = document.createElement('button'); button.type = 'button';
+          button.textContent = shifted ? char.toUpperCase() : char;
+          button.addEventListener('click', () => {
+            const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
+            input.setRangeText(button.textContent, start, end, 'end'); focus();
+          });
+          line.append(button);
+        }
+        letters.append(line);
+      }
+      const shift = document.createElement('button'); shift.type = 'button'; shift.textContent = shifted ? 'Lowercase' : 'Uppercase';
+      shift.addEventListener('click', () => { shifted = !shifted; render(); }); letters.append(shift);
+      const space = document.createElement('button'); space.type = 'button'; space.textContent = 'Space';
+      space.addEventListener('click', () => {
+        const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
+        input.setRangeText(' ', start, end, 'end'); focus();
+      }); letters.append(space);
+    };
+    render();
+  }
+  return { setAvailable, open:() => open(), isOpen:() => !panel.hidden,
+    submit:() => { if (available && flush()) { send(specialKeySequence('Enter')); close(); get('canvas').focus(); } },
+    cancel:() => { close(); get('canvas').focus(); },
+    sendKey:name => { if (available) send(specialKeySequence(name)); } };
 }

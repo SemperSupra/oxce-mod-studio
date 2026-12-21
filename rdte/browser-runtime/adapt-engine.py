@@ -7,6 +7,7 @@ variant=sys.argv[3] if len(sys.argv)>3 else 'stock'
 assert variant in ('stock','modlab')
 expected={'CMakeLists.txt':'31faa5c79397e42fcc9aa5dc8ce97ee7b102e2c2',
  'src/CMakeLists.txt':'839f80345d3f082f68ca1f5fed2a19ece6871d2c',
+ 'src/Interface/TextEdit.cpp':'8d2201ed134d8e48648db4be1a117478cbc08527',
  'src/Engine/CrossPlatform.cpp':'bea3b31f0f7e96f4ce65fa84850b21d14bd910b0'}
 if variant=='modlab':expected['src/CMakeLists.txt']='919378320a188def103045936327cfdae6e72754'
 receipt={'upstream':'MeridianOXC/OpenXcom@668880bb756852f0734cfe92e438e400080a2f4d','variant':variant,'files':[],'platformAdapterGameplayChanges':False}
@@ -36,6 +37,46 @@ if(EMSCRIPTEN)
   target_link_options(openxcom PRIVATE [=[-sEXPORTED_RUNTIME_METHODS=["FS","callMain","ENV"]]=])
 endif()
 ''',1)
+ elif path=='src/Interface/TextEdit.cpp':
+  # Browser-only focus notification. Native builds retain their original code.
+  anchor='#include "TextEdit.h"'
+  assert text.count(anchor)==1
+  text=text.replace(anchor,anchor+'\n#ifdef __EMSCRIPTEN__\n#include <emscripten.h>\n#endif',1)
+  anchor='namespace OpenXcom\n{'
+  assert text.count(anchor)==1
+  text=text.replace(anchor,anchor+'''
+#ifdef __EMSCRIPTEN__
+static void browserTextFocus(const TextEdit *edit, bool focused, size_t length, int constraint, const char *value)
+{
+  EM_ASM({
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('oxce-text-focus', {
+      detail: { id: $0, focused: !!$1, length: $2, constraint: $3, value: UTF8ToString($4) }
+    }));
+  }, edit, focused, length, constraint, value);
+}
+#else
+static int browserKeyboardMode() { return Options::keyboardMode; }
+#endif
+''',1)
+  anchor='\t\tInteractiveSurface::setFocus(focus);'
+  assert text.count(anchor)==1
+  text=text.replace(anchor,anchor+'''
+#ifdef __EMSCRIPTEN__
+    const std::string browserValue = focus ? getText() : std::string();
+    browserTextFocus(this, focus, _value.length(), (int)_textEditConstraint, browserValue.c_str());
+#endif''',1)
+  anchor='TextEdit::~TextEdit()\n{'
+  assert text.count(anchor)==1
+  text=text.replace(anchor,anchor+'''
+#ifdef __EMSCRIPTEN__
+  if (_isFocused) browserTextFocus(this, false, 0, 0, "");
+#endif''',1)
+  # The browser provides a keyboard even on touch-only hosts.
+  text=text.replace('Options::keyboardMode', 'browserKeyboardMode()')
+  text=text.replace('return browserKeyboardMode();', 'return Options::keyboardMode;', 1)
+  text=text.replace('#ifdef __EMSCRIPTEN__\nstatic void browserTextFocus', '''#ifdef __EMSCRIPTEN__
+static int browserKeyboardMode() { return KEYBOARD_ON; }
+static void browserTextFocus''',1)
  else:
   assert text.count('#ifndef __CYGWIN__\n#include <execinfo.h>')==1
   text=text.replace('#ifndef __CYGWIN__\n#include <execinfo.h>','#if !defined(__CYGWIN__) && !defined(__EMSCRIPTEN__)\n#include <execinfo.h>',1)

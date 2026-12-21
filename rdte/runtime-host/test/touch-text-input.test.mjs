@@ -15,8 +15,11 @@ function fixture() {
     fire(type, event = {}) { this.listeners[type]?.(event); }
   }]));
   const sent = [];
-  const controls = bindTouchTextInput({ getElementById: id => elements[id] }, sequence => sent.push(sequence));
-  return { elements, controls, sent };
+  const events = {};
+  const view = { addEventListener(type, fn) { events[type] = fn; } };
+  const controls = bindTouchTextInput({ getElementById: id => elements[id], defaultView:view },
+    sequence => sent.push(sequence), { autoOpen:() => true });
+  return { elements, controls, sent, events };
 }
 
 test('touch text entry opens only during play and submits once', () => {
@@ -66,5 +69,31 @@ test('native input events stay in the panel and special keys flush pending text'
   e['game-text-escape'].fire('click');
   assert.deepEqual(sent, [textKeySequence('A'), specialKeySequence('Backspace'), specialKeySequence('Escape')]);
   assert.throws(() => textKeySequence('x'.repeat(129)));
-  assert.throws(() => specialKeySequence('Tab'));
+  assert.throws(() => specialKeySequence('F24'));
+});
+
+test('engine focus opens the text field and replaces its prior value before Enter', () => {
+  const { elements:e, controls, sent, events } = fixture();
+  controls.setAvailable(true);
+  events['oxce-text-focus']({ detail:{ id:7, focused:true, value:'Old', constraint:0 } });
+  assert.equal(e['text-keyboard'].hidden, false);
+  assert.equal(e['game-text'].value, 'Old');
+  e['game-text'].value = 'New';
+  e['game-text-form'].fire('submit', { preventDefault() {} });
+  assert.deepEqual(sent[0], [...specialKeySequence('End'),
+    ...Array.from({length:3}, () => specialKeySequence('Backspace')).flat(), ...textKeySequence('New')]);
+  assert.deepEqual(sent[1], specialKeySequence('Enter'));
+  events['oxce-text-focus']({ detail:{ id:7, focused:false } });
+  assert.equal(e['text-keyboard'].hidden, true);
+});
+test('stale blur does not close a newer field and invalid input sends nothing', () => {
+  const { elements:e, controls, sent, events } = fixture();
+  controls.setAvailable(true);
+  events['oxce-text-focus']({ detail:{ id:1, focused:true, value:'A' } });
+  events['oxce-text-focus']({ detail:{ id:2, focused:true, value:'B' } });
+  events['oxce-text-focus']({ detail:{ id:1, focused:false } });
+  assert.equal(e['text-keyboard'].hidden, false);
+  e['game-text'].value = '🛰';
+  e['game-text-send'].fire('click');
+  assert.equal(sent.length, 0);
 });

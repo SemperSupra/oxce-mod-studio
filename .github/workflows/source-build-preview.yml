@@ -78,7 +78,7 @@ jobs:
       - name: Unit contracts (runtime host, service worker, staging boundaries)
         run: |
           set -euo pipefail
-          node --test rdte/runtime-host/test/runtime-host.test.mjs rdte/runtime-host/test/preview_reliability.test.mjs rdte/runtime-host/host-feedback.test.mjs rdte/runtime-host/test/touch-text-input.test.mjs
+          node --test rdte/runtime-host/test/runtime-host.test.mjs rdte/runtime-host/test/preview_reliability.test.mjs rdte/runtime-host/host-feedback.test.mjs rdte/runtime-host/test/touch-text-input.test.mjs rdte/runtime-host/test/game-input-controls.test.mjs
           python3 rdte/pages-preview/probe.py
           python3 scripts/test-preview-promotion.py
           python3 scripts/source-build-preview.py adapter rdte/studio-git-transport/src
