@@ -70,7 +70,7 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
   const get = id => document.getElementById(id);
   const toggle = get('text-keyboard-toggle'), panel = get('text-keyboard'),
     input = get('game-text'), form = get('game-text-form'), error = get('game-text-error');
-  let available = false, active = null, automatic = false, sending = false, generation = 0;
+  let available = false, active = null, automatic = false, sending = false, generation = 0, edited = false;
   const focus = () => input.focus();
   function close() {
     generation++;
@@ -81,7 +81,7 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
     if (!available) return;
     if (!panel.hidden && !auto) { focus(); return; }
     automatic = auto; panel.hidden = false; toggle.setAttribute('aria-expanded', 'true');
-    input.value = active?.value ?? ''; input.inputMode = 'text';
+    input.value = active?.value ?? ''; input.inputMode = 'text'; edited = false;
     const sendButton = get('game-text-send'), submitButton = get('game-text-submit');
     if (sendButton) sendButton.textContent = active ? 'Replace text' : 'Send text';
     if (submitButton) submitButton.textContent = active ? 'Replace and Enter' : 'Send and Enter';
@@ -104,7 +104,7 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
       const typed = textKeySequence(value); // Validate before clearing anything.
       if (active) {
         const id = active.id;
-        if (active.committed === value || !value) return true;
+        if (active.committed === value || (!value && !edited)) return true;
         // SDL has no widget value. An explicit send replaces up to 256
         // characters in small batches to avoid overflowing the SDL queue.
         send(specialKeySequence('End'));
@@ -154,6 +154,7 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
   // SDL listens on window. Do not send the native input's own keyboard
   // events to it as well as the explicitly forwarded events.
   for (const type of ['keydown', 'keypress', 'keyup']) panel.addEventListener(type, e => e.stopPropagation());
+  input.addEventListener('input', () => { edited = true; });
   async function submit() {
     if (available && await flush()) { send(specialKeySequence('Enter')); close(); get('canvas').focus(); }
   }
@@ -162,7 +163,7 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
     void submit();
   });
   get('game-text-send').addEventListener('click', async () => {
-    if (available && await flush()) { input.value = ''; focus(); }
+    if (available && await flush()) { input.value = ''; edited = false; focus(); }
   });
   get('game-text-backspace').addEventListener('click', () => key('Backspace'));
   get('game-text-escape').addEventListener('click', () => key('Escape'));
@@ -183,7 +184,7 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
           button.textContent = shifted ? char.toUpperCase() : char;
           button.addEventListener('click', () => {
             const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
-            input.setRangeText(button.textContent, start, end, 'end'); focus();
+            input.setRangeText(button.textContent, start, end, 'end'); edited = true; focus();
           });
           line.append(button);
         }
@@ -194,7 +195,7 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
       const space = document.createElement('button'); space.type = 'button'; space.textContent = 'Space';
       space.addEventListener('click', () => {
         const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
-        input.setRangeText(' ', start, end, 'end'); focus();
+        input.setRangeText(' ', start, end, 'end'); edited = true; focus();
       }); letters.append(space);
     };
     render();
