@@ -86,3 +86,39 @@ export function probeWebGL(document) {
     try { gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
   }
 }
+
+// Presentation is derived from the engine's actual terminal result, not a
+// frozen frame or an inferred campaign victory/defeat.
+export function describeSessionEnd({ mode, result, persistenceFailed = false, saveConflict = false, preferenceConflict = false }) {
+  const failed = !!(result.error || result.exitCode !== 0 || result.traceError);
+  const unsaved = persistenceFailed || saveConflict || preferenceConflict;
+  if (failed) return { kind: 'error', title: mode === 'validate' ? 'Validation stopped' : 'Game stopped',
+    detail: 'The engine did not finish normally. Review the error and export any available saves or diagnostics before trying again.',
+    status: 'This run needs attention. Any captured saves and diagnostics remain available.' };
+  if (unsaved) return { kind: 'warning', title: 'Session ended — save attention needed',
+    detail: 'Some saves or settings may not be stored. Export your available saves or diagnostics before starting another session.',
+    status: 'Session ended with unsaved state. Export your saved games or diagnostics before starting another session.' };
+  if (mode === 'validate') return { kind: 'success', title: 'Validation complete',
+    detail: 'The engine loaded the project successfully. Review the diagnostics or return to the workshop.',
+    status: 'Validation complete. The engine loaded the project successfully.' };
+  const saved = Array.isArray(result.saves) && result.saves.length > 0;
+  return { kind: 'success', title: 'Game session ended',
+    detail: saved ? 'Your captured saved games are kept in this browser. You can reopen a saved campaign from the game menu.' :
+      'No saved game was captured in this session. You can start another game from the workshop.',
+    status: saved ? 'Session ended. Your saved games are kept in this browser.' : 'Session ended. No saved game was captured.' };
+}
+
+// Track actual engine drawing dimensions without resizing its backing buffer.
+// CSS fits that aspect to the available viewport, including orientation changes.
+export function bindGameViewport(canvas, stage, Observer = globalThis.MutationObserver) {
+  function refresh() {
+    const w = canvas.width, h = canvas.height;
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return false;
+    stage.style.setProperty('--game-aspect', String(w / h));
+    return true;
+  }
+  refresh();
+  const observer = Observer ? new Observer(refresh) : null;
+  observer?.observe(canvas, { attributes: true, attributeFilter: ['width', 'height'] });
+  return { refresh, disconnect() { observer?.disconnect(); } };
+}

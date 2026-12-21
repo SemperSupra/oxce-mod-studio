@@ -59,6 +59,28 @@ async function prepare(engine = 'stock') {
   await page.locator('#start-runtime').click();
   await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
   await page.waitForTimeout(1500);
+  if (engine === 'stock' && !observations.viewportFit) {
+    const original = page.viewportSize();
+    const measurements = [];
+    // Rotate the rendered browser viewport, not the native framebuffer.
+    for (const viewport of [{ width:390, height:844 }, { width:844, height:390 }, original]) {
+      await page.setViewportSize(viewport);
+      await expect.poll(async () => page.locator('#canvas').evaluate(canvas => {
+        const rect = canvas.getBoundingClientRect();
+        return Math.abs(rect.width / rect.height - canvas.width / canvas.height);
+      })).toBeLessThan(0.03);
+      const measured = await page.locator('#canvas').evaluate(canvas => ({
+        width: canvas.width, height: canvas.height, renderedWidth: canvas.getBoundingClientRect().width,
+        renderedHeight: canvas.getBoundingClientRect().height, viewportWidth: innerWidth
+      }));
+      assert.ok(measured.renderedWidth <= viewport.width + 1);
+      assert.ok(measured.renderedHeight <= viewport.height + 1);
+      measurements.push({ viewport, ...measured });
+      await expect(page.locator('#game-stage')).toBeVisible();
+      await expect(page.locator('#session-end')).toBeHidden();
+    }
+    observations.viewportFit = measurements;
+  }
 }
 async function exportedSave(name) {
   const downloadWait = page.waitForEvent('download');
@@ -78,6 +100,10 @@ async function quitCampaign() {
   await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
   await clickNative(256, 210); await clickNative(126, 300); await clickNative(420, 312);
   await expect(page.locator('#status')).toContainText('Session ended.', { timeout: 20000 });
+  await expect(page.locator('#session-end')).toBeVisible();
+  await expect(page.locator('#session-end-title')).toHaveText('Game session ended');
+  await expect(page.locator('#game-stage')).toBeHidden();
+  await expect(page.locator('#return-to-workshop')).toBeEnabled();
 }
 try {
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
