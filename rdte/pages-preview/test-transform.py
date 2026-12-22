@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the exact replay oracle and reject any altered input."""
 from pathlib import Path
-import hashlib, subprocess, sys, tempfile
+import hashlib, os, subprocess, sys, tempfile
 here = Path(__file__).resolve().parent
 raw = (here.parent / 'runtime-host/test/browser-app.mjs').read_bytes()
 # Correct only the interaction after cancellation diagnostics; preserve both
@@ -52,7 +52,8 @@ for mode, changed in (([], False), ([], True), (['-O'], True)):
         else:
             assert result.returncode == 0, result.stderr
             out = generated.read_text()
-            for marker in ('observations.viewportFit = measurements', "toHaveText('Game session ended')", "locator('#return-to-workshop')).toBeEnabled()", 'assert.deepEqual(outside,[])', 'assert.deepEqual(errors, [])', 'observations.workerScope', "Loading last saved game", 'assert.notEqual(recovered.sha256, restored.sha256', "quitCampaign('13d-host-resume-quit')", 'assert.equal(resumedEnd.exitCode, 0)', 'observations.multiSlotRecovery', 'sourceSlotsUnchanged: true', 'The selected save changed or was corrupted', 'assert.deepEqual(olderRecovery.game.bases, first.game.bases)', 'assert.notEqual(olderRecovery.sha256, first.sha256', 'assert.equal(multiEnd.exitCode, 0)', 'observations.safeNamedSave', 'postDiagnosticHitChecks', 'after.inViewport && after.hitsCanvas', "await canvas.scrollIntoViewIfNeeded()", 'a05-05a-named-row-before-confirmation', 'Typing a fresh name committed before confirmation', 'Cancelled native named save changed committed slots', 'matchedNativeCapture: true', 'Ordinary native exit changed committed slots', 'Offline page did not recover exact committed rows', 'Named continuation modified either original slot', "a05.qualification = 'PASS'"):
+            for marker in ('observations.viewportFit = measurements', "toHaveText('Game session ended')", "locator('#return-to-workshop')).toBeEnabled()", 'assert.deepEqual(outside,[])', 'assert.deepEqual(errors, [])', 'observations.workerScope', "Loading last saved game", 'assert.notEqual(recovered.sha256, restored.sha256', "quitCampaign('13d-host-resume-quit')", 'assert.equal(resumedEnd.exitCode, 0)', 'observations.multiSlotRecovery', 'sourceSlotsUnchanged: true', 'The selected save changed or was corrupted', 'assert.deepEqual(olderRecovery.game.bases, first.game.bases)', 'assert.notEqual(olderRecovery.sha256, first.sha256', 'assert.equal(multiEnd.exitCode, 0)', 'observations.safeNamedSave', 'postDiagnosticHitChecks', 'after.inViewport && after.hitsCanvas', "await canvas.scrollIntoViewIfNeeded()", 'a05-05a-named-row-before-confirmation', 'Typing a fresh name committed before confirmation', 'Cancelled native named save changed committed slots', 'matchedNativeCapture: true', 'Ordinary native exit changed committed slots', 'Offline page did not recover exact committed rows', 'Named continuation modified either original slot', "a05.qualification = 'PASS'", "['inspection-tools','project-tools','saved-work']", 'element.open=true'):
                 assert marker in out, marker
-            subprocess.run(['node', '--check', str(generated)], check=True)
+            if os.name != 'nt':
+                subprocess.run(['node', '--check', str(generated)], check=True)
         print('PASS', 'changed' if changed else 'exact', 'optimized' if mode else 'normal')

@@ -37,15 +37,6 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, acceptDownloads: true });
 const errors = [], observations = { engine: 'ACTUAL_COMPILED_OXCE', completeGame: 'NOT_QUALIFIED', sourceGate: releaseRecord.qualification.sourceGate, humanListening: 'NOT_RUN' };
 let page;
-async function openDisclosure(id) {
-  const disclosure = page.locator(`#${id}`);
-  if (!(await disclosure.evaluate(element => element.open))) await disclosure.locator('summary').click();
-}
-async function openWorkshopTools() {
-  await openDisclosure('inspection-tools');
-  await openDisclosure('project-tools');
-  await openDisclosure('saved-work');
-}
 function campaign(bytes) {
   const documents = parseAllDocuments(bytes.toString());
   for (const doc of documents) assert.equal(doc.errors.length, 0);
@@ -60,7 +51,6 @@ async function clickNative(x, y) {
 }
 async function screenshot(name) { await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true }); }
 async function prepare(engine = 'stock') {
-  if (engine !== 'stock') await openDisclosure('inspection-tools');
   // No diagnostic opt-in: the notice must be hidden and the box unchecked.
   await expect(page.locator('#diagnostic-notice')).toBeHidden();
   assert.equal(await page.locator('#allow-diagnostic').isChecked(), false);
@@ -93,7 +83,6 @@ async function prepare(engine = 'stock') {
   }
 }
 async function exportedSave(name) {
-  await openDisclosure('saved-work');
   const downloadWait = page.waitForEvent('download');
   await page.locator('#export-saves').click();
   const download = await downloadWait;
@@ -168,7 +157,6 @@ try {
   await expect(page.locator('#saved-games')).toBeHidden();
   await expect(page.locator('#inspection-tools summary')).toHaveAccessibleName('Inspect and validate');
   await screenshot('01-project');
-  await openWorkshopTools();
   await page.evaluate(() => { __pcm.enabled = true; });
   await prepare(); await screenshot('02-main-menu');
   await clickNative(220, 200); await clickNative(320, 82); await clickNative(238, 344);
@@ -209,7 +197,6 @@ try {
   await page.close(); await context.setOffline(true);
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
-  await openWorkshopTools();
   await prepare(); await clickNative(220, 256); await screenshot('10-offline-load-list'); await clickNative(200, 92);
   await page.keyboard.press('F5'); await page.waitForTimeout(2500);
   const restored = await exportedSave('11-offline-restored-save');

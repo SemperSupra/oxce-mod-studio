@@ -28,6 +28,10 @@ one("const name = decodeURIComponent(url.pathname).replace(/^\\//, '') || 'index
     const name=decodeURIComponent(url.pathname.slice(prefix.length))||'index.html';""")
 one("const url = \x60http://127.0.0.1:\x24{server.address().port}/\x60;",
     "const url = \x60http://127.0.0.1:\x24{server.address().port}\x24{prefix}\x60;")
+open_tools="for(const id of ['inspection-tools','project-tools','saved-work'])await page.locator('#'+id).evaluate(element=>{element.open=true});"
+ready="await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();"
+assert s.count(ready)==3
+s=s.replace(ready,ready+'\n  '+open_tools)
 one("const browser = await chromium.launch();","const browser = await engineType.launch();")
 one("let page;", """observations.browser=browserName;observations.browserVersion=browser.version();
 observations.publicationPath=prefix;

@@ -1,6 +1,7 @@
 /* Contract tests only. Test doubles below are not engine or gameplay evidence. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { requireCurrentBuild, sha256, fileTreeHash, prepareRuntime, relativePath, verifyFiles,
   inspectCompileTrace, createRuntimeSession, loadEngineFactory, engineResourceTreeIdentity, offlineStatus, copySaveForResume, listNativeSaveNamespaces } from '../runtime-host.mjs';
 
@@ -41,6 +42,19 @@ async function fixture() {
     saveId: 'campaign-one', runId: 'run-one', mode: 'play', allowDiagnostic: true, wasmBinary };
 }
 const hasCode = code => error => error.code === code;
+
+test('workshop keeps Play first and exposes advanced workflows through native disclosures', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const play = html.indexOf('<button id="prepare-stock"');
+  const inspect = html.indexOf('<details id="inspection-tools" class="progressive-tools">');
+  const projectFiles = html.indexOf('<details id="project-tools" class="progressive-tools">');
+  const savedWork = html.indexOf('<details id="saved-work" class="progressive-tools">');
+  assert.ok(play >= 0 && play < inspect && inspect < projectFiles && projectFiles < savedWork);
+  assert.match(html, /The game itself is a visual canvas game; keyboard\/screen-reader play is not yet supported\./);
+  for (const id of ['inspection-tools', 'project-tools', 'saved-work'])
+    assert.match(html, new RegExp(`<details id="${id}" class="progressive-tools"><summary>[^<]+<\\/summary>`));
+  assert.match(html, /id="allow-diagnostic"/);
+});
 
 test('a staged artifact is bound to the exact source and generated content is retained', async () => {
   const input = await fixture(), prepared = await prepareRuntime(input);
