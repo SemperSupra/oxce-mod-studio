@@ -28,7 +28,7 @@ one("const name = decodeURIComponent(url.pathname).replace(/^\\//, '') || 'index
     const name=decodeURIComponent(url.pathname.slice(prefix.length))||'index.html';""")
 one("const url = \x60http://127.0.0.1:\x24{server.address().port}/\x60;",
     "const url = \x60http://127.0.0.1:\x24{server.address().port}\x24{prefix}\x60;")
-open_tools="for(const id of ['inspection-tools','project-tools','saved-work'])await page.locator('#'+id).evaluate(element=>{element.open=true});"
+open_tools="{const original=page.viewportSize();for(const viewport of [{width:1440,height:1100},{width:390,height:844}]){await page.setViewportSize(viewport);const rail=await page.locator('.tools').evaluate(element=>element.clientWidth);for(const id of ['inspection-tools','project-tools','saved-work']){const width=await page.locator('#'+id+' > summary').evaluate(element=>element.getBoundingClientRect().width);assert.ok(width>=rail*.95,id+' disclosure summary should span the mobile workshop rail')}}await page.setViewportSize(original);for(const id of ['inspection-tools','project-tools','saved-work'])await page.locator('#'+id).evaluate(element=>{element.open=true});}"
 ready="await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();"
 assert s.count(ready)==3
 s=s.replace(ready,ready+'\n  '+open_tools)

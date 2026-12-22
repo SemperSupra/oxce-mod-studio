@@ -45,6 +45,7 @@ const hasCode = code => error => error.code === code;
 
 test('workshop keeps Play first and exposes advanced workflows through native disclosures', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   const play = html.indexOf('<button id="prepare-stock"');
   const inspect = html.indexOf('<details id="inspection-tools" class="progressive-tools">');
   const projectFiles = html.indexOf('<details id="project-tools" class="progressive-tools">');
@@ -54,6 +55,7 @@ test('workshop keeps Play first and exposes advanced workflows through native di
   for (const id of ['inspection-tools', 'project-tools', 'saved-work'])
     assert.match(html, new RegExp(`<details id="${id}" class="progressive-tools"><summary>[^<]+<\\/summary>`));
   assert.match(html, /id="allow-diagnostic"/);
+  assert.match(css, /@media\(max-width:650px\)\{\.tool-card:first-child,\.progressive-tools\{grid-column:1\/-1\}\}/);
 });
 
 test('a staged artifact is bound to the exact source and generated content is retained', async () => {
