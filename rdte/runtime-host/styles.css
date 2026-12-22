@@ -29,3 +29,5 @@
 #saved-games select{display:block;width:100%;min-width:0;max-width:100%;min-height:44px;background:#102026;border:1px solid #6b8886;border-radius:6px;color:var(--text);padding:.5rem;font:inherit}
 #saved-games #resume-copy{margin-top:7px;min-height:44px}
 @media(max-width:650px){#saved-games{grid-column:1/-1}}
+
+.progressive-tools{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.progressive-tools>summary{cursor:pointer;list-style:none;color:var(--text);font-size:.875rem;font-weight:600;padding:5px 0}.progressive-tools>summary::-webkit-details-marker{display:none}.progressive-tools>summary:before{content:'+';display:inline-block;width:1.5em;color:var(--accent)}.progressive-tools[open]>summary:before{content:'−'}.progressive-tools>summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}.progressive-tools[open]>.tool-card,.progressive-tools[open]>.save-settings{margin-top:12px}
