@@ -11,20 +11,52 @@ none. The preview runs the actual stock OXCE engine, and a ModLab
 observer/diagnostic build, as WebAssembly in your browser; saves stay in your
 browser and can be exported.
 
-## Start playing
+## Start here: play
 
 1. Open the [browser preview](https://sempersupra.github.io/oxce-mod-studio/preview/).
-2. Choose **Load game** under **OXCE** for the stock engine. Choose **Play &
-   inspect** under **ModLab** to see load and resource diagnostics, or **Validate**
-   to run its validation mode.
-3. The first launch downloads and verifies the selected game build and engine.
+2. Choose **Load game** under **OXCE** for the stock engine. On first launch,
+   the browser downloads and verifies the game build and engine.
    Keep the tab open while the progress indicator runs. When the game is ready,
    choose **Start game & audio**. Browsers require this click before allowing
    game audio and input.
-4. Save from the game menu or press **F5**. Saves and engine settings stay in this browser profile. **Export saved games** backs up `.sav` and `.asav` files; engine settings are not included. The **Import a save** control accepts an exported save file.
-5. To prepare for offline play, choose an engine in **Offline game** and select **Save selected game for offline use**. Browser storage can be evicted, so keep an exported save backup.
 
-The **Package or reopen local project files** link opens the browser utility for creating or reopening a portable project package. This is separate from the in-browser game save backup.
+When you want to do more, open the relevant section:
+
+<details>
+<summary>Save progress and make a backup</summary>
+
+Save from the game menu or press **F5**. Saves and engine settings stay in this
+browser profile. **Export saved games** backs up `.sav` and `.asav` files;
+engine settings are not included. **Import a save** accepts an exported save
+file.
+
+</details>
+
+<details>
+<summary>Prepare this browser for offline play</summary>
+
+Choose an engine in **Offline game**, then select **Save selected game for
+offline use**. Browser storage can be evicted, so keep an exported save backup.
+
+</details>
+
+<details>
+<summary>Inspect or validate a game</summary>
+
+Choose **Play & inspect** under **ModLab** to see load and resource diagnostics,
+or **Validate** to run its validation mode. ModLab is an observer/diagnostic
+build; OXCE remains the stock engine used by the Play path.
+
+</details>
+
+<details>
+<summary>Open or package local project files</summary>
+
+Use **Package or reopen local project files** in the workshop. It creates or
+reopens a portable project package, separate from the in-browser game save
+backup.
+
+</details>
 
 ## Scope — read this first
 
@@ -42,7 +74,8 @@ This is a **chapters I–IV development preview**, not a finished game.
   its `browserExecution: NOT_RUN` predates the workflow's Chromium replay,
   whose evidence is the run's `source-build-evidence` artifact.
 
-## Exact pins
+<details>
+<summary>Exact build pins</summary>
 
 | Input | Pin |
 |---|---|
@@ -51,7 +84,10 @@ This is a **chapters I–IV development preview**, not a finished game.
 | Signal Frontier snapshot | `signal-frontier/` in this repository (116 files, hash-pinned in `signal-frontier.snapshot.json`); staged ZIP SHA-256 `d0f28d7a1956741d27bbd9d001a5ccc74292f4096adc86e687fdfc1c3ace5735`, 135 files |
 | WASM adapter / runtime host | in this repository at `rdte/browser-runtime/` and `rdte/runtime-host/`; SDL and Emscripten inputs pinned by SHA in the build scripts |
 
-## Rebuild it
+</details>
+
+<details>
+<summary>Rebuild from source</summary>
 
 The preview is built from source in this repository by
 `.github/workflows/source-build-preview.yml` on public runners: pinned stock
@@ -64,6 +100,8 @@ Actions artifact loses nothing needed to rebuild. Deployment is a manual
 dispatch of that workflow from `main` with `deploy=true`, followed by live
 readback probes against the exact deployed bytes; pull-request and push runs
 cannot deploy.
+
+</details>
 
 ## Licenses and notices
 
