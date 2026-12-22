@@ -14,7 +14,7 @@ browser and can be exported.
 ## Start here: play
 
 1. Open the [browser preview](https://sempersupra.github.io/oxce-mod-studio/preview/).
-2. Choose **Load game** under **OXCE** for the stock engine. On first launch,
+2. Choose **Play** under **Signal Frontier** for the stock engine. On first launch,
    the browser downloads and verifies the game build and engine.
    Keep the tab open while the progress indicator runs. When the game is ready,
    choose **Start game & audio**. Browsers require this click before allowing
