@@ -42,13 +42,23 @@ def stage(workshop,root):
     require(inventory(root/'preview')==expected, 'source/staged file identity differs')
     (root/'.nojekyll').write_bytes(b'')
     (root/'index.html').write_text("""<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Signal Frontier — an original survey-and-investigation game for OXCE. Play the development preview in your browser.">
 <title>Signal Frontier — play the preview</title>
-<style>body{font:1.1rem system-ui;max-width:48rem;margin:4rem auto;padding:1rem;background:#141d2a;color:#ecf0f3}a{color:#7ed9f4}h1{font-size:2rem}</style>
-<h1>Signal Frontier</h1><p>Original OXCE chapters I–IV development preview. The source gate passes (PASS_RUNTIME_UNVERIFIED); the complete campaign is not qualified. Signal Frontier code is Apache-2.0 and creative content is CC BY 4.0; names and logos are excluded. See the <a href="https://github.com/SemperSupra/oxce-mods/blob/main/LICENSING.md">distribution licensing terms</a> for attribution and scope. OXCE is GPL-3.0; Studio and third-party files retain their applicable license notices.</p>
+<style>body{font:1.1rem system-ui;max-width:48rem;margin:4rem auto;padding:1rem;background:#141d2a;color:#ecf0f3}a{color:#7ed9f4}h1{font-size:2rem}:focus-visible{outline:3px solid #7ed9f4;outline-offset:2px}</style>
+</head>
+<body>
+<header><h1>Signal Frontier</h1></header>
+<main>
+<p>Signal Frontier is an original survey-and-investigation game for OXCE.</p>
 <p><a href="preview/">Play Signal Frontier in your browser</a></p>
 <p>The game itself is a visual canvas game; keyboard/screen-reader play is not yet supported.</p>
-<p>The workshop also carries diagnostics and validation tools for the project. The separate browser Studio host requires its own trusted isolated webview origin.</p></html>
+<p>Signal Frontier code is Apache-2.0 and creative content is CC BY 4.0; names and logos are excluded. See the <a href="https://github.com/SemperSupra/oxce-mods/blob/main/LICENSING.md">distribution licensing terms</a> for attribution and scope. OXCE is GPL-3.0; Studio and third-party files retain their applicable license notices.</p>
+<p>This is a development preview (chapters I–IV). It is not a finished game.</p>
+<p>The source gate passes (PASS_RUNTIME_UNVERIFIED); the complete campaign is not qualified.</p>
+</main>
+<footer><p>The workshop also carries diagnostics and validation tools for the project. The separate browser Studio host requires its own trusted isolated webview origin.</p></footer>
+</body></html>
 """,encoding='utf-8')
     manifest={'scope':'CLEAN_STATIC_WORKSHOP_STAGE','deployment':'NOT_DEPLOYED','files':inventory(root,exclude_inventory=True)}
     (root/'preview-inventory.json').write_text(json.dumps(manifest,sort_keys=True,indent=2)+'\n')
