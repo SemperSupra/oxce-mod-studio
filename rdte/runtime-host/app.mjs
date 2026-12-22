@@ -430,7 +430,7 @@ try {
   if (launchIntent) requireCurrentBuild(openedSnapshot, build);
   $('local-project-files').href = './portable-project.html?project=' + encodeURIComponent(project.id);
   $('project-name').textContent = project.name;
-  $('project-description').textContent = 'An original chapters I–IV development preview for the OXCE engine. Source gate passes; complete campaign not qualified. License pending.';
+  $('project-description').textContent = 'An original chapters I–IV development preview for the OXCE engine. Source gate passes; complete campaign not qualified. Signal Frontier: Apache-2.0 code; CC BY 4.0 creative content. Names/logos excluded; other license notices apply.';
   $('revision').textContent = (await workspace.snapshot()).commit.slice(0, 12);
   $('diagnostic-notice').hidden = build.pipeline.exitCode === 0 && build.pipeline.missionSourceGate === 'PASS_RUNTIME_UNVERIFIED';
   if (release.studio?.url) {
