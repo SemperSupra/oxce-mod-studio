@@ -1,0 +1,54 @@
+name: Live native canvas aspect controlled comparison
+on:
+  push:
+    branches: [rdte/native-canvas-aspect-20261222]
+    paths: ['.github/workflows/native-canvas-aspect-rdte.yml']
+permissions: {}
+jobs:
+  compare:
+    name: ${{ matrix.engine }} ${{ matrix.css }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+        css: [baseline, variant]
+    steps:
+      - name: Fetch exact public trial and preimage
+        run: |
+          set -euxo pipefail
+          git init -q
+          git fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git a6dcdb7f67335d5767ca05f4fbe2480eaf9e5f41
+          git show a6dcdb7f67335d5767ca05f4fbe2480eaf9e5f41:rdte/runtime-host/styles.css > "$RUNNER_TEMP/style-baseline.css"
+          test "$(git hash-object "$RUNNER_TEMP/style-baseline.css")" = fff93e9270fdcf6cec3176b37514ad312d7686cf
+          test "$(git hash-object rdte/runtime-host/styles.css)" = 4f1e53183531d9ceb7b9176b5fd3a8d0b28dbf63
+          sha256sum "$RUNNER_TEMP/style-baseline.css" rdte/runtime-host/styles.css
+          node --check rdte/runtime-host/test/live-native-canvas-aspect.mjs
+      - name: Install same pinned browser test dependencies
+        env:
+          MOBILE_ENGINE: ${{ matrix.engine }}
+        run: |
+          set -euxo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+          npx playwright install --with-deps "$MOBILE_ENGINE"
+      - name: Actual same deployed game with exact local CSS control or substitution
+        env:
+          MOBILE_ENGINE: ${{ matrix.engine }}
+          CSS_MODE: ${{ matrix.css }}
+          BASE_STYLE: ${{ runner.temp }}/style-baseline.css
+          CANDIDATE_STYLE: ${{ github.workspace }}/rdte/runtime-host/styles.css
+          EVIDENCE_DIR: ${{ runner.temp }}/aspect-evidence
+        run: |
+          set -euxo pipefail
+          timeout -k 5s 600s node rdte/runtime-host/test/live-native-canvas-aspect.mjs
+      - name: Retain native screenshots and save evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: aspect-${{ matrix.engine }}-${{ matrix.css }}
+          path: ${{ runner.temp }}/aspect-evidence
+          retention-days: 7
