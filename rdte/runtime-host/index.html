@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101d22">
-  <meta name="description" content="Play, inspect and create original OXCE games from one Mod Studio project.">
+  <meta name="description" content="Play and inspect an original OXCE game from one Mod Studio project.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
-  <title>OXCE Toolchain</title>
+  <title>Signal Frontier — Mod Studio workshop</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -14,13 +14,13 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./"><img src="./icon.svg" width="34" height="34" alt=""><span>OXCE <strong>Toolchain</strong></span></a>
+    <a class="brand" href="./"><img src="./icon.svg" width="34" height="34" alt=""><span>Signal Frontier <strong>workshop</strong></span></a>
     <span id="offline-state" class="connection">Connecting</span>
   </header>
   <main>
     <section class="intro" aria-labelledby="project-name">
-      <div><p class="eyebrow">ONE PROJECT · PLAY / INSPECT / CREATE</p>
-        <h1 id="project-name">Your game workshop</h1>
+      <div><p class="eyebrow">ONE PROJECT · PLAY / INSPECT</p>
+        <h1 id="project-name">Signal Frontier workshop</h1>
         <p id="project-description" class="lede">Opening the project and its saved games…</p>
       </div>
       <div class="revision"><span>Project revision</span><code id="revision">—</code></div>
@@ -31,7 +31,7 @@
     </section>
     <div class="workspace">
       <aside class="tools" aria-label="Workshop tools">
-        <section class="tool-card selected"><h2>OXCE</h2><p>Play your game with the stock engine.</p><button id="prepare-stock" disabled>Load game</button></section>
+        <section class="tool-card selected"><h2>Signal Frontier</h2><p>Play the preview in your browser.</p><button id="prepare-stock" disabled>Play</button><p class="subtle">The game itself is a visual canvas game; keyboard/screen-reader play is not yet supported.</p></section>
         <section class="tool-card"><h2>ModLab</h2><p>Run the same game with load and resource diagnostics.</p><div class="button-row"><button id="prepare-debug" class="secondary" disabled>Play &amp; inspect</button><button id="prepare-validate" class="text-button" disabled>Validate</button></div></section>
         <section class="tool-card"><h2>Mod Studio</h2><p>Edit the project, build your changes, then test them here.</p><a id="open-studio" class="button secondary" hidden target="_blank" rel="noopener">Open Studio</a><p id="studio-status" class="subtle">This release does not include a standalone Studio app.</p></section>
         <p><a id="local-project-files" href="./portable-project.html">Package or reopen local project files</a></p>
