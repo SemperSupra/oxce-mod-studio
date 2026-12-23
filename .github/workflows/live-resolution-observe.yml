@@ -1,0 +1,44 @@
+name: Live stock resolution lifecycle observation
+on:
+  push:
+    branches: [rdte/live-resolution-observe-20261223]
+    paths: ['.github/workflows/live-resolution-observe.yml']
+permissions:
+  contents: read
+jobs:
+  mobile:
+    name: ${{ matrix.engine }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - name: Fetch exact public trial
+        run: |
+          set -euxo pipefail
+          git init -q
+          git fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check rdte/runtime-host/test/live-resolution-observe.mjs
+      - name: Install pinned browser
+        env:
+          MOBILE_ENGINE: ${{ matrix.engine }}
+        run: |
+          set -euxo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps "$MOBILE_ENGINE"
+      - name: Actual current live stock preview, no deployment
+        env:
+          MOBILE_ENGINE: ${{ matrix.engine }}
+          EVIDENCE_DIR: ${{ runner.temp }}/resolution-observe
+        run: timeout -k 5s 450s node rdte/runtime-host/test/live-resolution-observe.mjs
+      - name: Retain partial and terminal evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: live-resolution-${{ matrix.engine }}
+          path: ${{ runner.temp }}/resolution-observe
+          retention-days: 7
