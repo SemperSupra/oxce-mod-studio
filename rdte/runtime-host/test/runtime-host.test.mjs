@@ -355,3 +355,68 @@ test('campaign discovery is scoped by project and native-save namespace', async 
   const store = { listSaves: async prefix => { assert.deepEqual(prefix, ['fixture']); return keys.map(key => ({ key })); } };
   assert.deepEqual(await listNativeSaveNamespaces(store, 'fixture', 'fixture'), ['fixture.campaign-1', 'fixture.campaign-2']);
 });
+
+// The actual browser reports asynchronous WebAssembly.RuntimeError; this is a
+// transport contract test, not a claim that native rendering has been repaired.
+for (const eventType of ['error', 'unhandledrejection']) {
+  test('uncaught active WASM trap fails closed once via ' + eventType, async () => {
+    const input = await fixture(), FS = memoryFilesystemDouble(), target = new EventTarget();
+    let hooks;
+    const states = [];
+    const factory = await verifiedDouble(input, async options => {
+      hooks = options;
+      const module = { FS, ENV: {}, callMain() {} };
+      options.preRun.forEach(hook => hook(module));
+      return module;
+    });
+    const prepared = await prepareRuntime(input);
+    const session = await createRuntimeSession({ factory, prepared, wasmBinary: input.wasmBinary, hostErrors: target, onState: x => states.push(x) });
+    function dispatch(error) {
+      const e = new Event(eventType);
+      Object.defineProperty(e, eventType === 'error' ? 'error' : 'reason', { value: error });
+      target.dispatchEvent(e);
+    }
+    dispatch(new WebAssembly.RuntimeError('not started'));
+    assert.equal(session.state, 'ready');
+    session.start();
+    dispatch(new Error('unrelated script exception'));
+    assert.equal(session.state, 'running');
+    FS.writeFile('/runtime/user/fixture/_quick_.asav', encode('do-not-capture-after-trap'));
+    const priorCapture = session.capture();
+    dispatch(new WebAssembly.RuntimeError('Out of bounds memory access'));
+    await assert.rejects(priorCapture, hasCode('LIFECYCLE'));
+    const result = await session.finished;
+    assert.equal(session.state, 'failed');
+    assert.equal(result.runtimeTrap, true);
+    assert.match(result.error, /Out of bounds memory access/);
+    assert.equal(result.saves, undefined);
+    assert.equal(result.preferences, undefined);
+    await assert.rejects(session.capture(), hasCode('LIFECYCLE'));
+    dispatch(new WebAssembly.RuntimeError('later trap'));
+    hooks.onExit(0);
+    assert.deepEqual(states, ['loading','ready','running','failed']);
+    assert.throws(() => session.start(), hasCode('LIFECYCLE'));
+  });
+}
+test('normal exit removes trap observers and preserves normal save result', async () => {
+  const input = await fixture(), FS = memoryFilesystemDouble(), target = new EventTarget();
+  let hooks;
+  const factory = await verifiedDouble(input, async options => {
+    hooks = options;
+    const module = { FS, ENV: {}, callMain() {} };
+    options.preRun.forEach(hook => hook(module));
+    return module;
+  });
+  const session = await createRuntimeSession({ factory, prepared: await prepareRuntime(input), wasmBinary: input.wasmBinary, hostErrors: target });
+  session.start();
+  FS.writeFile('/runtime/user/fixture/_quick_.asav', encode('normal-native-fixture'));
+  hooks.onExit(0);
+  const result = await session.finished;
+  assert.equal(session.state, 'exited');
+  assert.equal(result.runtimeTrap, undefined);
+  assert.equal(result.saves[0].path, '_quick_.asav');
+  const e = new Event('error');
+  Object.defineProperty(e, 'error', { value: new WebAssembly.RuntimeError('unrelated later trap') });
+  target.dispatchEvent(e);
+  assert.equal(session.state, 'exited');
+});
