@@ -113,7 +113,7 @@ for (const name of ['index.mjs', 'indexeddb.mjs']) {
   const bytes = await safeRead(workspaceDir, name);
   adapter.push(await emit(`workspace/${name}`, bytes));
 }
-for (const name of ['index.html', 'app.mjs', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'runtime-host.mjs', 'studio-launch-contract.mjs', 'touch-text-input.mjs', 'host-feedback.mjs', 'portable-project.html', 'portable-project-ui.mjs', 'portable-project.mjs', 'portable-files.mjs', 'performance-trace.mjs', 'cedar-core.mjs', 'cedar-delivery.mjs']) {
+for (const name of ['index.html', 'app.mjs', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'runtime-host.mjs', 'studio-launch-contract.mjs', 'touch-text-input.mjs', 'workshop-navigation.mjs', 'host-feedback.mjs', 'portable-project.html', 'portable-project-ui.mjs', 'portable-project.mjs', 'portable-files.mjs', 'performance-trace.mjs', 'cedar-core.mjs', 'cedar-delivery.mjs']) {
   await emit(name, await safeRead(sourceDir, name));
 }
 let studio;

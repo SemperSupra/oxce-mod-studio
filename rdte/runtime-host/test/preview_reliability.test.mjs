@@ -115,7 +115,7 @@ test('corresponding-source naming and failed-persistence status are explicit', a
 
 import { textKeySequence, specialKeySequence, dispatchGameKeys, bindTouchTextInput } from '../touch-text-input.mjs';
 
-test('touch text controls and module are included in the static workshop package', async () => {
+test('all app modules used by first-run controls are included in the static workshop package', async () => {
   const [html, app, packager] = await Promise.all(['../index.html', '../app.mjs', '../package-app.mjs']
     .map(path => readFile(new URL(path, import.meta.url), 'utf8')));
   for (const id of ['text-keyboard-toggle', 'text-keyboard', 'game-text', 'game-text-form',
@@ -125,6 +125,8 @@ test('touch text controls and module are included in the static workshop package
   assert.match(html, /inputmode="text"/);
   assert.match(app, /from '\.\/touch-text-input\.mjs'/);
   assert.ok(packager.includes("'touch-text-input.mjs'"));
+  assert.match(app, /from '\.\/workshop-navigation\.mjs'/);
+  assert.ok(packager.includes("'workshop-navigation.mjs'"));
 });
 
 test('all printable ASCII characters have a keydown, text and keyup', () => {
