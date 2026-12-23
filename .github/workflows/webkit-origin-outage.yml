@@ -1,0 +1,39 @@
+name: WebKit actual origin transport outage differential (no deploy)
+on:
+  push:
+    branches: [rdte/webkit-origin-outage-20261223]
+    paths: ['.github/workflows/webkit-origin-outage.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    name: named-save webkit origin outage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - name: Fetch exact public test
+        run: |
+          set -euxo pipefail
+          git init -q
+          git fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object rdte/runtime-host/test/webkit-origin-outage.mjs)" = 0590f9caa064629ff2b6528ef747ab2cd0e14a2a
+          node --check rdte/runtime-host/test/webkit-origin-outage.mjs
+      - name: Install pinned browser and receipt parser
+        run: |
+          set -euxo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 pngjs@7.0.0 yaml@2.9.0
+          npx playwright install --with-deps webkit
+      - name: Stock pack native save and origin transport loss differential
+        env:
+          MOBILE_ENGINE: webkit
+          EVIDENCE_DIR: ${{ runner.temp }}/webkit-origin-outage
+        run: timeout -k 5s 1000s node rdte/runtime-host/test/webkit-origin-outage.mjs
+      - name: Retain every partial and terminal observation
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: webkit-origin-outage
+          path: ${{ runner.temp }}/webkit-origin-outage
+          retention-days: 7
