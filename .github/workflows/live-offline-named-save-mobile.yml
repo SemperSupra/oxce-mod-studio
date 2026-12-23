@@ -1,0 +1,45 @@
+name: Live cold offline native named save (actual stock pack, no deploy)
+on:
+  push:
+    branches: [rdte/live-offline-named-save-20261223]
+    paths: ['.github/workflows/live-offline-named-save-mobile.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    name: named-save ${{ matrix.engine }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - name: Fetch exact public test
+        run: |
+          set -euxo pipefail
+          git init -q
+          git fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object rdte/runtime-host/test/live-offline-named-save-mobile.mjs)" = 98de59cf01562e27b2478ce59552914b5626f1aa
+          node --check rdte/runtime-host/test/live-offline-named-save-mobile.mjs
+      - name: Install pinned browser and receipt parser
+        env:
+          MOBILE_ENGINE: ${{ matrix.engine }}
+        run: |
+          set -euxo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 pngjs@7.0.0 yaml@2.9.0
+          npx playwright install --with-deps "$MOBILE_ENGINE"
+      - name: Actual stock offline pack and cold document named-save resume
+        env:
+          MOBILE_ENGINE: ${{ matrix.engine }}
+          EVIDENCE_DIR: ${{ runner.temp }}/live-offline-named-save
+        run: timeout -k 5s 1000s node rdte/runtime-host/test/live-offline-named-save-mobile.mjs
+      - name: Retain every partial and terminal observation
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: live-offline-named-save-${{ matrix.engine }}
+          path: ${{ runner.temp }}/live-offline-named-save
+          retention-days: 7
