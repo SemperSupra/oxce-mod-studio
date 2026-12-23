@@ -1,0 +1,81 @@
+name: SDL Chromium candidate-only exact compiled ABI replay
+on:
+  push:
+    branches: [rdte/sdl-chromium-candidate-only-20261223]
+    paths: ['.github/workflows/sdl-chromium-candidate-only.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    env:
+      MOBILE_ENGINE: chromium
+      ABI_ARM: primary
+    steps:
+      - name: Fetch exact independent observer and isolate only candidate
+        run: |
+          set -euxo pipefail
+          git init -q
+          git fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object rdte/browser-runtime/test-resize-lifecycle.mjs)" = e94850d39d9e3951cb6257e1d14049ecf11b0827
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('rdte/browser-runtime/test-resize-lifecycle.mjs')
+          s=p.read_text()
+          old="[['sdl12-0','on',device.deviceScaleFactor],['sdl12-1','on',device.deviceScaleFactor],['legacy','on',device.deviceScaleFactor]]"
+          new="[['sdl12-1','on',device.deviceScaleFactor]]"
+          assert s.count(old)==1
+          p.write_text(s.replace(old,new))
+          PY
+          git diff -- rdte/browser-runtime/test-resize-lifecycle.mjs
+          node --check rdte/browser-runtime/test-resize-lifecycle.mjs
+      - name: Download exact compiled artifact from original public run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sdl-lifecycle-dist
+          path: ${{ runner.temp }}/dist
+          github-token: ${{ github.token }}
+          repository: SemperSupra/oxce-mod-studio
+          run-id: 51454848206
+      - name: Verify all seven immutable payload hashes
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/dist"
+          test "$(find . -type f | wc -l)" = 7
+          sha256sum -c <<'HASH'
+          eac87f44baa450c2a1faf9aa3d39f2e343e1dd123208f7c11b60baa40f76872d  index.html
+          2dcadc497f258ecc1f4ed58bf8636319072e6bfe976fec7566b80831b051d22e  legacy.js
+          fa924c36504f151a25ba1e110ae903f23fd82fbbe7b0fb9ba8fbc46d36381e39  legacy.wasm
+          5c1284de41ce021b58888f263743c5ff6fccf32ee478650c2d9d08b31f12b524  sdl12-0.js
+          9a976c6bc4096439db5766c8ce861a62f97547baaae90f2a6a36e3efc37ec110  sdl12-0.wasm
+          29d491c8c8230116ea0007bf1b73c4ce308f416dd8d01b8871d0be209733a434  sdl12-1.wasm
+          2663b299b29c7af2b24e48feb38e6e3e82c667c7a012dd194b940c442f841486  sdl12-1.js
+          HASH
+      - name: Install pinned Chromium and PNG parser
+        run: |
+          set -euxo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 pngjs@7.0.0
+          npx playwright install --with-deps chromium
+      - name: Verify native repeated indexed mode and actual palette phases
+        run: |
+          set -euxo pipefail
+          export EVIDENCE_DIR="$RUNNER_TEMP/lifecycle-browser"
+          mkdir -p "$EVIDENCE_DIR"
+          sha256sum "$RUNNER_TEMP/dist/"* > "$EVIDENCE_DIR/dist.sha256"
+          git diff -- rdte/browser-runtime/test-resize-lifecycle.mjs > "$EVIDENCE_DIR/observer.diff"
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/dist" > "$EVIDENCE_DIR/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl --fail --silent http://127.0.0.1:8766/ > /dev/null && break; sleep 1; done
+          timeout -k 5s 240s node rdte/browser-runtime/test-resize-lifecycle.mjs
+      - name: Retain every partial and terminal observation
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: sdl-lifecycle-chromium-candidate-only
+          path: ${{ runner.temp }}/lifecycle-browser
+          retention-days: 7
