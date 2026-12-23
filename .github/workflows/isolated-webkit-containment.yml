@@ -1,0 +1,87 @@
+name: Immutable WebKit runtime trap containment
+on:
+  push:
+    branches: [rdte/isolated-webkit-containment-20261223]
+    paths: ['.github/workflows/isolated-webkit-containment.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnose:
+    name: ${{ matrix.engine }} ${{ matrix.trial }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit]
+        trial: [containment]
+    env:
+      MOBILE_ENGINE: ${{ matrix.engine }}
+      TRIAL: ${{ matrix.trial }}
+    steps:
+      - name: Fetch exact public diagnostics
+        run: |
+          set -euxo pipefail
+          export EVIDENCE_DIR="$RUNNER_TEMP/resize-evidence"
+          echo "EVIDENCE_DIR=$EVIDENCE_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$EVIDENCE_DIR"
+          git init -q
+          git fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git 7c215d4f1598453afcab16baac7c1489d0ffcee8
+          git worktree add --detach "$RUNNER_TEMP/candidate" 7c215d4f1598453afcab16baac7c1489d0ffcee8
+          test "$(git hash-object "$RUNNER_TEMP/candidate/rdte/runtime-host/app.mjs")" = 94f55d178afb7470a7c7a7ac79248df1982ed3c5
+          test "$(git hash-object "$RUNNER_TEMP/candidate/rdte/runtime-host/runtime-host.mjs")" = fb4a892856d850b936db91e310747cf15a6484a5
+          node --test "$RUNNER_TEMP/candidate/rdte/runtime-host/test/runtime-host.test.mjs"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('rdte/runtime-host/test/live-resolution-trap-containment.mjs')
+          s=p.read_text()
+          old='https://sempersupra.github.io/oxce-mod-studio/preview/'
+          new='http://127.0.0.1:8765/oxce-mod-studio/preview/'
+          assert s.count(old)==1
+          p.with_name('loopback-containment-generated.mjs').write_text(s.replace(old,new))
+          PY
+          node --check rdte/runtime-host/test/loopback-containment-generated.mjs
+          sha256sum rdte/runtime-host/test/{live-resolution-trap-containment,loopback-containment-generated}.mjs > "$EVIDENCE_DIR/probe-digests.txt"
+      - name: Download exact previously built public stage
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          repository: SemperSupra/oxce-mod-studio
+          run-id: 51287898653
+          artifact-ids: 17643649993
+          path: ${{ runner.temp }}/site/oxce-mod-studio
+      - name: Verify entire stage inventory and deployed release identity
+        run: |
+          set -euxo pipefail
+          root="$RUNNER_TEMP/site/oxce-mod-studio"
+          python3 -O rdte/pages-preview/stage.py verify "$root" | tee "$EVIDENCE_DIR/stage-inventory.json"
+          echo "074ae49a127c540ad529814a0f264a2c64a424232c0b2d98bc6413dfcf13100f  $root/preview-inventory.json" | sha256sum -c
+          echo "a8ec4efd0515ef3c60ebaabf663943f79d17e866938dc14a0590255920bd9480  $root/preview/release.json" | sha256sum -c
+          echo "93a5169ec9ec3e85acf81b99b55354e8f0bcb8d7df501914ed341d83d7d5a167  $root/preview/engines/stock/engine-entry.json" | sha256sum -c
+          cp "$root/preview/release.json" "$EVIDENCE_DIR/pinned-release.json"
+      - name: Install pinned browser and pixel oracle
+        run: |
+          set -euxo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 pngjs@7.0.0
+          npx playwright install --with-deps "$MOBILE_ENGINE"
+      - name: Replay exact host containment with real stock renderer trap
+        run: |
+          set -euxo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" > "$EVIDENCE_DIR/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl --fail --silent http://127.0.0.1:8765/oxce-mod-studio/preview/release.json > /dev/null && break; sleep 1; done
+          curl --fail --silent http://127.0.0.1:8765/oxce-mod-studio/preview/release.json | sha256sum | grep -q '^a8ec4efd0515ef3c60ebaabf663943f79d17e866938dc14a0590255920bd9480'
+          export CANDIDATE_DIR="$RUNNER_TEMP/candidate/rdte/runtime-host"
+          timeout -k 5s 420s node rdte/runtime-host/test/loopback-containment-generated.mjs
+      - name: Retain every diagnostic even on failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: isolated-webkit-containment
+          path: ${{ runner.temp }}/resize-evidence
+          retention-days: 7
