@@ -346,12 +346,12 @@ function optionalRead(FS, path) {
 
 /** The supplied factory is the real, trusted Emscripten engine, never an emulator stub. */
 export async function createRuntimeSession({ factory, prepared, canvas, wasmBinary, locateFile,
-  onState = () => {}, onOutput = () => {} }) {
+  onState = () => {}, onOutput = () => {}, hostErrors = globalThis.window }) {
   requireValue(typeof factory === 'function', 'ENGINE', 'A compiled engine factory is required');
   requireValue(verifiedFactories.get(factory) === prepared.receipt.engine.factorySha256,
     'HASH', 'Load and verify the actual engine factory bytes before creating a session');
   requireValue(await sha256(wasmBinary) === prepared.receipt.engine.wasmSha256, 'HASH', 'WASM binary digest mismatch');
-  let state = 'loading', runtime, settle, settled = false;
+  let state = 'loading', runtime, settle, settled = false, runtimeTrap = false;
   const finished = new Promise(resolve => { settle = resolve; });
   const output = [];
   function setState(next) { state = next; onState(next); }
@@ -359,7 +359,26 @@ export async function createRuntimeSession({ factory, prepared, canvas, wasmBina
     const row = { channel, message: String(message) };
     output.push(row); if (output.length > 2000) output.shift(); onOutput(row);
   }
+  function stopTrapObservation() {
+    hostErrors?.removeEventListener('error', observeTrap);
+    hostErrors?.removeEventListener('unhandledrejection', observeTrap);
+  }
+  function observeTrap(event) {
+    // A real uncaught WASM trap can occur after Asyncify's initial return,
+    // without onExit/onAbort. Do not equate unrelated script errors to traps.
+    const error = event.type === 'unhandledrejection' ? event.reason : event.error;
+    if (state !== 'running' || settled || !(error instanceof WebAssembly.RuntimeError)) return;
+    runtimeTrap = true;
+    settled = true;
+    stopTrapObservation();
+    // The trap has not established that the old scheduler is terminated.
+    // Avoid reading/persisting its potentially incomplete filesystem state.
+    log('stderr', 'Uncaught WebAssembly runtime trap: ' + String(error));
+    setState('failed');
+    settle({ exitCode: null, error: String(error), runtimeTrap: true, output: structuredClone(output) });
+  }
   async function capture() {
+    requireValue(!runtimeTrap, 'LIFECYCLE', 'Reload the workshop after an uncaught runtime trap');
     requireValue(!!runtime?.FS, 'ENGINE', 'The engine filesystem is not ready');
     const { FS } = runtime, saveRoot = `/runtime/user/${prepared.project.runtime.activeMaster}`;
     const saves = [];
@@ -377,11 +396,14 @@ export async function createRuntimeSession({ factory, prepared, canvas, wasmBina
     const optionBytes = optionalRead(FS, '/runtime/config/options.cfg');
     requireValue(!optionBytes || optionBytes.length <= 1024 * 1024, 'PREFERENCES', 'Game settings exceed their byte budget');
     const preferences = optionBytes ? { bytes: optionBytes, sha256: await sha256(optionBytes) } : null;
+    // A pending capture must not escape after an asynchronous runtime trap.
+    requireValue(!runtimeTrap, 'LIFECYCLE', 'Reload the workshop after an uncaught runtime trap');
     return { saves, preferences, trace, log: logBytes, output: structuredClone(output), receipt: structuredClone(prepared.receipt) };
   }
   function complete(exitCode, error) {
     if (settled) return;
     settled = true;
+    stopTrapObservation();
     queueMicrotask(async () => {
       try {
         const result = await capture();
@@ -423,6 +445,8 @@ export async function createRuntimeSession({ factory, prepared, canvas, wasmBina
     start() {
       requireValue(state === 'ready', 'LIFECYCLE', 'This runtime may be started exactly once');
       setState('running');
+      hostErrors?.addEventListener('error', observeTrap);
+      hostErrors?.addEventListener('unhandledrejection', observeTrap);
       try { runtime.callMain(prepared.args); }
       catch (error) {
         // Emscripten may surface ExitStatus during normal teardown; onExit remains authoritative.
