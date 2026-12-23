@@ -83,6 +83,42 @@ try {
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await installAudioCapture(page);
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  // Workshop UI measurements, distinct from native game qualification.
+  const targets = {};
+  for (const [label, viewport] of [
+    ['desktop', { width: 1440, height: 1100 }],
+    ['phone', { width: 390, height: 844 }],
+    ['tablet', { width: 820, height: 1180 }]
+  ]) {
+    await page.setViewportSize(viewport);
+    targets[label] = {};
+    for (const id of ['#prepare-stock', '#prepare-validate']) {
+      const box = await page.locator(id).boundingBox();
+      assert.ok(box && box.height >= 44, `${label} ${id} must be at least 44 CSS px tall`);
+      targets[label][id] = box.height;
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);
+  // A synthetic loading indicator uses the exact workshop CSS without racing the
+  // real engine's loading transition. The existing native replay follows.
+  const motion = await page.evaluate(() => {
+    const indicator = document.createElement('section');
+    indicator.className = 'load-feedback'; indicator.dataset.state = 'loading';
+    const phase = document.createElement('p'); phase.id = 'load-phase';
+    const existing = document.getElementById('load-phase');
+    existing.id = 'load-phase-original';
+    indicator.append(phase); document.body.append(indicator);
+    try {
+      const style = getComputedStyle(phase, '::before');
+      return { animationName: style.animationName, duration: parseFloat(style.animationDuration) };
+    } finally { indicator.remove(); existing.id = 'load-phase'; }
+  });
+  assert.equal(motion.animationName, 'none', 'Reduced-motion loading indicator must not pulse');
+  assert.ok(motion.duration <= 0.001, 'Reduced-motion duration must be effectively zero');
+  observations.workshopUI = { targets, reducedMotion: motion };
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await screenshot('01-project');
   await page.evaluate(() => { __pcm.enabled = true; });
   await prepare(); await screenshot('02-main-menu');
