@@ -29,6 +29,11 @@ This is a **chapters I–IV development preview**, not a finished game.
   its `browserExecution: NOT_RUN` predates the workflow's Chromium replay,
   whose evidence is the run's `source-build-evidence` artifact.
 
+  The replay evidence for the current release is the [workflow run linked
+  here](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/51264582720);
+  release.json predates the replay step and its browserExecution field is
+  superseded by that run.
+
 ## Exact pins
 
 | Input | Pin |
