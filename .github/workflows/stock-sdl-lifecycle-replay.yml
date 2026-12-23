@@ -1,0 +1,128 @@
+name: Stock OXCE native WebKit SDL lifecycle repair replay (not deployed)
+on:
+  push:
+    branches: [rdte/sdl-indexed-lifecycle-repair-20261223]
+    paths: ['.github/workflows/stock-sdl-lifecycle-replay.yml']
+permissions:
+  contents: read
+jobs:
+  stock-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      OXCE_PLATFORM_COMMIT: ${{ github.sha }}
+      CONTENT_COMMIT: 1c4d579c8adc8445e3288fb8bb7bc4cc98a2d985
+      MOBILE_ENGINE: webkit
+    steps:
+      - name: Fetch exact independent public candidate
+        run: |
+          set -euxo pipefail
+          git init -q
+          git fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check rdte/runtime-host/test/candidate-stock-resize.mjs
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Build exact original public game content
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/wasm/evidence"
+          git rev-parse HEAD > "$RUNNER_TEMP/wasm/evidence/exact-source.txt"
+          python3 scripts/source-build-preview.py snapshot signal-frontier signal-frontier.snapshot.json "$RUNNER_TEMP/source-list.json"
+          node rdte/runtime-host/build-content.mjs --project-root "$GITHUB_WORKSPACE/signal-frontier" \
+            --source-list "$RUNNER_TEMP/source-list.json" --repository https://github.com/SemperSupra/oxce-mod-studio \
+            --commit "$CONTENT_COMMIT" --out "$RUNNER_TEMP/web-content" --trust-project yes
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'web-content/content'
+          snapshot=json.loads((root/'source-snapshot.json').read_text())
+          build=json.loads((root/'game-build.json').read_text())
+          assert snapshot['treeSha256']=='87d95d2588a1b9c2d95bef76be56563eadd8406d3002f33d6a517c9d15cd89cc'
+          assert build['contentTreeSha256']=='fdfaf2557e1ed7d7e270e9bc55e811d176841035030ab74090a6dd2be129bdb6'
+          assert len(snapshot['files'])==116 and len(build['files'])==135
+          print('exact prior public source and game content trees verified')
+          PY
+      - name: Rebuild qualified synthetic candidate and link only macro-1 into stock
+        run: |
+          set -euxo pipefail
+          bash rdte/browser-runtime/build-resize-lifecycle.sh "$RUNNER_TEMP/wasm" 2>&1 | tee "$RUNNER_TEMP/wasm/evidence/build-lifecycle.log"
+          cp "$RUNNER_TEMP/wasm/generated/libOXCE_SDL12-1.a" "$RUNNER_TEMP/wasm/generated/libOXCE_SDL12.a"
+          sha256sum "$RUNNER_TEMP/wasm/generated/"libOXCE_SDL12*.a > "$RUNNER_TEMP/wasm/evidence/library-selection.sha256"
+          sha256sum "$RUNNER_TEMP/wasm/generated/libOXCE_SDL12.a"
+          cmp "$RUNNER_TEMP/wasm/generated/libOXCE_SDL12.a" "$RUNNER_TEMP/wasm/generated/libOXCE_SDL12-1.a"
+          bash rdte/browser-runtime/build-engine.sh "$RUNNER_TEMP/wasm" 2>&1 | tee "$RUNNER_TEMP/wasm/evidence/engine-build.log"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])/'wasm/dist/stock'
+          r=json.loads((root/'runtime-engine.json').read_text())
+          assert r['upstream']['commit']=='668880bb756852f0734cfe92e438e400080a2f4d'
+          assert r['resourceTreeSha256']=='56378dd59afe20539af873e2f1bf57db321b0bc0736ca7e1234f93a561533aac'
+          assert r['platformBuild']['gameplayChanges'] is False
+          print(r['platformBuild'],r['factorySha256'],r['wasmSha256'])
+          PY
+      - name: Create immutable stock-only candidate release and verify every file
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          t=Path(os.environ['RUNNER_TEMP']);w=Path(os.environ['GITHUB_WORKSPACE'])
+          c={'contentDirectory':str(t/'web-content/content'),'workspaceAdapterDirectory':str(w/'rdte/studio-git-transport/src'),'engineDirectories':[str(t/'wasm/dist/stock')],'outputDirectory':str(t/'site')}
+          (t/'package-config.json').write_text(json.dumps(c))
+          PY
+          node rdte/runtime-host/package-app.mjs "$RUNNER_TEMP/package-config.json"
+          mkdir -p "$RUNNER_TEMP/serve"
+          python3 -O rdte/pages-preview/stage.py stage "$RUNNER_TEMP/site" "$RUNNER_TEMP/serve/oxce-mod-studio"
+          python3 -O rdte/pages-preview/stage.py verify "$RUNNER_TEMP/serve/oxce-mod-studio" | tee "$RUNNER_TEMP/wasm/evidence/stage-inventory.json"
+          root="$RUNNER_TEMP/serve/oxce-mod-studio"
+          sha256sum "$root/preview/release.json" "$root/preview/engines/stock/engine-entry.json" > "$RUNNER_TEMP/wasm/evidence/candidate-package.sha256"
+          echo "CANDIDATE_RELEASE_SHA=$(sha256sum "$root/preview/release.json" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          cp "$root/preview/release.json" "$RUNNER_TEMP/wasm/evidence/candidate-release.json"
+      - name: Retain immutable non-deployed stage (includes corresponding source)
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: sdl-lifecycle-stock-stage-NOT-DEPLOYED
+          path: ${{ runner.temp }}/serve/oxce-mod-studio
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+      - name: Install pinned WebKit mobile emulation
+        run: |
+          set -euxo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 pngjs@7.0.0
+          npx playwright install --with-deps webkit
+      - name: Actual native stock 640x400 to 640x480 with no-Apply control
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/replay"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/serve" > "$RUNNER_TEMP/replay/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl --fail --silent http://127.0.0.1:8765/oxce-mod-studio/preview/release.json > /dev/null && break; sleep 1; done
+          test "$(curl --fail --silent http://127.0.0.1:8765/oxce-mod-studio/preview/release.json | sha256sum | cut -d' ' -f1)" = "$CANDIDATE_RELEASE_SHA"
+          rc=0
+          for trial in control apply;do
+            export TRIAL="$trial" EVIDENCE_DIR="$RUNNER_TEMP/replay/$trial"
+            mkdir -p "$EVIDENCE_DIR"
+            timeout -k 5s 420s node rdte/runtime-host/test/candidate-stock-resize.mjs || rc=1
+          done
+          exit "$rc"
+      - name: Retain actual stock replay evidence and build receipts
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: sdl-lifecycle-native-stock-evidence
+          path: |
+            ${{ runner.temp }}/wasm/evidence
+            ${{ runner.temp }}/replay
+            ${{ runner.temp }}/source-list.json
+          retention-days: 7
+          if-no-files-found: warn
