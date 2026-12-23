@@ -1,0 +1,74 @@
+name: Repeated SDL ABI WebKit probe viewport retry
+on:
+  push:
+    branches: [rdte/sdl-video-mode-abi-20261223]
+    paths: ['.github/workflows/sdl-video-mode-abi-retry.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      MOBILE_ENGINE: webkit
+    steps:
+      - name: Fetch exact public observer
+        run: |
+          set -euxo pipefail
+          git init -q
+          git fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check rdte/browser-runtime/test-resize-abi.mjs
+      - name: Reuse the exact already compiled ABI payload
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          repository: SemperSupra/oxce-mod-studio
+          run-id: 51450244233
+          artifact-ids: 17712551032
+          path: ${{ runner.temp }}/dist
+      - name: Verify five original blobs and correct only synthetic probe viewport
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/dist"
+          mkdir -p "$RUNNER_TEMP/abi-browser"
+          cat <<'HASHES' | tee "$RUNNER_TEMP/abi-browser/original-dist.sha256" | sha256sum -c
+          7d7c068c11680dc1b575cb252e6391e2cc7ed19e1eb64620b0f91d1c5b7354b5  index.html
+          49013835f63bf75ee9e037d86f60b4c309b4c0a84bdf5c85eab0d271be0729ae  legacy.js
+          b51c43f4b94df5f43babb177bc748f5055f3392010794849355046d260e85fd5  legacy.wasm
+          e0fd7486341e463b70b1356f9e4b35f1cdcb392694ca6e2e49f33f49fb616013  sdl12.js
+          afeb34c0df1f43f258789c54629f0af4bf3b01d1fbd07d1238f559aafc722893  sdl12.wasm
+          HASHES
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('index.html');s=p.read_text()
+          anchor='<meta charset="utf-8">'
+          assert s.count(anchor)==1
+          added='<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:8px}#start{display:block;position:relative;z-index:1;min-height:44px;width:100%;margin-bottom:8px}#canvas{display:block;max-width:100%;height:auto}#log{white-space:pre-wrap;overflow-wrap:anywhere}</style>'
+          p.write_text(s.replace(anchor,anchor+added))
+          PY
+          sha256sum * > "$RUNNER_TEMP/abi-browser/retry-dist.sha256"
+          grep -v ' index.html' "$RUNNER_TEMP/abi-browser/original-dist.sha256" | sha256sum -c
+      - name: Install pinned browser
+        run: |
+          set -euxo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 pngjs@7.0.0
+          npx playwright install --with-deps "$MOBILE_ENGINE"
+      - name: Replay identical phase oracle
+        run: |
+          set -euxo pipefail
+          export EVIDENCE_DIR="$RUNNER_TEMP/abi-browser"
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory "$RUNNER_TEMP/dist" > "$EVIDENCE_DIR/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl --fail --silent http://127.0.0.1:8766/ > /dev/null && break; sleep 1; done
+          timeout -k 5s 240s node rdte/browser-runtime/test-resize-abi.mjs
+      - name: Retain phase evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: sdl-resize-abi-webkit-viewport-retry
+          path: ${{ runner.temp }}/abi-browser
+          retention-days: 7
