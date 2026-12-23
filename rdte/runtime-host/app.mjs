@@ -8,6 +8,7 @@ import { planCedarDelivery } from './cedar-delivery.mjs';
 import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
 import { observeBrowserHost, createLoadFeedback, probeWebGL, describeSessionEnd, bindGameViewport } from './host-feedback.mjs';
+import { revealWorkshopTarget } from './workshop-navigation.mjs';
 
 const $ = id => document.getElementById(id);
 const trace = createPerformanceTrace();
@@ -78,14 +79,13 @@ function showSessionEnd(presentation, pending = false) {
   if (!pending) $('session-end-title').focus({ preventScroll: true });
 }
 $('return-to-workshop').addEventListener('click', () => {
-  const button = $(mode === 'validate' ? 'prepare-validate' : mode === 'debug' ? 'prepare-debug' : 'prepare-stock');
-  button.scrollIntoView({ block: 'center' }); button.focus();
+  const targetId = mode === 'validate' ? 'prepare-validate' : mode === 'debug' ? 'prepare-debug' : 'prepare-stock';
+  revealWorkshopTarget(document, targetId === 'prepare-stock' ? null : 'inspection-tools', targetId);
 });
 $('session-end-saves').addEventListener('click', () => {
-  $('saved-games').scrollIntoView({ block: 'center' });
-  $('saved-slot').focus();
+  revealWorkshopTarget(document, 'saved-work', 'saved-slot');
 });
-$('session-end-export').addEventListener('click', () => $('export-saves').click());
+$('session-end-export').addEventListener('click', () => revealWorkshopTarget(document, 'saved-work', 'export-saves').click());
 function localURL(path, parent = base) {
   relativePath(path);
   const url = new URL(path.split('/').map(encodeURIComponent).join('/'), parent);

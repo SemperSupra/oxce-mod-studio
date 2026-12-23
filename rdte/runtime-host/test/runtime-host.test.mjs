@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { revealWorkshopTarget } from '../workshop-navigation.mjs';
 import { requireCurrentBuild, sha256, fileTreeHash, prepareRuntime, relativePath, verifyFiles,
   inspectCompileTrace, createRuntimeSession, loadEngineFactory, engineResourceTreeIdentity, offlineStatus, copySaveForResume, listNativeSaveNamespaces } from '../runtime-host.mjs';
 
@@ -56,6 +57,29 @@ test('workshop keeps Play first and exposes advanced workflows through native di
     assert.match(html, new RegExp(`<details id="${id}" class="progressive-tools"><summary>[^<]+<\\/summary>`));
   assert.match(html, /id="allow-diagnostic"/);
   assert.match(css, /@media\(max-width:650px\)\{\.tool-card:first-child,\.progressive-tools\{grid-column:1\/-1\}\}/);
+});
+
+test('session-end navigation opens each progressive section before focusing or exporting', () => {
+  const events = [], disclosures = new Map(), targets = new Map();
+  for (const id of ['inspection-tools', 'saved-work']) {
+    const disclosure = {};
+    Object.defineProperty(disclosure, 'open', { set(value) { events.push(`open:${id}:${value}`); } });
+    disclosures.set(id, disclosure);
+  }
+  for (const id of ['prepare-validate', 'saved-slot', 'export-saves']) targets.set(id, {
+    scrollIntoView() { events.push(`scroll:${id}`); },
+    focus() { events.push(`focus:${id}`); },
+    click() { events.push(`click:${id}`); },
+  });
+  const document = { getElementById: id => disclosures.get(id) ?? targets.get(id) };
+  revealWorkshopTarget(document, 'inspection-tools', 'prepare-validate');
+  assert.deepEqual(events, ['open:inspection-tools:true', 'scroll:prepare-validate', 'focus:prepare-validate']);
+  events.length = 0;
+  revealWorkshopTarget(document, 'saved-work', 'saved-slot');
+  assert.deepEqual(events, ['open:saved-work:true', 'scroll:saved-slot', 'focus:saved-slot']);
+  events.length = 0;
+  revealWorkshopTarget(document, 'saved-work', 'export-saves').click();
+  assert.deepEqual(events, ['open:saved-work:true', 'scroll:export-saves', 'focus:export-saves', 'click:export-saves']);
 });
 
 test('a staged artifact is bound to the exact source and generated content is retained', async () => {
