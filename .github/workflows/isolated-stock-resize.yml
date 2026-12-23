@@ -19,11 +19,12 @@ jobs:
     env:
       MOBILE_ENGINE: ${{ matrix.engine }}
       TRIAL: ${{ matrix.trial }}
-      EVIDENCE_DIR: ${{ runner.temp }}/resize-evidence
     steps:
       - name: Fetch exact public diagnostics
         run: |
           set -euxo pipefail
+          export EVIDENCE_DIR="$RUNNER_TEMP/resize-evidence"
+          echo "EVIDENCE_DIR=$EVIDENCE_DIR" >> "$GITHUB_ENV"
           mkdir -p "$EVIDENCE_DIR"
           git init -q
           git fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git "$GITHUB_SHA"
