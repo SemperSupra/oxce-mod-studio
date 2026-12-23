@@ -11,6 +11,8 @@ none. The preview runs the actual stock OXCE engine, and a ModLab
 observer/diagnostic build, as WebAssembly in your browser; saves stay in your
 browser and can be exported.
 
+![Screenshot: the Signal Frontier workshop in the browser, with the Play path for the preview in the first project card.](docs/images/signal-frontier-workshop.png)
+
 ## Scope — read this first
 
 This is a **chapters I–IV development preview**, not a finished game.
