@@ -16,6 +16,7 @@ const touchText = bindTouchTextInput(document);
 const feedback = createLoadFeedback(document);
 const gameViewport = bindGameViewport($('canvas'), $('game-stage'));
 let sessionStarted = false;
+let runtimeReloadRequired = false;
 function describeHost() {
   const observation = observeBrowserHost(window);
   $('host-summary').textContent = 'Browser capabilities · ' + observation.host.join(', ') +
@@ -71,13 +72,15 @@ function showSessionEnd(presentation, pending = false) {
   $('session-end').hidden = false; $('session-end').dataset.state = presentation.kind;
   $('session-end-title').textContent = presentation.title; $('session-end-detail').textContent = presentation.detail;
   $('return-to-workshop').disabled = pending; $('session-end-export').disabled = pending;
-  $('session-end-saves').disabled = pending;
+  $('return-to-workshop').textContent = runtimeReloadRequired ? 'Reload workshop' : 'Return to workshop';
+  $('session-end-saves').disabled = pending || runtimeReloadRequired;
   if (document.fullscreenElement === $('game-container')) {
     document.exitFullscreen?.().catch(() => {});
   }
   if (!pending) $('session-end-title').focus({ preventScroll: true });
 }
 $('return-to-workshop').addEventListener('click', () => {
+  if (runtimeReloadRequired) { window.location.reload(); return; }
   const button = $(mode === 'validate' ? 'prepare-validate' : mode === 'debug' ? 'prepare-debug' : 'prepare-stock');
   button.scrollIntoView({ block: 'center' }); button.focus();
 });
@@ -134,7 +137,7 @@ function appendOutput(row) {
 $('view-runtime-log').addEventListener('click', () => {
   $('runtime-details').open = true; $('runtime-details').scrollIntoView({ block: 'nearest' });
 });
-function isBusy() { return copyingSave || preparing || finalizing || session && !['exited', 'failed'].includes(session.state); }
+function isBusy() { return runtimeReloadRequired || copyingSave || preparing || finalizing || session && !['exited', 'failed'].includes(session.state); }
 function controls() {
   const has = id => release?.engines?.some(engine => engine.id === id);
   const allowed = mode => launchReady && (!launchIntent || launchIntent.mode === mode);
@@ -364,13 +367,18 @@ async function prepare(engineId, requestedMode, { resumeSelection = null } = {})
     feedback.ready(mode === 'validate' ? 'Ready to run validation.' : 'Game ready. Tap Start game & audio to continue.');
     session.finished.then(async result => {
       clearInterval(saveTimer); $('start-runtime').hidden = true;
+      if (result.runtimeTrap) runtimeReloadRequired = true;
       let persistenceFailed = false;
       try { await pendingSync; if (result.saves) await persistCapture(result); }
       catch (error) { persistenceFailed = true; showError(error); }
       if (result.error || result.exitCode !== 0 || result.traceError) {
         showError(result.error || result.traceError || `The engine exited with status ${result.exitCode}.`);
       }
-      const presentation = describeSessionEnd({ mode, result, persistenceFailed, saveConflict, preferenceConflict });
+      const presentation = result.runtimeTrap
+        ? { kind: 'error', title: 'Game stopped unexpectedly',
+            detail: 'Export any available saved games before reloading the workshop. Unsaved progress may be lost.',
+            status: 'The game stopped. Reload the workshop before starting another game.' }
+        : describeSessionEnd({ mode, result, persistenceFailed, saveConflict, preferenceConflict });
       status(presentation.status); await refreshSavedGames(); finalizing = false; controls();
       showSessionEnd(presentation); sessionStarted = false;
     }).catch(showError);
