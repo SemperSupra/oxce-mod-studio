@@ -1,0 +1,45 @@
+name: WebKit same-tab full reload offline named save differential (no deploy)
+on:
+  push:
+    branches: [rdte/live-offline-webkit-reload-20261223]
+    paths: ['.github/workflows/live-offline-webkit-reload.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    name: named-save ${{ matrix.engine }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit]
+    steps:
+      - name: Fetch exact public test
+        run: |
+          set -euxo pipefail
+          git init -q
+          git fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object rdte/runtime-host/test/live-offline-webkit-reload.mjs)" = cc5617ed25e139c5a361d52cf784278ebbde08a0
+          node --check rdte/runtime-host/test/live-offline-webkit-reload.mjs
+      - name: Install pinned browser and receipt parser
+        env:
+          MOBILE_ENGINE: ${{ matrix.engine }}
+        run: |
+          set -euxo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 pngjs@7.0.0 yaml@2.9.0
+          npx playwright install --with-deps "$MOBILE_ENGINE"
+      - name: Actual stock pack, same-tab offline reload and native named-save resume
+        env:
+          MOBILE_ENGINE: ${{ matrix.engine }}
+          EVIDENCE_DIR: ${{ runner.temp }}/live-offline-webkit-reload
+        run: timeout -k 5s 1000s node rdte/runtime-host/test/live-offline-webkit-reload.mjs
+      - name: Retain every partial and terminal observation
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: live-offline-webkit-reload-${{ matrix.engine }}
+          path: ${{ runner.temp }}/live-offline-webkit-reload
+          retention-days: 7
