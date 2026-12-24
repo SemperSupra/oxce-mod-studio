@@ -1,5 +1,8 @@
 # OXCE Mod Studio — public preview
 
+> **Provenance:** Original software by the SemperSupra contributors — Apache-2.0. A mod-authoring studio that works with OXCE; the engine itself is upstream's (see Provenance in the engine repo).
+> Unofficial fan project — not affiliated with or endorsed by the OpenXcom or OXCE projects.
+
 Public release repository for OXCE Mod Studio and the Signal Frontier
 development preview.
 
