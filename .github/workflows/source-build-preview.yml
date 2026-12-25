@@ -79,6 +79,8 @@ jobs:
         run: |
           set -euo pipefail
           node --test rdte/runtime-host/test/runtime-host.test.mjs rdte/runtime-host/test/preview_reliability.test.mjs rdte/runtime-host/host-feedback.test.mjs rdte/runtime-host/test/touch-text-input.test.mjs rdte/runtime-host/test/local-build.test.mjs rdte/runtime-host/test/cairn-globe.test.mjs rdte/runtime-host/test/cairn-intro.test.mjs rdte/runtime-host/test/stale-shell.test.mjs
+          node --experimental-vm-modules --test rdte/runtime-host/test/check-package-shell.mjs
+          node --test rdte/runtime-host/test/runtime-host.test.mjs rdte/runtime-host/test/preview_reliability.test.mjs rdte/runtime-host/host-feedback.test.mjs rdte/runtime-host/test/touch-text-input.test.mjs rdte/runtime-host/test/local-build.test.mjs
           python3 rdte/pages-preview/probe.py
           python3 scripts/test-preview-promotion.py
           python3 scripts/source-build-preview.py adapter rdte/studio-git-transport/src
