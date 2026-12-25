@@ -7,7 +7,10 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1])
 raw=p.read_bytes()
-assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()=='5e8bbbab44e7317af995082699b27f632d6df95d'
+expected = 'be41bc44b92e8fd4a58e90177a2fe5625a5a840b'
+actual = hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+if actual != expected:
+    raise SystemExit(f'Oracle input blob mismatch: expected {expected}, observed {actual}')
 s=raw.decode()
 def one(a,b):
     global s
@@ -49,4 +52,4 @@ one("observations.pageErrors = errors;", """observations.pageErrors = errors; ob
     capture:globalThis.__pcm?{sampleRate:__pcm.sampleRate,frames:__pcm.frames,enabled:__pcm.enabled,chunks:__pcm.chunks.length}:null,
     documentState:document.visibilityState
   })).catch(error=>({observationError:String(error)}));""")
-p.with_name('browser-pages-path-generated.mjs').write_text(s)
+p.with_name('browser-pages-path-generated.mjs').write_text(s, encoding='utf-8')

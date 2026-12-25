@@ -1,27 +1,39 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-import { requireCurrentBuild, prepareRuntime, createRuntimeSession, loadEngineFactory, sha256, relativePath, offlineStatus } from './runtime-host.mjs';
+import { requireCurrentBuild, prepareRuntime, createRuntimeSession, loadEngineFactory, sha256, relativePath, offlineStatus, copySaveForResume, listNativeSaveNamespaces } from './runtime-host.mjs';
 import { readLaunchIntent, requireLaunchBinding, validLaunchProbe, answerLaunchProbe } from './studio-launch-contract.mjs';
 import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } from './workspace/index.mjs';
 import { openIndexedStore } from './workspace/indexeddb.mjs';
 
 import { planCedarDelivery } from './cedar-delivery.mjs';
+import { fetchLocalBundle, importLocalBuild } from './local-build.mjs';
 import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
-import { observeBrowserHost, createLoadFeedback, probeWebGL } from './host-feedback.mjs';
+import { observeBrowserHost, createLoadFeedback, createToasts, classifyRuntimeMessage, probeWebGL, describeSessionEnd, bindGameViewport } from './host-feedback.mjs';
 
 const $ = id => document.getElementById(id);
 const trace = createPerformanceTrace();
 const finishOpen = trace.start('open-workspace');
 const touchText = bindTouchTextInput(document);
 const feedback = createLoadFeedback(document);
+function openRuntimeLog() {
+  $('runtime-details').open = true; $('runtime-details').scrollIntoView({ block: 'nearest' });
+}
+const toasts = createToasts(document, globalThis, { onViewLog: openRuntimeLog });
+const gameViewport = bindGameViewport($('canvas'), $('game-stage'));
+let sessionStarted = false;
 function describeHost() {
   const observation = observeBrowserHost(window);
   $('host-summary').textContent = 'Browser capabilities · ' + observation.host.join(', ') +
     ' · Physical keyboard: unknown';
   $('game-container').dataset.touchPreferred = String(observation.touchPreferred);
+  gameViewport.refresh();
 }
 describeHost();
 window.addEventListener('resize', describeHost);
+window.visualViewport?.addEventListener('resize', describeHost);
+window.matchMedia?.('(orientation: landscape)')?.addEventListener?.('change', () => {
+  if (document.body.dataset.gameActive === 'true') requestAnimationFrame(() => $('game-stage').scrollIntoView({ block: 'center', behavior: 'instant' }));
+});
 const base = new URL('./', location.href), decoder = new TextDecoder('utf-8', { fatal: true });
 let launchIntent=null, launchReady=false, finishLaunchCheck;
 const launchCheck=new Promise(resolve=>{finishLaunchCheck=resolve;});
@@ -42,7 +54,9 @@ window.addEventListener('message',event=>{
   });
 });
 let release, sourceManifest, build, project, workspace, store, session, mode, selectedSaveId;
+let localBuild = null, localContext = false;
 let sessionHashes = new Map(), latestCapture, syncing = false, saveConflict = false, saveTimer;
+let copyingSave = false, saveListGeneration = 0, saveEntries = [];
 let preparing = false, pipelineReceipt, gameFiles, activePrepared;
 let finalizing = false, persistence = Promise.resolve();
 let pendingSync = Promise.resolve();
@@ -57,6 +71,27 @@ function showError(error) {
 }
 function clearError() { $('error').hidden = true; $('error').textContent = ''; }
 function status(text) { $('status').textContent = text; }
+function showSessionEnd(presentation, pending = false) {
+  document.body.dataset.gameActive = 'false';
+  $('game-stage').hidden = true; $('empty-stage').hidden = true; $('fullscreen').hidden = true;
+  $('session-end').hidden = false; $('session-end').dataset.state = presentation.kind;
+  $('session-end-title').textContent = presentation.title; $('session-end-detail').textContent = presentation.detail;
+  $('return-to-workshop').disabled = pending; $('session-end-export').disabled = pending;
+  $('session-end-saves').disabled = pending;
+  if (document.fullscreenElement === $('game-container')) {
+    document.exitFullscreen?.().catch(() => {});
+  }
+  if (!pending) $('session-end-title').focus({ preventScroll: true });
+}
+$('return-to-workshop').addEventListener('click', () => {
+  const button = $(mode === 'validate' ? 'prepare-validate' : mode === 'debug' ? 'prepare-debug' : 'prepare-stock');
+  button.scrollIntoView({ block: 'center' }); button.focus();
+});
+$('session-end-saves').addEventListener('click', () => {
+  $('saved-games').scrollIntoView({ block: 'center' });
+  $('saved-slot').focus();
+});
+$('session-end-export').addEventListener('click', () => $('export-saves').click());
 function localURL(path, parent = base) {
   relativePath(path);
   const url = new URL(path.split('/').map(encodeURIComponent).join('/'), parent);
@@ -92,20 +127,18 @@ async function hydrate(entries, parent, progress = () => {}, phase = 'files') {
     return result;
   } catch (error) { finish({ files: complete, outcome: 'failed' }); throw error; }
 }
-let runtimeWarnings = 0;
 function appendOutput(row) {
-  if (/\b(?:error|fatal|abort(?:ed)?|exception|warn(?:ing)?|cannot|failed)\b/i.test(row.message)) {
-    runtimeWarnings++;
-    $('log-alert').textContent = runtimeWarnings + ' runtime warning or error message(s).';
-    $('runtime-alert').hidden = false;
-  }
+  // Severity comes from classifyRuntimeMessage: the patterns the old counter
+  // bar matched now split into error/warning toasts, unflagged stderr rows
+  // surface as info, and plain stdout chatter is debug — kept in the log
+  // only. Every row still lands in the log below.
+  const level = classifyRuntimeMessage(row);
+  if (level !== 'debug') toasts.show(level, row.message);
   output.push(`${row.channel}: ${row.message}`); if (output.length > 300) output.shift();
   $('log').textContent = output.join('\n');
 }
-$('view-runtime-log').addEventListener('click', () => {
-  $('runtime-details').open = true; $('runtime-details').scrollIntoView({ block: 'nearest' });
-});
-function isBusy() { return preparing || finalizing || session && !['exited', 'failed'].includes(session.state); }
+$('view-runtime-log').addEventListener('click', openRuntimeLog);
+function isBusy() { return copyingSave || preparing || finalizing || session && !['exited', 'failed'].includes(session.state); }
 function controls() {
   const has = id => release?.engines?.some(engine => engine.id === id);
   const allowed = mode => launchReady && (!launchIntent || launchIntent.mode === mode);
@@ -117,13 +150,90 @@ function controls() {
   $('import-save').disabled = !launchReady || !workspace || !!isBusy();
   $('export-saves').disabled = !launchReady || !workspace;
   $('allow-diagnostic').disabled = !launchReady || !!isBusy();
+  $('saved-campaign').disabled = !launchReady || !!isBusy();
+  $('saved-slot').disabled = !launchReady || !!isBusy() || !saveEntries.length;
+  $('resume-copy').disabled = $('prepare-stock').disabled || !saveEntries.some(entry => entry.name === $('saved-slot').value);
+  if (localContext) $('resume-copy').disabled = true;
+  const localDiagnosticAllowed = !localBuild || localBuild.build.pipeline.exitCode === 0 && localBuild.build.pipeline.missionSourceGate === 'PASS_RUNTIME_UNVERIFIED' || $('allow-diagnostic').checked;
+  $('prepare-local-stock').disabled = !localBuild || !launchReady || !!isBusy() || !has('stock') || !localDiagnosticAllowed;
+  $('prepare-local-debug').disabled = !localBuild || !launchReady || !!isBusy() || !has('modlab') || !localDiagnosticAllowed;
+  $('prepare-local-validate').disabled = $('prepare-local-debug').disabled;
+  $('local-build-file').disabled = !!isBusy();
+  $('local-build-load-url').disabled = !!isBusy();
 }
 function campaign() {
   const id = $('save-id').value;
   if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(id)) throw new Error('Use a campaign name with lowercase letters, numbers, dots, underscores or dashes.');
   return id;
 }
-function namespace(id) { return `${project.state.saveNamespace}.${id}`; }
+function saveRoot() { return localContext && localBuild ? localBuild.saveRoot : project.state.saveNamespace; }
+function namespace(id) { return `${saveRoot()}.${id}`; }
+async function refreshSavedGames() {
+  if (!workspace) return;
+  const generation = ++saveListGeneration;
+  const prior = $('saved-slot').value;
+  saveEntries = [];
+  $('saved-slot').replaceChildren(); controls();
+  try {
+    const id = campaign();
+    const [namespaces, entries] = await Promise.all([
+      listNativeSaveNamespaces(store, project.id, saveRoot()), workspace.listSaves(namespace(id))
+    ]);
+    if (generation !== saveListGeneration) return;
+    const prefix = saveRoot() + '.';
+    const campaigns = namespaces.map(value => value.slice(prefix.length)).filter(value => /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value));
+    const campaignList = $('saved-campaign');
+    campaignList.replaceChildren(new Option('Choose a saved campaign', ''));
+    for (const name of campaigns) campaignList.add(new Option(name, name));
+    campaignList.value = campaigns.includes(id) ? id : '';
+    saveEntries = entries.filter(entry => !entry.name.includes('/') && /\.(?:a?sav)$/.test(entry.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of saveEntries) $('saved-slot').add(new Option(
+      entry.name + ' · ' + Math.ceil(entry.size / 1024) + ' KB · revision ' + entry.version, entry.name));
+    if (saveEntries.some(entry => entry.name === prior)) $('saved-slot').value = prior;
+    $('save-library-status').textContent = saveEntries.length ?
+      saveEntries.length + ' saved game(s) in this browser. Earlier revisions of a replaced slot are not retained yet.' :
+      'No saved games in this campaign. Save inside the game first.';
+    if (!saveEntries.length) $('saved-slot').add(new Option('No saved games', ''));
+  } catch (error) {
+    if (generation !== saveListGeneration) return;
+    $('save-library-status').textContent = 'Could not list saves: ' + error.message;
+  } finally { if (generation === saveListGeneration) controls(); }
+}
+$('save-id').addEventListener('input', () => {
+  ++saveListGeneration; saveEntries = []; $('saved-slot').replaceChildren(); controls();
+});
+$('save-id').addEventListener('change', refreshSavedGames);
+$('saved-campaign').addEventListener('change', () => {
+  if (!$('saved-campaign').value) return;
+  $('save-id').value = $('saved-campaign').value; refreshSavedGames();
+});
+$('saved-slot').addEventListener('change', controls);
+$('resume-copy').addEventListener('click', async () => {
+  if (isBusy() || $('resume-copy').disabled) return;
+  const entry = saveEntries.find(value => value.name === $('saved-slot').value);
+  if (!entry) return;
+  copyingSave = true; controls(); clearError();
+  let selected;
+  try {
+    const snapshot = await workspace.snapshot();
+    await requireLaunchBinding(launchIntent, snapshot, 'play');
+    requireCurrentBuild(snapshot, build);
+    const newId = 'resume-' + crypto.randomUUID();
+    selected = await copySaveForResume(workspace, {
+      sourceNamespace: namespace(campaign()), targetNamespace: namespace(newId),
+      name: entry.name, expectedSha256: entry.sha256
+    });
+    $('save-id').value = newId;
+    status('Continuation copy created. The original saved game is unchanged.');
+  } catch (error) { showError(error); }
+  finally { copyingSave = false; controls(); }
+  if (selected) {
+    // All runtime input checks still apply; only the selected native save is mounted.
+    await prepare('stock', 'play', { resumeSelection: selected });
+  }
+  await refreshSavedGames();
+});
 async function selectedSaves(id) {
   const entries = await workspace.listSaves(namespace(id)), files = [];
   for (const entry of entries) {
@@ -204,20 +314,22 @@ function syncSaves() {
   return pendingSync;
 }
 
-async function prepare(engineId, requestedMode) {
+async function prepare(engineId, requestedMode, { resumeSelection = null, local = null } = {}) {
   if (isBusy() || !launchReady || launchIntent && launchIntent.mode !== requestedMode) return;
   clearError(); preparing = true; mode = requestedMode; controls(); feedback.begin();
   try {
     // Refuse an obsolete build before acquiring engine data or discarding
     // the previous session's evidence. This snapshot is verified again by
     // prepareRuntime before any new runtime can be created.
-    const snapshot = await workspace.snapshot();
+    localContext = !!local;
+    const snapshot = local ? local.snapshot : await workspace.snapshot();
     await requireLaunchBinding(launchIntent, snapshot, mode);
-    await requireLaunchBinding(launchIntent, sourceManifest, mode);
-    requireCurrentBuild(snapshot, build);
+    if (!local) await requireLaunchBinding(launchIntent, sourceManifest, mode);
+    requireCurrentBuild(snapshot, local ? local.build : build);
+    $('session-end').hidden = true; $('empty-stage').hidden = false; sessionStarted = false;
     const graphicsAvailable = probeWebGL(document);
     selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
-    output.length = 0; runtimeWarnings = 0; $('log').textContent = ''; $('runtime-alert').hidden = true; $('runtime-details').open = false;
+    output.length = 0; $('log').textContent = ''; toasts.clear(); $('runtime-details').open = false;
     preferenceNamespace = `settings.${engineId}.${selectedSaveId}`; preferenceConflict = false;
     const preferencesFile = await workspace.readSave(preferenceNamespace, 'options.cfg');
     preferenceHash = preferencesFile?.sha256 ?? null;
@@ -230,19 +342,21 @@ async function prepare(engineId, requestedMode) {
     const saves = await selectedSaves(selectedSaveId);
     sessionHashes = new Map(saves.map(file => [file.path, file.sha256]));
     feedback.phase('Loading and checking game resources…');
-    if (!gameFiles) {
+    let staged = gameFiles, receipt = pipelineReceipt;
+    if (local) { staged = local.stagedFiles; receipt = local.pipelineReceipt; }
+    else if (!staged) {
       feedback.phase('Loading the selected game build…');
       const contentBase = new URL('./', localURL(release.gameBuild.url));
-      pipelineReceipt = await fetchChecked(build.pipelineReceipt, contentBase);
-      gameFiles = await hydrate(build.files, contentBase, (complete, total) =>
+      receipt = pipelineReceipt = await fetchChecked(build.pipelineReceipt, contentBase);
+      staged = gameFiles = await hydrate(build.files, contentBase, (complete, total) =>
         feedback.phase('Loading game build · ' + complete + '/' + total, complete, total), 'game-build');
     }
     const resources = await hydrate(engine.resources, engineBase, (complete, total) =>
       feedback.phase('Loading and checking game resources · ' + complete + '/' + total, complete, total), 'engine-resources');
     feedback.phase('Verifying the project and preparing the engine…');
-    activePrepared = await prepareRuntime({ snapshot, build, pipelineReceipt, stagedFiles: gameFiles,
+    activePrepared = await prepareRuntime({ snapshot, build: local ? local.build : build, pipelineReceipt: receipt, stagedFiles: staged,
       engine: engine.identity, engineFiles: resources, saveFiles: saves, saveId: selectedSaveId,
-      preferencesFile, runId: crypto.randomUUID(), mode, allowDiagnostic: $('allow-diagnostic').checked });
+      preferencesFile, runId: crypto.randomUUID(), mode, allowDiagnostic: $('allow-diagnostic').checked, resumeSelection });
     feedback.phase('Downloading and checking the engine…');
     const [factoryBytes, wasmBinary] = await Promise.all([
       fetchChecked(engine.factory, engineBase), fetchChecked(engine.wasm, engineBase)]);
@@ -252,6 +366,7 @@ async function prepare(engineId, requestedMode) {
       onState: state => {
         if (state === 'exited' || state === 'failed') {
           finalizing = true; touchText.setAvailable(false); $('touch-hint').hidden = true;
+          if (sessionStarted) showSessionEnd({ kind: 'pending', title: 'Finishing session…', detail: 'Capturing saved games and diagnostics.' }, true);
         }
         if (state === 'ready') status('Ready. Start when you want to enable game audio and input.');
         if (state === 'running') status(mode === 'validate' ? 'The engine is validating this project…' : 'Game running. Use the game’s Save menu or F5 to save your progress.');
@@ -263,15 +378,15 @@ async function prepare(engineId, requestedMode) {
     feedback.ready(mode === 'validate' ? 'Ready to run validation.' : 'Game ready. Tap Start game & audio to continue.');
     session.finished.then(async result => {
       clearInterval(saveTimer); $('start-runtime').hidden = true;
+      let persistenceFailed = false;
       try { await pendingSync; if (result.saves) await persistCapture(result); }
-      catch (error) { showError(error); }
+      catch (error) { persistenceFailed = true; showError(error); }
       if (result.error || result.exitCode !== 0 || result.traceError) {
-        status('This run needs attention. Your captured saves and diagnostics can be exported.');
         showError(result.error || result.traceError || `The engine exited with status ${result.exitCode}.`);
-      } else if (saveConflict || preferenceConflict) {
-        status('Session ended with unsaved state. Export your saved games or diagnostics before starting another session.');
-      } else status(mode === 'validate' ? 'Validation complete. The engine loaded the project successfully.' : 'Session ended. Your saved games are kept in this browser.');
-      finalizing = false; controls();
+      }
+      const presentation = describeSessionEnd({ mode, result, persistenceFailed, saveConflict, preferenceConflict });
+      status(presentation.status); await refreshSavedGames(); finalizing = false; controls();
+      showSessionEnd(presentation); sessionStarted = false;
     }).catch(showError);
   } catch (error) {
     finalizing = false; feedback.fail();
@@ -284,14 +399,67 @@ async function prepare(engineId, requestedMode) {
 $('prepare-stock').addEventListener('click', () => prepare('stock', 'play'));
 $('prepare-debug').addEventListener('click', () => prepare('modlab', 'debug'));
 $('prepare-validate').addEventListener('click', () => prepare('modlab', 'validate'));
+async function prepareLocal(engineId, requestedMode) {
+  if (!localBuild || isBusy()) return;
+  if (launchIntent) { showError(new Error('Local builds are not available in a bound Studio launch.')); return; }
+  await prepare(engineId, requestedMode, { local: localBuild });
+}
+$('prepare-local-stock').addEventListener('click', () => prepareLocal('stock', 'play'));
+$('prepare-local-debug').addEventListener('click', () => prepareLocal('modlab', 'debug'));
+$('prepare-local-validate').addEventListener('click', () => prepareLocal('modlab', 'validate'));
+function localGatePasses() {
+  return !!localBuild && localBuild.build.pipeline.exitCode === 0 &&
+    localBuild.build.pipeline.missionSourceGate === 'PASS_RUNTIME_UNVERIFIED';
+}
+async function loadLocalBundle(bytes) {
+  clearError();
+  $('local-build-status').textContent = 'Verifying the bundle…';
+  try {
+    const loaded = await importLocalBuild(bytes);
+    localBuild = { ...loaded, saveRoot: 'local.' + loaded.build.contentTreeSha256.slice(0, 40) };
+    localContext = true;
+    $('local-build-project').textContent = loaded.build.projectId;
+    $('local-build-label').hidden = false;
+    $('local-build-status').textContent = `Verified local build of ${loaded.build.projectId} · revision ${loaded.snapshot.commit.slice(0, 12)} · ${loaded.stagedFiles.length} game files. Its saved games are kept separate from the qualified release.` +
+      (localGatePasses() ? '' : ' Its source gate has not passed, so it opens only as a development build.');
+    if (build) $('diagnostic-notice').hidden = build.pipeline.exitCode === 0 &&
+      build.pipeline.missionSourceGate === 'PASS_RUNTIME_UNVERIFIED' && localGatePasses();
+    status('Local build loaded. Play it from the Local build card, or keep using the qualified release.');
+    await refreshSavedGames();
+  } catch (error) {
+    $('local-build-status').textContent = 'That bundle was not loaded.';
+    showError(error);
+  }
+  controls();
+}
+$('local-build-file').addEventListener('change', async event => {
+  const file = event.target.files[0]; event.target.value = '';
+  if (file) await loadLocalBundle(new Uint8Array(await file.arrayBuffer()));
+});
+$('local-build-load-url').addEventListener('click', async () => {
+  const value = $('local-build-url').value.trim();
+  if (!value) return;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') throw new Error('Local build URLs must use HTTPS.');
+    $('local-build-status').textContent = 'Downloading the bundle…';
+    await loadLocalBundle(await fetchLocalBundle(url));
+  } catch (error) {
+    $('local-build-status').textContent = 'That bundle was not loaded.';
+    showError(error);
+  }
+});
 $('allow-diagnostic').addEventListener('change', controls);
 $('start-runtime').addEventListener('click', () => {
   try {
-    $('start-runtime').hidden = true; feedback.dismiss(); $('empty-stage').hidden = true; $('game-stage').hidden = mode === 'validate';
+    $('start-runtime').hidden = true; feedback.dismiss(); $('empty-stage').hidden = true; $('session-end').hidden = true;
+    sessionStarted = true; document.body.dataset.gameActive = String(mode !== 'validate');
+    $('game-stage').hidden = mode === 'validate'; gameViewport.refresh();
     $('fullscreen').hidden = mode === 'validate';
     touchText.setAvailable(mode !== 'validate');
     $('touch-hint').hidden = mode === 'validate' || !observeBrowserHost(window).host.includes('pointer.touch');
-    session.start(); $('canvas').focus(); $('game-stage').scrollIntoView({ block: 'center' });
+    session.start();
+    if (mode !== 'validate') { $('canvas').focus(); $('game-stage').scrollIntoView({ block: 'center' }); }
     saveTimer = setInterval(syncSaves, 2000);
   } catch (error) { showError(error); }
 });
@@ -314,7 +482,8 @@ $('import-save').addEventListener('change', async event => {
     relativePath(file.name);
     if (file.name.includes('/') || !/\.(?:a?sav)$/.test(file.name) || file.size > 128 * 1024 * 1024) throw new Error('Select a native .sav or .asav file.');
     await workspace.writeSave(namespace(campaign()), file.name, new Uint8Array(await file.arrayBuffer()), { expectedSha256: null });
-    $('save-status').textContent = 'Save imported. Open it from the game’s Load menu.';
+    $('save-status').textContent = 'Save imported. Choose it in Saved games or open it from the game’s Load menu.';
+    await refreshSavedGames();
   } catch (error) { showError(error.code === 'SOURCE_CONFLICT' ? new Error('A save with that name already exists. Choose a new campaign to import it without overwriting your existing save.') : error); }
   finally { event.target.value = ''; }
 });
@@ -450,14 +619,15 @@ try {
     button.addEventListener('click', () => downloadArtifact(target, button)); $('source-downloads').append(button);
   }
   store.subscribe(async event => {
-    if (event.table !== 'source' || !activePrepared) return;
+    if (event.table === 'saves' && event.key?.[0] === project.id && !isBusy()) { await refreshSavedGames(); return; }
+    if (event.table !== 'source' || !activePrepared || localContext) return;
     const current = await workspace.snapshot();
     if (current.treeSha256 !== activePrepared.receipt.source.treeSha256) $('session-detail').textContent += ' · Source has changed. Rebuild before the next run.';
   });
   const requested = launchIntent && ({play:'stock OXCE',debug:'ModLab debug',validate:'ModLab validation'}[launchIntent.mode]);
   if (launchIntent && !release.engines.some(engine=>engine.id===(launchIntent.mode==='play'?'stock':'modlab'))) throw new Error('Requested engine is not available in this workshop release');
   status(requested ? 'Studio requested ' + requested + ' for this exact saved project. Choose Load to prepare the engine.' : release.engines.length ? 'Choose OXCE to play or ModLab to inspect the same project.' : 'No engine build is included in this release.');
-  finishOpen(); launchReady=true; controls(); finishLaunchCheck(true); offlineSetup();
+  finishOpen(); launchReady=true; controls(); finishLaunchCheck(true); offlineSetup(); await refreshSavedGames();
 } catch (error) { finishOpen({ outcome: 'failed' }); launchReady=false; finishLaunchCheck(false); status('The workshop could not open this project.'); $('offline-state').textContent = 'Unavailable'; showError(error); controls(); }
 
 $('export-performance').addEventListener('click', () => {
@@ -479,3 +649,4 @@ $('offline-pack').addEventListener('click', async () => {
     $('offline-pack').disabled = false;
   }
 });
+

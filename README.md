@@ -1,5 +1,8 @@
 # OXCE Mod Studio — public preview
 
+> **Provenance:** Original software by the SemperSupra contributors — Apache-2.0. A mod-authoring studio that works with OXCE; the engine itself is upstream's (see Provenance in the engine repo).
+> Unofficial fan project — not affiliated with or endorsed by the OpenXcom or OXCE projects.
+
 Public release repository for OXCE Mod Studio and the Signal Frontier
 development preview.
 
@@ -10,6 +13,8 @@ Signal Frontier is an original standalone game for the OpenXcom Extended
 none. The preview runs the actual stock OXCE engine, and a ModLab
 observer/diagnostic build, as WebAssembly in your browser; saves stay in your
 browser and can be exported.
+
+![Screenshot: the Signal Frontier workshop page, with the Play path for the browser preview visible in the first tool card.](docs/images/workshop.png)
 
 ## Start here: play
 
@@ -73,6 +78,11 @@ This is a **chapters I–IV development preview**, not a finished game.
   summary, including this one. That record is written at packaging time, so
   its `browserExecution: NOT_RUN` predates the workflow's Chromium replay,
   whose evidence is the run's `source-build-evidence` artifact.
+
+  The replay evidence for the current release is the [workflow run linked
+  here](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/51264582720);
+  release.json predates the replay step and its browserExecution field is
+  superseded by that run.
 
 <details>
 <summary>Exact build pins</summary>

@@ -315,36 +315,126 @@ func verify(archive string, destination string) (result error) {
 	fmt.Printf("Verified %d files\n", len(m.Files))
 	return nil
 }
-func main() {
-	if len(os.Args) < 3 {
-		fmt.Fprintln(os.Stderr, "usage: packer pack DIRECTORY ARCHIVE.zip | verify ARCHIVE.zip | unpack ARCHIVE.zip NEW_DIRECTORY")
-		os.Exit(2)
+func toolName(program string) string {
+	if program == "" {
+		return "local-project-packer"
 	}
-	var err error
-	switch os.Args[1] {
+	return filepath.Base(program)
+}
+
+func printHelp(w io.Writer, program string) {
+	name := toolName(program)
+	fmt.Fprintf(w, `Local project packer — offline file transport
+
+Start with these three steps:
+  %s pack <source-folder> <new-archive.zip>
+  %s verify <archive.zip>
+  %s unpack <archive.zip> <new-folder>
+
+The archive stays on this device. The packer does not upload files or execute
+their contents. The archive must be outside the source folder; unpack needs a
+folder that does not already exist.
+
+For details, run: %s help <command> (pack, verify, unpack, or limits)
+`, name, name, name, name)
+}
+
+func printCommandHelp(w io.Writer, program, command string) bool {
+	name := toolName(program)
+	switch command {
 	case "pack":
-		if len(os.Args) != 4 {
-			err = errors.New("pack requires directory and new archive")
-		} else {
-			err = pack(os.Args[2], os.Args[3])
-		}
+		fmt.Fprintf(w, `Usage: %s pack <source-folder> <new-archive.zip>
+
+Copies regular files from the source folder into a ZIP with a SHA-256 manifest.
+The output archive must be new and outside the source folder. The source is not
+modified. Run %s verify <new-archive.zip> before sharing or restoring it.
+`, name, name)
 	case "verify":
-		if len(os.Args) != 3 {
-			err = errors.New("verify requires archive")
-		} else {
-			err = verify(os.Args[2], "")
-		}
+		fmt.Fprintf(w, `Usage: %s verify <archive.zip>
+
+Checks the package format, file list, sizes, safe paths, and SHA-256 hashes.
+This command does not extract files or change the archive.
+`, name)
 	case "unpack":
-		if len(os.Args) != 4 {
-			err = errors.New("unpack requires archive and new directory")
-		} else {
-			err = verify(os.Args[2], os.Args[3])
-		}
+		fmt.Fprintf(w, `Usage: %s unpack <archive.zip> <new-folder>
+
+Verifies every listed file while extracting it. The destination folder must not
+already exist. Files are created with private permissions; existing files are
+never replaced.
+`, name)
+	case "limits":
+		fmt.Fprintln(w, `Package limits and refused content
+
+- Up to 100,000 files and 16 GiB of file data.
+- Git metadata, symbolic links, special files, unsafe paths, and path collisions
+  are refused. Empty directories are not preserved.
+- Review the source folder for private or unwanted files before packing. Keep a
+  separate backup. This tool does not upload or execute file contents.`)
 	default:
-		err = errors.New("unknown command")
+		return false
+	}
+	return true
+}
+
+func printUsageError(w io.Writer, program, message, usage string) int {
+	fmt.Fprintln(w, message)
+	fmt.Fprintf(w, "Usage: %s %s\n", toolName(program), usage)
+	fmt.Fprintf(w, "Run '%s help' for the three-step workflow.\n", toolName(program))
+	return 2
+}
+
+func run(program string, args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
+		if len(args) > 1 {
+			topic := args[len(args)-1]
+			if printCommandHelp(stdout, program, topic) {
+				return 0
+			}
+			fmt.Fprintf(stderr, "unknown help topic %q\n", topic)
+			printHelp(stderr, program)
+			return 2
+		}
+		printHelp(stdout, program)
+		return 0
+	}
+	if len(args) == 2 && (args[1] == "-h" || args[1] == "--help") {
+		if printCommandHelp(stdout, program, args[0]) {
+			return 0
+		}
+		fmt.Fprintf(stderr, "unknown command %q\n", args[0])
+		printHelp(stderr, program)
+		return 2
+	}
+
+	var err error
+	switch args[0] {
+	case "pack":
+		if len(args) != 3 {
+			return printUsageError(stderr, program, "pack needs a source folder and a new archive", "pack <source-folder> <new-archive.zip>")
+		}
+		err = pack(args[1], args[2])
+	case "verify":
+		if len(args) != 2 {
+			return printUsageError(stderr, program, "verify needs one archive", "verify <archive.zip>")
+		}
+		err = verify(args[1], "")
+	case "unpack":
+		if len(args) != 3 {
+			return printUsageError(stderr, program, "unpack needs an archive and a new folder", "unpack <archive.zip> <new-folder>")
+		}
+		err = verify(args[1], args[2])
+	default:
+		fmt.Fprintf(stderr, "unknown command %q\n", args[0])
+		printHelp(stderr, program)
+		return 2
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		fmt.Fprintf(stderr, "%s: %v\n", args[0], err)
+		return 1
 	}
+	return 0
+}
+
+func main() {
+	os.Exit(run(os.Args[0], os.Args[1:], os.Stdout, os.Stderr))
 }
