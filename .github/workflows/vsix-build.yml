@@ -1,0 +1,87 @@
+name: VSIX build
+
+# Builds the VS Code extension packages on free public runners.
+# Nothing here installs into a user environment: outputs are artifacts,
+# and the sealed VSIX digests are verified fail-closed before any build.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/vsix-recovery]
+    paths:
+      - 'tools/visual-editors/**'
+      - 'tools/oxce-ruleset-web/**'
+      - '.vscode/extensions/**'
+      - '.github/workflows/vsix-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sealed-digests:
+    name: Verify sealed VSIX digests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sealed artifacts match the qualification record
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' \
+            '82862258adfd5ba2c4125265852bfc6246f0eae73757840be805219f10cce4ba' \
+            '.vscode/extensions/visual-editors-web-0.1.0.vsix' | sha256sum --check
+          printf '%s  %s\n' \
+            'f0e23a3af97829fe3079ee64fec687e622af8ebf5300217a016f2cb9f1e02391' \
+            '.vscode/extensions/oxce-ruleset-web-0.1.0.vsix' | sha256sum --check
+
+  visual-editors:
+    name: Build and test visual-editors
+    needs: sealed-digests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/visual-editors
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tools/visual-editors/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run package
+      - name: Report produced VSIX digest
+        run: |
+          ls -l dist/
+          sha256sum dist/*.vsix | tee "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-editors-vsix
+          path: tools/visual-editors/dist/*.vsix
+          if-no-files-found: error
+      - name: Verify workspace against the sealed VSIX
+        run: npm run verify:workspace
+
+  ruleset-web:
+    name: Build and check oxce-ruleset-web
+    needs: sealed-digests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Package the ruleset VSIX from its checked-in dist
+        run: bash tools/oxce-ruleset-web/build.sh "$GITHUB_WORKSPACE/ruleset-web.vsix"
+      - name: Validate schemas and the sealed VSIX digest
+        run: node tools/oxce-ruleset-web/check.mjs
+      - name: Report produced VSIX
+        run: |
+          ls -l "$GITHUB_WORKSPACE/ruleset-web.vsix"
+          sha256sum "$GITHUB_WORKSPACE/ruleset-web.vsix" | tee "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ruleset-web-vsix
+          path: ruleset-web.vsix
+          if-no-files-found: error

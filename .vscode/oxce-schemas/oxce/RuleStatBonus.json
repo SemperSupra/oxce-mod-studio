@@ -1,0 +1,168 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "flatOne": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "flatHundred": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "tu": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "stamina": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "health": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "mana": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "bravery": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "reactions": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "firing": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "throwing": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "strength": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "psiStrength": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "psiSkill": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "melee": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "psi": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "strengthMelee": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "strengthThrowing": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "firingReactions": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "rank": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "rankUnified": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "fatalWounds": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "healthCurrent": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "manaCurrent": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "tuCurrent": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "energyCurrent": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "moraleCurrent": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "stunCurrent": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "healthNormalized": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "manaNormalized": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "tuNormalized": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "energyNormalized": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "moraleNormalized": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "stunNormalized": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "energyRegen": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "strengthScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "psiScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "psiSkillScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "psiStrengthScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "throwingScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "braveryScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "firingScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "healthScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "manaScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "tuScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "reactionsScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "staminaScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "meleeScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "strengthMeleeScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "strengthThrowingScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    },
+    "firingReactionsScaled": {
+      "$ref": "#/definitions/RuleStatBonusData"
+    }
+  },
+  "definitions": {
+    "RuleStatBonusData": {
+      "type": [
+        "number",
+        "array"
+      ],
+      "items": {
+        "type": "number"
+      }
+    }
+  }
+}

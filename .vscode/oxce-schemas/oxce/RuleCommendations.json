@@ -1,0 +1,116 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "criteria": {
+      "additionalProperties": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "type": "object"
+    },
+    "sprite": {
+      "type": "integer"
+    },
+    "killCriteria": {
+      "items": {
+        "items": {
+          "items": [
+            {
+              "type": "integer"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "missionMarkerFilter": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "missionTypeFilter": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "requires": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "units": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "soldierBonusTypes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  }
+}

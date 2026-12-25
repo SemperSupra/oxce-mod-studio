@@ -1,0 +1,247 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "requires": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "minStats": {
+      "$ref": "UnitStats.json"
+    },
+    "maxStats": {
+      "$ref": "UnitStats.json"
+    },
+    "statCaps": {
+      "$ref": "UnitStats.json"
+    },
+    "armor": {
+      "type": "string"
+    },
+    "costBuy": {
+      "type": "integer"
+    },
+    "costSalary": {
+      "type": "integer"
+    },
+    "standHeight": {
+      "type": "integer"
+    },
+    "kneelHeight": {
+      "type": "integer"
+    },
+    "floatHeight": {
+      "type": "integer"
+    },
+    "femaleFrequency": {
+      "type": "integer"
+    },
+    "value": {
+      "type": "integer"
+    },
+    "transferTime": {
+      "type": "integer"
+    },
+    "soldierNames": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "deathMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "deathFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleSoldier.json"
+    },
+    "group": {
+      "type": "integer"
+    },
+    "requiresBuyCountry": {
+      "type": "string"
+    },
+    "requiresBuyBaseFunc": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "trainingStatCaps": {
+      "$ref": "UnitStats.json"
+    },
+    "dogfightExperience": {
+      "$ref": "UnitStats.json"
+    },
+    "specialWeapon": {
+      "type": "string"
+    },
+    "spawnedSoldier": {
+      "type": "object"
+    },
+    "armorForAvatar": {
+      "type": "string"
+    },
+    "avatarOffsetX": {
+      "type": "integer"
+    },
+    "avatarOffsetY": {
+      "type": "integer"
+    },
+    "flagOffset": {
+      "type": "integer"
+    },
+    "allowPromotion": {
+      "type": "boolean"
+    },
+    "allowPiloting": {
+      "type": "boolean"
+    },
+    "monthlyBuyLimit": {
+      "type": "integer"
+    },
+    "monthlyBuyLimitMessage": {
+      "type": "string"
+    },
+    "costSalarySquaddie": {
+      "type": "integer"
+    },
+    "costSalarySergeant": {
+      "type": "integer"
+    },
+    "costSalaryCaptain": {
+      "type": "integer"
+    },
+    "costSalaryColonel": {
+      "type": "integer"
+    },
+    "costSalaryCommander": {
+      "type": "integer"
+    },
+    "moraleLossWhenKilled": {
+      "type": "integer"
+    },
+    "showTypeInInventory": {
+      "type": "boolean"
+    },
+    "statStrings": {
+      "items": {
+        "$ref": "StatString.json"
+      },
+      "type": "array"
+    },
+    "rankStrings": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "rankSprite": {
+      "$ref": "ModOffset.json"
+    },
+    "rankBattleSprite": {
+      "$ref": "ModOffset.json"
+    },
+    "rankTinySprite": {
+      "$ref": "ModOffset.json"
+    },
+    "skillIconSprite": {
+      "$ref": "ModOffset.json"
+    },
+    "skills": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "panicMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "panicFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "berserkMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "berserkFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "selectUnitMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "selectUnitFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "startMovingMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "startMovingFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "selectWeaponMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "selectWeaponFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "annoyedMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "annoyedFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "listOrder": {
+      "type": "integer"
+    },
+    "tags": {
+      "type": "object"
+    }
+  }
+}

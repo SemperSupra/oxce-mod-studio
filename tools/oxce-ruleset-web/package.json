@@ -1,0 +1,18 @@
+{
+  "name": "oxce-ruleset-web",
+  "displayName": "OXCE Ruleset Web",
+  "publisher": "sempersupra",
+  "version": "0.1.0",
+  "description": "Browser-compatible OXCE ruleset schema support for YAML.",
+  "license": "MIT",
+  "engines": { "vscode": "^1.96.0" },
+  "browser": "./dist/extension.js",
+  "main": "./dist/extension.js",
+  "extensionKind": ["workspace"],
+  "extensionDependencies": ["redhat.vscode-yaml"],
+  "activationEvents": ["onLanguage:yaml"],
+  "capabilities": { "virtualWorkspaces": true },
+  "contributes": {
+    "languages": [{ "id": "yaml", "extensions": [".rul"] }]
+  }
+}

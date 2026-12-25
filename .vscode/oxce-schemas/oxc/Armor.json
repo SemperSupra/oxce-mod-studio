@@ -1,0 +1,146 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "spriteSheet": {
+      "type": "string"
+    },
+    "spriteInv": {
+      "type": "string"
+    },
+    "allowInv": {
+      "type": "boolean"
+    },
+    "corpseItem": {
+      "deprecationMessage": "Deprecated: use \"corpseBattle\" or \"corpseGeo\" instead"
+    },
+    "corpseBattle": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "corpseGeo": {
+      "type": "string"
+    },
+    "storeItem": {
+      "type": "string"
+    },
+    "specialWeapon": {
+      "type": "string"
+    },
+    "frontArmor": {
+      "type": "integer"
+    },
+    "sideArmor": {
+      "type": "integer"
+    },
+    "rearArmor": {
+      "type": "integer"
+    },
+    "underArmor": {
+      "type": "integer"
+    },
+    "drawingRoutine": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 22
+    },
+    "drawBubbles": {
+      "type": "boolean"
+    },
+    "movementType": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4
+    },
+    "size": {
+      "type": "integer"
+    },
+    "weight": {
+      "type": "integer"
+    },
+    "stats": {
+      "$ref": "UnitStats.json"
+    },
+    "damageModifier": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "loftemps": {
+      "deprecationMessage": "Deprecated: use \"loftempsSet\" instead"
+    },
+    "loftempsSet": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "deathFrames": {
+      "type": "integer"
+    },
+    "constantAnimation": {
+      "type": "boolean"
+    },
+    "forcedTorso": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "spriteFaceGroup": {
+      "type": "integer"
+    },
+    "spriteHairGroup": {
+      "type": "integer"
+    },
+    "spriteRankGroup": {
+      "type": "integer"
+    },
+    "spriteUtileGroup": {
+      "type": "integer"
+    },
+    "spriteFaceColor": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "spriteHairColor": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "spriteRankColor": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "spriteUtileColor": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "units": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  }
+}

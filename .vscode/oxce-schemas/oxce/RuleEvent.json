@@ -1,0 +1,160 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "name"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleEvent.json"
+    },
+    "adhocMissionScriptTags": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "alignBottom": {
+      "type": "boolean"
+    },
+    "background": {
+      "type": "string"
+    },
+    "music": {
+      "type": "string"
+    },
+    "cutscene": {
+      "type": "string"
+    },
+    "regionList": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "city": {
+      "type": "boolean"
+    },
+    "points": {
+      "type": "integer"
+    },
+    "funds": {
+      "type": "integer"
+    },
+    "spawnedCraftType": {
+      "type": "string"
+    },
+    "spawnedPersons": {
+      "type": "integer"
+    },
+    "spawnedSoldier": {
+      "type": "object"
+    },
+    "spawnedPersonType": {
+      "type": "string"
+    },
+    "spawnedPersonName": {
+      "type": "string"
+    },
+    "invert": {
+      "type": "boolean"
+    },
+    "everyMultiItemList": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "everyMultiSoldierList": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "everyItemList": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "randomMultiItemList": {
+      "items": {
+        "$ref": "WeightedOptions.json"
+      },
+      "type": "array"
+    },
+    "randomMultiSoldierList": {
+      "items": {
+        "$ref": "WeightedOptions.json"
+      },
+      "type": "array"
+    },
+    "randomItemList": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "weightedItemList": {
+      "$ref": "WeightedOptions.json"
+    },
+    "researchList": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "interruptResearch": {
+      "type": "string"
+    },
+    "timer": {
+      "type": "integer"
+    },
+    "timerRandom": {
+      "type": "integer"
+    }
+  }
+}

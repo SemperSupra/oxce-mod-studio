@@ -1,0 +1,157 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleStartingCondition.json"
+    },
+    "type": {
+      "type": "string"
+    },
+    "defaultArmor": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "allowedArmors": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "forbiddenArmors": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "forbiddenArmorsInNextStage": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "allowedVehicles": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "forbiddenVehicles": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "allowedItems": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "forbiddenItems": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "allowedItemCategories": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "forbiddenItemCategories": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "allowedCraft": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "forbiddenCraft": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "allowedSoldierTypes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "forbiddenSoldierTypes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "requiredItems": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "craftTransformations": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "requireCommanderOnboard": {
+      "type": "boolean"
+    },
+    "destroyRequiredItems": {
+      "type": "boolean"
+    }
+  }
+}

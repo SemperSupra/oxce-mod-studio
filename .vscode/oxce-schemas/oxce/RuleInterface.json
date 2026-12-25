@@ -1,0 +1,132 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "palette": {
+      "type": "string"
+    },
+    "parent": {
+      "type": "string"
+    },
+    "music": {
+      "type": "string"
+    },
+    "elements": {
+      "items": {
+        "$ref": "#/definitions/Element"
+      },
+      "type": "array"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleInterface.json"
+    },
+    "backgroundImage": {
+      "type": "string"
+    },
+    "altBackgroundImage": {
+      "type": "string"
+    },
+    "upgBackgroundImage": {
+      "items": {
+        "items": {
+          "type": "string"
+        },
+        "minItems": 2,
+        "maxItems": 2,
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "sound": {
+      "$ref": "ModOffset.json"
+    }
+  },
+  "definitions": {
+    "Element": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "size": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "pos": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "color": {
+          "type": "integer"
+        },
+        "color2": {
+          "type": "integer"
+        },
+        "border": {
+          "type": "integer"
+        },
+        "TFTDMode": {
+          "type": "boolean"
+        },
+        "custom": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

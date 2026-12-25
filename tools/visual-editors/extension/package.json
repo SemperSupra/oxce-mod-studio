@@ -1,0 +1,17 @@
+{
+  "name":"visual-editors-web",
+  "displayName":"Visual Editors",
+  "publisher":"sempersupra",
+  "version":"0.1.0",
+  "description":"Browser-compatible visual project editor",
+  "engines":{"vscode":"^1.96.0"},
+  "browser":"./dist/extension.js",
+  "main":"./dist/extension.js",
+  "categories":["Other"],
+  "activationEvents":["onCustomEditor:visualEditors.project","onCommand:visualEditors.new"],
+  "capabilities":{"virtualWorkspaces":true,"untrustedWorkspaces":{"supported":true}},
+  "contributes":{
+    "commands":[{"command":"visualEditors.new","title":"Visual Editors: New Project"}],
+    "customEditors":[{"viewType":"visualEditors.project","displayName":"Visual Editors","selector":[{"filenamePattern":"*.visual.json"}],"priority":"default"}]
+  }
+}

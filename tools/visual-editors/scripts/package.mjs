@@ -1,0 +1,15 @@
+import {fileURLToPath} from 'node:url';
+import {mkdir,cp,rm,readFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import {resolve} from 'node:path';
+process.chdir(fileURLToPath(new URL('../',import.meta.url)));
+const stage=resolve('dist','vsix-stage');
+await rm(stage,{recursive:true,force:true});await mkdir(stage,{recursive:true});
+await cp('extension/package.json',stage+'/package.json');
+await cp('dist/extension.js',stage+'/dist/extension.js',{recursive:true});
+await cp('dist/web',stage+'/dist/web',{recursive:true});
+await cp('README.md',stage+'/README.md');
+await cp('THIRD_PARTY_NOTICES.txt',stage+'/THIRD_PARTY_NOTICES.txt');
+const vsce=resolve('node_modules/@vscode/vsce/vsce');
+execFileSync(process.execPath,[vsce,'package','--target','web','--no-dependencies','--no-rewrite-relative-links','--allow-missing-repository','--skip-license','--out',resolve('dist/visual-editors-web-0.1.0.vsix')],{cwd:stage,stdio:'inherit'});
+await rm(stage,{recursive:true,force:true});

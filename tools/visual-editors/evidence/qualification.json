@@ -1,0 +1,20 @@
+{
+  "version": "0.1.0",
+  "vsixSha256": "82862258adfd5ba2c4125265852bfc6246f0eae73757840be805219f10cce4ba",
+  "node": "24.24.0",
+  "vscodeWebCommit": "5333c1dd678257d8b3d71cbd683e0923ad2d3d0d",
+  "testWeb": "0.0.81",
+  "results": {
+    "nodeTests": "4/4 passed",
+    "standaloneChromium": "navigation, pixel edit, undo/redo, export, interface import and offline reload passed",
+    "vscodeWeb": "packaged VSIX custom editor opened; document edit and save passed",
+    "vscodeWebUI": "actual webview pixel edit, undo/redo and saved-document verification passed",
+    "cedarInspection": "static inspection passed"
+  },
+  "limitations": [
+    "Local test host only",
+    "No authenticated github.dev or Codespaces test",
+    "No pinned OXCE runtime comparison",
+    "No protected Cabin deployment or PWA installation test"
+  ]
+}

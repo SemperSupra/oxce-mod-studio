@@ -1,0 +1,138 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "name"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string"
+    },
+    "requires": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "space": {
+      "type": "integer"
+    },
+    "time": {
+      "type": "integer"
+    },
+    "cost": {
+      "type": "integer"
+    },
+    "requiredItems": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "producedItems": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "listOrder": {
+      "type": "integer"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleManufacture.json"
+    },
+    "requiresBaseFunc": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "transferTimes": {
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 0,
+      "maxItems": 3,
+      "type": "array"
+    },
+    "points": {
+      "type": "integer"
+    },
+    "refund": {
+      "type": "boolean"
+    },
+    "events": {
+      "$ref": "WeightedOptions.json"
+    },
+    "randomProducedItems": {
+      "items": {
+        "$ref": "#/definitions/RandomProductionItem"
+      },
+      "type": "array"
+    },
+    "spawnedSoldier": {
+      "type": "object"
+    },
+    "spawnedPersonType": {
+      "type": "string"
+    },
+    "spawnedPersonName": {
+      "type": "string"
+    }
+  },
+  "definitions": {
+    "RandomProductionItem": {
+      "items": [
+        {
+          "type": "integer"
+        },
+        {
+          "$ref": "WeightedOptions.json"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "type": "array"
+    }
+  }
+}

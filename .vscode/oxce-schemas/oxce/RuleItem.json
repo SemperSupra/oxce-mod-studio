@@ -1,0 +1,943 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "requires": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "size": {
+      "type": "number"
+    },
+    "costBuy": {
+      "type": "integer"
+    },
+    "costSell": {
+      "type": "integer"
+    },
+    "transferTime": {
+      "type": "integer"
+    },
+    "weight": {
+      "type": "integer"
+    },
+    "bigSprite": {
+      "$ref": "ModOffset.json"
+    },
+    "floorSprite": {
+      "$ref": "ModOffset.json"
+    },
+    "handSprite": {
+      "$ref": "ModOffset.json"
+    },
+    "bulletSprite": {
+      "$ref": "ModOffset.json"
+    },
+    "fireSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "hitSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "meleeSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "hitAnimation": {
+      "$ref": "ModOffset.json"
+    },
+    "meleeAnimation": {
+      "$ref": "ModOffset.json"
+    },
+    "meleeHitSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "power": {
+      "type": "integer"
+    },
+    "compatibleAmmo": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "damageType": {
+      "type": "integer"
+    },
+    "accuracyAuto": {
+      "type": "integer"
+    },
+    "accuracySnap": {
+      "type": "integer"
+    },
+    "accuracyAimed": {
+      "type": "integer"
+    },
+    "tuAuto": {
+      "type": "integer"
+    },
+    "tuSnap": {
+      "type": "integer"
+    },
+    "tuAimed": {
+      "type": "integer"
+    },
+    "clipSize": {
+      "type": "integer"
+    },
+    "accuracyMelee": {
+      "type": "integer"
+    },
+    "tuMelee": {
+      "type": "integer"
+    },
+    "battleType": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 11
+    },
+    "twoHanded": {
+      "type": "boolean"
+    },
+    "waypoints": {
+      "type": "integer"
+    },
+    "fixedWeapon": {
+      "type": "boolean"
+    },
+    "invWidth": {
+      "type": "integer"
+    },
+    "invHeight": {
+      "type": "integer"
+    },
+    "painKiller": {
+      "type": "integer"
+    },
+    "heal": {
+      "type": "integer"
+    },
+    "stimulant": {
+      "type": "integer"
+    },
+    "woundRecovery": {
+      "type": "integer"
+    },
+    "healthRecovery": {
+      "type": "integer"
+    },
+    "stunRecovery": {
+      "type": "integer"
+    },
+    "energyRecovery": {
+      "type": "integer"
+    },
+    "tuUse": {
+      "type": "integer"
+    },
+    "recoveryPoints": {
+      "type": "integer"
+    },
+    "armor": {
+      "type": "integer"
+    },
+    "turretType": {
+      "type": "integer"
+    },
+    "recover": {
+      "type": "boolean"
+    },
+    "ignoreInBaseDefense": {
+      "type": "boolean"
+    },
+    "liveAlien": {
+      "type": "boolean"
+    },
+    "blastRadius": {
+      "type": "integer"
+    },
+    "attraction": {
+      "type": "integer"
+    },
+    "flatRate": {
+      "type": "boolean"
+    },
+    "arcingShot": {
+      "type": "boolean"
+    },
+    "listOrder": {
+      "type": "integer"
+    },
+    "maxRange": {
+      "type": "integer"
+    },
+    "aimRange": {
+      "type": "integer"
+    },
+    "snapRange": {
+      "type": "integer"
+    },
+    "autoRange": {
+      "type": "integer"
+    },
+    "minRange": {
+      "type": "integer"
+    },
+    "dropoff": {
+      "type": "integer"
+    },
+    "bulletSpeed": {
+      "type": "integer"
+    },
+    "explosionSpeed": {
+      "type": "integer"
+    },
+    "autoShots": {
+      "type": "integer"
+    },
+    "shotgunPellets": {
+      "type": "integer"
+    },
+    "zombieUnit": {
+      "type": "string"
+    },
+    "strengthApplied": {
+      "type": "boolean"
+    },
+    "skillApplied": {
+      "type": "boolean"
+    },
+    "LOSRequired": {
+      "type": "boolean"
+    },
+    "meleePower": {
+      "type": "integer"
+    },
+    "underwaterOnly": {
+      "type": "boolean"
+    },
+    "landOnly": {
+      "type": "boolean"
+    },
+    "specialType": {
+      "type": "integer"
+    },
+    "vaporColor": {
+      "$ref": "ModOffset.json"
+    },
+    "vaporDensity": {
+      "type": "integer"
+    },
+    "vaporProbability": {
+      "type": "integer"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleItem.json"
+    },
+    "ufopediaType": {
+      "type": "string"
+    },
+    "nameAsAmmo": {
+      "type": "string"
+    },
+    "vehicleFixedAmmoSlot": {
+      "type": "integer"
+    },
+    "requiresBuy": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "requiresBuyCountry": {
+      "type": "string"
+    },
+    "requiresBuyBaseFunc": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "recoveryDividers": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "recoveryTransformations": {
+      "additionalProperties": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "type": "object"
+    },
+    "categories": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "specialIconSprite": {
+      "$ref": "ModOffset.json"
+    },
+    "reloadSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "primeSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "unprimeSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "hitMissSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "meleeMissSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "psiSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "psiMissSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "hitMissAnimation": {
+      "$ref": "ModOffset.json"
+    },
+    "meleeMissAnimation": {
+      "$ref": "ModOffset.json"
+    },
+    "psiAnimation": {
+      "$ref": "ModOffset.json"
+    },
+    "psiMissAnimation": {
+      "$ref": "ModOffset.json"
+    },
+    "hitAnimFrames": {
+      "type": "integer"
+    },
+    "hitMissAnimFrames": {
+      "type": "integer"
+    },
+    "meleeAnimFrames": {
+      "type": "integer"
+    },
+    "meleeMissAnimFrames": {
+      "type": "integer"
+    },
+    "psiAnimFrames": {
+      "type": "integer"
+    },
+    "psiMissAnimFrames": {
+      "type": "integer"
+    },
+    "explosionHitSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "damageAlter": {
+      "$ref": "RuleDamageType.json"
+    },
+    "meleeType": {
+      "type": "integer"
+    },
+    "meleeAlter": {
+      "$ref": "RuleDamageType.json"
+    },
+    "painKillerActionName": {
+      "type": "string"
+    },
+    "stimulantActionName": {
+      "type": "string"
+    },
+    "healActionName": {
+      "type": "string"
+    },
+    "medikitActionName": {
+      "type": "string"
+    },
+    "psiAttackName": {
+      "type": "string"
+    },
+    "primeActionName": {
+      "type": "string"
+    },
+    "primeActionMessage": {
+      "type": "string"
+    },
+    "unprimeActionName": {
+      "type": "string"
+    },
+    "unprimeActionMessage": {
+      "type": "string"
+    },
+    "sellActionMessage": {
+      "type": "string"
+    },
+    "fuseType": {
+      "type": "integer",
+      "minimum": -3,
+      "maximum": 24
+    },
+    "hiddenOnMinimap": {
+      "type": "boolean"
+    },
+    "inventoryMoveCost": {
+      "$ref": "#/definitions/RuleInventoryMoveCost"
+    },
+    "fuseTriggerEvents": {
+      "$ref": "#/definitions/RuleItemFuseTrigger"
+    },
+    "accuracyUse": {
+      "type": "integer"
+    },
+    "accuracyMindControl": {
+      "type": "integer"
+    },
+    "accuracyPanic": {
+      "type": "integer"
+    },
+    "accuracyThrow": {
+      "type": "integer"
+    },
+    "accuracyCloseQuarters": {
+      "type": "integer"
+    },
+    "noLOSAccuracyPenalty": {
+      "type": "integer"
+    },
+    "tuMindControl": {
+      "type": "integer"
+    },
+    "tuPanic": {
+      "type": "integer"
+    },
+    "tuThrow": {
+      "type": "integer"
+    },
+    "tuPrime": {
+      "type": "integer"
+    },
+    "tuUnprime": {
+      "type": "integer"
+    },
+    "costAimed": {
+      "$ref": "#/definitions/RuleItemCost"
+    },
+    "costAuto": {
+      "$ref": "#/definitions/RuleItemCost"
+    },
+    "costSnap": {
+      "$ref": "#/definitions/RuleItemCost"
+    },
+    "costMelee": {
+      "$ref": "#/definitions/RuleItemCost"
+    },
+    "costUse": {
+      "$ref": "#/definitions/RuleItemCost"
+    },
+    "costMindControl": {
+      "$ref": "#/definitions/RuleItemCost"
+    },
+    "costPanic": {
+      "$ref": "#/definitions/RuleItemCost"
+    },
+    "costThrow": {
+      "$ref": "#/definitions/RuleItemCost"
+    },
+    "costPrime": {
+      "$ref": "#/definitions/RuleItemCost"
+    },
+    "costUnprime": {
+      "$ref": "#/definitions/RuleItemCost"
+    },
+    "flatAimed": {
+      "$ref": "#/definitions/RuleItemPercent"
+    },
+    "flatAuto": {
+      "$ref": "#/definitions/RuleItemPercent"
+    },
+    "flatSnap": {
+      "$ref": "#/definitions/RuleItemPercent"
+    },
+    "flatMelee": {
+      "$ref": "#/definitions/RuleItemPercent"
+    },
+    "flatUse": {
+      "$ref": "#/definitions/RuleItemPercent"
+    },
+    "flatThrow": {
+      "$ref": "#/definitions/RuleItemPercent"
+    },
+    "flatPrime": {
+      "$ref": "#/definitions/RuleItemPercent"
+    },
+    "flatUnprime": {
+      "$ref": "#/definitions/RuleItemPercent"
+    },
+    "confAimed": {
+      "$ref": "#/definitions/RuleItemAction"
+    },
+    "confAuto": {
+      "$ref": "#/definitions/RuleItemAction"
+    },
+    "confSnap": {
+      "$ref": "#/definitions/RuleItemAction"
+    },
+    "confMelee": {
+      "$ref": "#/definitions/RuleItemAction"
+    },
+    "tuLoad": {
+      "type": "integer"
+    },
+    "tuUnload": {
+      "type": "integer"
+    },
+    "ammo": {
+      "patternProperties": {
+        "^\\d+$": {
+          "properties": {
+            "compatibleAmmo": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "tuLoad": {
+              "type": "integer"
+            },
+            "tuUnload": {
+              "type": "integer"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "blockBothHands": {
+      "type": "boolean"
+    },
+    "fixedWeaponShow": {
+      "type": "boolean"
+    },
+    "defaultInventorySlot": {
+      "type": "string"
+    },
+    "defaultInvSlotX": {
+      "type": "integer"
+    },
+    "defaultInvSlotY": {
+      "type": "integer"
+    },
+    "supportedInventorySections": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "medikitTargetSelf": {
+      "type": "boolean"
+    },
+    "medikitTargetImmune": {
+      "type": "boolean"
+    },
+    "medikitTargetMatrix": {
+      "type": "integer"
+    },
+    "psiTargetMatrix": {
+      "deprecationMessage": "Deprecated: use \"targetMatrix\" instead"
+    },
+    "targetMatrix": {
+      "type": "integer"
+    },
+    "convertToCivilian": {
+      "type": "boolean"
+    },
+    "isConsumable": {
+      "type": "boolean"
+    },
+    "isAmmoRechargeable": {
+      "type": "boolean"
+    },
+    "isFireExtinguisher": {
+      "type": "boolean"
+    },
+    "isExplodingInHands": {
+      "deprecationMessage": "Deprecated: use \"explodeInventory\" instead"
+    },
+    "explodeInventory": {
+      "type": "integer",
+      "minimum": -1,
+      "maximum": 2
+    },
+    "specialUseEmptyHand": {
+      "type": "boolean"
+    },
+    "specialUseEmptyHandShow": {
+      "type": "boolean"
+    },
+    "manaRecovery": {
+      "type": "integer"
+    },
+    "moraleRecovery": {
+      "type": "integer"
+    },
+    "painKillerRecovery": {
+      "type": "number"
+    },
+    "medikitType": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "medikitBackground": {
+      "type": "string"
+    },
+    "ai": {
+      "properties": {
+        "useDelay": {
+          "type": "integer"
+        },
+        "meleeHitCount": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "recoverCorpse": {
+      "type": "boolean"
+    },
+    "ignoreInCraftEquip": {
+      "type": "boolean"
+    },
+    "prisonType": {
+      "type": "integer"
+    },
+    "experienceTrainingMode": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32
+    },
+    "manaExperience": {
+      "type": "integer"
+    },
+    "loadOrder": {
+      "type": "integer"
+    },
+    "shotgunBehavior": {
+      "type": "integer"
+    },
+    "shotgunSpread": {
+      "type": "integer"
+    },
+    "shotgunChoke": {
+      "type": "integer"
+    },
+    "zombieUnitByArmorMale": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "zombieUnitByArmorFemale": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "zombieUnitByType": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "spawnUnit": {
+      "type": "string"
+    },
+    "spawnItem": {
+      "type": "string"
+    },
+    "spawnUnitFaction": {
+      "type": "integer"
+    },
+    "zombieUnitFaction": {
+      "type": "integer"
+    },
+    "spawnUnitChance": {
+      "type": "integer"
+    },
+    "zombieUnitChance": {
+      "type": "integer"
+    },
+    "spawnItemChance": {
+      "type": "integer"
+    },
+    "specialChance": {
+      "type": "integer"
+    },
+    "vaporColorSurface": {
+      "$ref": "ModOffset.json"
+    },
+    "vaporDensitySurface": {
+      "type": "integer"
+    },
+    "vaporProbabilitySurface": {
+      "type": "integer"
+    },
+    "customItemPreviewIndex": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "kneelBonus": {
+      "type": "integer"
+    },
+    "oneHandedPenalty": {
+      "type": "integer"
+    },
+    "monthlyBuyLimit": {
+      "type": "integer"
+    },
+    "monthlyBuyLimitMessage": {
+      "type": "string"
+    },
+    "monthlySalary": {
+      "type": "integer"
+    },
+    "monthlyMaintenance": {
+      "type": "integer"
+    },
+    "sprayWaypoints": {
+      "type": "integer"
+    },
+    "damageBonus": {
+      "$ref": "RuleStatBonus.json"
+    },
+    "meleeBonus": {
+      "$ref": "RuleStatBonus.json"
+    },
+    "accuracyMultiplier": {
+      "$ref": "RuleStatBonus.json"
+    },
+    "meleeMultiplier": {
+      "$ref": "RuleStatBonus.json"
+    },
+    "throwMultiplier": {
+      "$ref": "RuleStatBonus.json"
+    },
+    "closeQuartersMultiplier": {
+      "$ref": "RuleStatBonus.json"
+    },
+    "powerRangeReduction": {
+      "type": "number"
+    },
+    "powerRangeThreshold": {
+      "type": "number"
+    },
+    "throwRange": {
+      "type": "integer"
+    },
+    "underwaterThrowRange": {
+      "type": "integer"
+    },
+    "throwDropoffRange": {
+      "type": "integer"
+    },
+    "underwaterThrowDropoffRange": {
+      "type": "integer"
+    },
+    "throwDropoff": {
+      "type": "integer"
+    },
+    "psiRequired": {
+      "type": "boolean"
+    },
+    "manaRequired": {
+      "type": "boolean"
+    },
+    "powerForAnimation": {
+      "type": "integer"
+    },
+    "hidePower": {
+      "type": "boolean"
+    },
+    "ignoreAmmoPower": {
+      "type": "boolean"
+    },
+    "tags": {
+      "type": "object"
+    },
+    "scripts": {
+      "type": "object"
+    }
+  },
+  "definitions": {
+    "RuleInventoryMoveCost": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "basePercent": {
+          "type": "integer"
+        }
+      }
+    },
+    "RuleItemFuseTrigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "defaultBehavior": {
+          "type": "boolean"
+        },
+        "throwTrigger": {
+          "type": "boolean"
+        },
+        "throwExplode": {
+          "type": "boolean"
+        },
+        "proximityTrigger": {
+          "type": "boolean"
+        },
+        "proximityExplode": {
+          "type": "boolean"
+        }
+      }
+    },
+    "RuleItemCost": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "type": "integer"
+        },
+        "energy": {
+          "type": "integer"
+        },
+        "morale": {
+          "type": "integer"
+        },
+        "health": {
+          "type": "integer"
+        },
+        "stun": {
+          "type": "integer"
+        },
+        "mana": {
+          "type": "integer"
+        }
+      }
+    },
+    "RuleItemPercent": {
+      "type": [
+        "object",
+        "boolean"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "type": "boolean"
+        },
+        "energy": {
+          "type": "boolean"
+        },
+        "morale": {
+          "type": "boolean"
+        },
+        "health": {
+          "type": "boolean"
+        },
+        "stun": {
+          "type": "boolean"
+        },
+        "mana": {
+          "type": "boolean"
+        }
+      }
+    },
+    "RuleItemAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shots": {
+          "type": "integer"
+        },
+        "spendPerShot": {
+          "type": "integer"
+        },
+        "followProjectiles": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "shortName": {
+          "type": "string"
+        },
+        "ammoSlot": {
+          "type": "integer"
+        },
+        "ammoZombieUnitChanceOverride": {
+          "type": "integer"
+        },
+        "ammoSpawnUnitChanceOverride": {
+          "type": "integer"
+        },
+        "ammoSpawnItemChanceOverride": {
+          "type": "integer"
+        },
+        "arcing": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

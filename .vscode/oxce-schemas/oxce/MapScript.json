@@ -1,0 +1,263 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "commands": {
+      "items": {
+        "$ref": "#/definitions/MapScript"
+      },
+      "type": "array"
+    }
+  },
+  "definitions": {
+    "MapScript": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "addLine",
+              "digTunnel"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "direction"
+        ]
+      },
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "addBlock",
+            "addLine",
+            "addCraft",
+            "addUFO",
+            "digTunnel",
+            "fillArea",
+            "checkBlock",
+            "removeBlock",
+            "resize"
+          ]
+        },
+        "rects": {
+          "items": {
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 4,
+            "maxItems": 4,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "tunnelData": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "level": {
+              "type": "integer"
+            },
+            "MCDReplacements": {
+              "items": {
+                "$ref": "#/definitions/MCDReplacement"
+              },
+              "type": "array"
+            }
+          }
+        },
+        "conditionals": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "integer",
+            "array"
+          ]
+        },
+        "size": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "integer",
+            "array"
+          ],
+          "maxItems": 3
+        },
+        "groups": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "integer",
+            "array"
+          ]
+        },
+        "blocks": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "integer",
+            "array"
+          ]
+        },
+        "freqs": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "integer",
+            "array"
+          ]
+        },
+        "maxUses": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "integer",
+            "array"
+          ]
+        },
+        "direction": {
+          "type": "string",
+          "examples": [
+            "vertical",
+            "horizontal",
+            "both"
+          ]
+        },
+        "executionChances": {
+          "type": "integer"
+        },
+        "executions": {
+          "type": "integer"
+        },
+        "UFOName": {
+          "type": "string"
+        },
+        "label": {
+          "type": "integer"
+        },
+        "craftGroups": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "verticalGroup": {
+          "type": "integer"
+        },
+        "horizontalGroup": {
+          "type": "integer"
+        },
+        "crossingGroup": {
+          "type": "integer"
+        },
+        "canBeSkipped": {
+          "type": "boolean"
+        },
+        "markAsReinforcementsBlock": {
+          "type": "boolean"
+        },
+        "craftName": {
+          "type": "string"
+        },
+        "terrain": {
+          "type": "string"
+        },
+        "randomTerrain": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "verticalLevels": {
+          "items": {
+            "$ref": "#/definitions/VerticalLevels"
+          },
+          "type": "array"
+        }
+      }
+    },
+    "MCDReplacement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "entry": {
+          "type": "integer"
+        },
+        "set": {
+          "type": "integer"
+        }
+      }
+    },
+    "VerticalLevels": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "size": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "integer",
+            "array"
+          ]
+        },
+        "maxRepeats": {
+          "type": "integer"
+        },
+        "groups": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "integer",
+            "array"
+          ]
+        },
+        "blocks": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "integer",
+            "array"
+          ]
+        },
+        "terrain": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

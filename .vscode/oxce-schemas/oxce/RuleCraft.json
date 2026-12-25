@@ -1,0 +1,342 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "requires": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "sprite": {
+      "type": "integer"
+    },
+    "marker": {
+      "type": "integer"
+    },
+    "fuelMax": {
+      "type": "integer"
+    },
+    "damageMax": {
+      "type": "integer"
+    },
+    "speedMax": {
+      "type": "integer"
+    },
+    "accel": {
+      "type": "integer"
+    },
+    "weapons": {
+      "type": "integer"
+    },
+    "soldiers": {
+      "type": "integer"
+    },
+    "vehicles": {
+      "type": "integer"
+    },
+    "costBuy": {
+      "type": "integer"
+    },
+    "costRent": {
+      "type": "integer"
+    },
+    "costSell": {
+      "type": "integer"
+    },
+    "refuelItem": {
+      "type": "string"
+    },
+    "repairRate": {
+      "type": "integer"
+    },
+    "refuelRate": {
+      "type": "integer"
+    },
+    "radarRange": {
+      "type": "integer"
+    },
+    "radarChance": {
+      "type": "integer"
+    },
+    "sightRange": {
+      "type": "integer"
+    },
+    "transferTime": {
+      "type": "integer"
+    },
+    "score": {
+      "type": "integer"
+    },
+    "battlescapeTerrainData": {
+      "$ref": "RuleTerrain.json"
+    },
+    "deployment": {
+      "items": {
+        "items": {
+          "type": "integer"
+        },
+        "minItems": 4,
+        "maxItems": 4,
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "spacecraft": {
+      "type": "boolean"
+    },
+    "listOrder": {
+      "type": "integer"
+    },
+    "maxAltitude": {
+      "type": "integer"
+    },
+    "maxItems": {
+      "type": "integer"
+    },
+    "hitBonus": {
+      "type": "integer"
+    },
+    "avoidBonus": {
+      "type": "integer"
+    },
+    "avoidBonus2": {
+      "type": "integer"
+    },
+    "powerBonus": {
+      "type": "integer"
+    },
+    "armor": {
+      "type": "integer"
+    },
+    "maxStorageSpace": {
+      "type": "number"
+    },
+    "shieldCapacity": {
+      "type": "integer"
+    },
+    "shieldRecharge": {
+      "type": "integer"
+    },
+    "shieldRechargeInGeoscape": {
+      "type": "integer"
+    },
+    "shieldBleedThrough": {
+      "type": "integer"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleCraft.json"
+    },
+    "requiresBuyCountry": {
+      "type": "string"
+    },
+    "requiresBuyBaseFunc": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "maxUnitsLimit": {
+      "type": "integer"
+    },
+    "maxHWPUnitsLimit": {
+      "type": "integer"
+    },
+    "pilotMinStatsRequired": {
+      "$ref": "UnitStats.json"
+    },
+    "pilotSoldierBonusesRequired": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "pilots": {
+      "type": "integer"
+    },
+    "maxSmallSoldiers": {
+      "type": "integer"
+    },
+    "maxLargeSoldiers": {
+      "type": "integer"
+    },
+    "maxSmallVehicles": {
+      "type": "integer"
+    },
+    "maxLargeVehicles": {
+      "type": "integer"
+    },
+    "maxSmallUnits": {
+      "type": "integer"
+    },
+    "maxLargeUnits": {
+      "type": "integer"
+    },
+    "maxSoldiers": {
+      "type": "integer"
+    },
+    "maxVehicles": {
+      "type": "integer"
+    },
+    "maxSkinIndex": {
+      "type": "integer"
+    },
+    "groups": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "limitArmorGroups": {
+      "patternProperties": {
+        "^\\d+$": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "allowedArmorGroups": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "allowedSoldierGroups": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "onlyOneSoldierGroupAllowed": {
+      "type": "boolean"
+    },
+    "skinSprites": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "craftInventoryTile": {
+      "$ref": "Position.json"
+    },
+    "keepCraftAfterFailedMission": {
+      "type": "boolean"
+    },
+    "allowLanding": {
+      "type": "boolean"
+    },
+    "notifyWhenRefueled": {
+      "type": "boolean"
+    },
+    "undetectable": {
+      "type": "boolean"
+    },
+    "patrolWithoutFuel": {
+      "type": "boolean"
+    },
+    "autoPatrol": {
+      "type": "boolean"
+    },
+    "weaponTypes": {
+      "type": "array",
+      "items": {
+        "type": [
+          "array",
+          "integer"
+        ],
+        "items": {
+          "type": "integer"
+        }
+      }
+    },
+    "weaponStrings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "fixedWeapons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "shieldRechargedAtBase": {
+      "type": "integer"
+    },
+    "forceShowInMonthlyCosts": {
+      "type": "boolean"
+    },
+    "missilePower": {
+      "type": "integer"
+    },
+    "monthlyBuyLimit": {
+      "type": "integer"
+    },
+    "monthlyBuyLimitMessage": {
+      "type": "string"
+    },
+    "useAllStartTiles": {
+      "type": "boolean"
+    },
+    "defaultAltitude": {
+      "type": "string"
+    },
+    "customPreview": {
+      "type": "string"
+    },
+    "selectSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "takeoffSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "mapVisible": {
+      "type": "boolean"
+    }
+  }
+}

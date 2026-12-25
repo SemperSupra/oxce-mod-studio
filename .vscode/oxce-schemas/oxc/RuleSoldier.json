@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "requires": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "minStats": {
+      "$ref": "UnitStats.json"
+    },
+    "maxStats": {
+      "$ref": "UnitStats.json"
+    },
+    "statCaps": {
+      "$ref": "UnitStats.json"
+    },
+    "armor": {
+      "type": "string"
+    },
+    "costBuy": {
+      "type": "integer"
+    },
+    "costSalary": {
+      "type": "integer"
+    },
+    "standHeight": {
+      "type": "integer"
+    },
+    "kneelHeight": {
+      "type": "integer"
+    },
+    "floatHeight": {
+      "type": "integer"
+    },
+    "femaleFrequency": {
+      "type": "integer"
+    },
+    "value": {
+      "type": "integer"
+    },
+    "transferTime": {
+      "type": "integer"
+    },
+    "soldierNames": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "deathMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "deathFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    }
+  }
+}

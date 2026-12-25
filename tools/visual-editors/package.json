@@ -1,0 +1,24 @@
+{
+  "name": "visual-editors",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.js",
+    "serve": "node scripts/serve.mjs",
+    "package": "npm run build && node scripts/package.mjs",
+    "test:web": "node scripts/test-web.mjs",
+    "verify:workspace": "npm run build && node scripts/check-workspace-release.mjs && node --test integration/install.test.mjs"
+  },
+  "devDependencies": {
+    "@vscode/test-web": "0.0.81",
+    "@vscode/vsce": "3.9.2",
+    "esbuild": "0.25.9",
+    "playwright": "1.66.1",
+    "yauzl": "3.4.0"
+  },
+  "dependencies": {
+    "js-yaml": "4.3.3"
+  }
+}

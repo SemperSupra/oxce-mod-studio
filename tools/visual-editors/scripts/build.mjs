@@ -1,0 +1,17 @@
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
+import {createHash} from 'node:crypto';
+import {mkdir,cp,rm,writeFile,readFile} from 'node:fs/promises';
+const root=new URL('../',import.meta.url);
+process.chdir(fileURLToPath(root));
+await rm('dist',{recursive:true,force:true});
+await mkdir('dist/web',{recursive:true});
+await cp('web','dist/web',{recursive:true});
+await build({entryPoints:['src/app.js'],bundle:true,format:'iife',platform:'browser',target:'es2022',outfile:'dist/web/app.js'});
+await build({entryPoints:['extension/extension.js'],bundle:true,format:'cjs',platform:'browser',target:'es2022',external:['vscode'],outfile:'dist/extension.js'});
+const hash=createHash('sha256');
+for(const f of ['index.html','app.js','style.css','standalone.js','manifest.webmanifest','icon-192.png','icon-512.png'])hash.update(await readFile('dist/web/'+f));
+const revision=hash.digest('hex').slice(0,16);
+const sw=await readFile('dist/web/sw.js','utf8');
+await writeFile('dist/web/sw.js',sw.replace('visual-editors-v1','visual-editors-'+revision));
+await writeFile('dist/build-info.json',JSON.stringify({version:'0.1.0',schema:'visual-editors/v1'},null,2)+'\n');
