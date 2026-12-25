@@ -5,6 +5,7 @@ import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } fr
 import { openIndexedStore } from './workspace/indexeddb.mjs';
 
 import { planCedarDelivery } from './cedar-delivery.mjs';
+import { fetchLocalBundle, importLocalBuild } from './local-build.mjs';
 import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
 import { observeBrowserHost, createLoadFeedback, probeWebGL, describeSessionEnd, bindGameViewport } from './host-feedback.mjs';
@@ -49,6 +50,7 @@ window.addEventListener('message',event=>{
   });
 });
 let release, sourceManifest, build, project, workspace, store, session, mode, selectedSaveId;
+let localBuild = null, localContext = false;
 let sessionHashes = new Map(), latestCapture, syncing = false, saveConflict = false, saveTimer;
 let copyingSave = false, saveListGeneration = 0, saveEntries = [];
 let preparing = false, pipelineReceipt, gameFiles, activePrepared;
@@ -149,14 +151,21 @@ function controls() {
   $('saved-campaign').disabled = !launchReady || !!isBusy();
   $('saved-slot').disabled = !launchReady || !!isBusy() || !saveEntries.length;
   $('resume-copy').disabled = $('prepare-stock').disabled || !saveEntries.some(entry => entry.name === $('saved-slot').value);
-
+  if (localContext) $('resume-copy').disabled = true;
+  const localDiagnosticAllowed = !localBuild || localBuild.build.pipeline.exitCode === 0 && localBuild.build.pipeline.missionSourceGate === 'PASS_RUNTIME_UNVERIFIED' || $('allow-diagnostic').checked;
+  $('prepare-local-stock').disabled = !localBuild || !launchReady || !!isBusy() || !has('stock') || !localDiagnosticAllowed;
+  $('prepare-local-debug').disabled = !localBuild || !launchReady || !!isBusy() || !has('modlab') || !localDiagnosticAllowed;
+  $('prepare-local-validate').disabled = $('prepare-local-debug').disabled;
+  $('local-build-file').disabled = !!isBusy();
+  $('local-build-load-url').disabled = !!isBusy();
 }
 function campaign() {
   const id = $('save-id').value;
   if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(id)) throw new Error('Use a campaign name with lowercase letters, numbers, dots, underscores or dashes.');
   return id;
 }
-function namespace(id) { return `${project.state.saveNamespace}.${id}`; }
+function saveRoot() { return localContext && localBuild ? localBuild.saveRoot : project.state.saveNamespace; }
+function namespace(id) { return `${saveRoot()}.${id}`; }
 async function refreshSavedGames() {
   if (!workspace) return;
   const generation = ++saveListGeneration;
@@ -166,10 +175,10 @@ async function refreshSavedGames() {
   try {
     const id = campaign();
     const [namespaces, entries] = await Promise.all([
-      listNativeSaveNamespaces(store, project.id, project.state.saveNamespace), workspace.listSaves(namespace(id))
+      listNativeSaveNamespaces(store, project.id, saveRoot()), workspace.listSaves(namespace(id))
     ]);
     if (generation !== saveListGeneration) return;
-    const prefix = project.state.saveNamespace + '.';
+    const prefix = saveRoot() + '.';
     const campaigns = namespaces.map(value => value.slice(prefix.length)).filter(value => /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value));
     const campaignList = $('saved-campaign');
     campaignList.replaceChildren(new Option('Choose a saved campaign', ''));
@@ -303,17 +312,18 @@ function syncSaves() {
   return pendingSync;
 }
 
-async function prepare(engineId, requestedMode, { resumeSelection = null } = {}) {
+async function prepare(engineId, requestedMode, { resumeSelection = null, local = null } = {}) {
   if (isBusy() || !launchReady || launchIntent && launchIntent.mode !== requestedMode) return;
   clearError(); preparing = true; mode = requestedMode; controls(); feedback.begin();
   try {
     // Refuse an obsolete build before acquiring engine data or discarding
     // the previous session's evidence. This snapshot is verified again by
     // prepareRuntime before any new runtime can be created.
-    const snapshot = await workspace.snapshot();
+    localContext = !!local;
+    const snapshot = local ? local.snapshot : await workspace.snapshot();
     await requireLaunchBinding(launchIntent, snapshot, mode);
-    await requireLaunchBinding(launchIntent, sourceManifest, mode);
-    requireCurrentBuild(snapshot, build);
+    if (!local) await requireLaunchBinding(launchIntent, sourceManifest, mode);
+    requireCurrentBuild(snapshot, local ? local.build : build);
     $('session-end').hidden = true; $('empty-stage').hidden = false; sessionStarted = false;
     const graphicsAvailable = probeWebGL(document);
     selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
@@ -330,17 +340,19 @@ async function prepare(engineId, requestedMode, { resumeSelection = null } = {})
     const saves = await selectedSaves(selectedSaveId);
     sessionHashes = new Map(saves.map(file => [file.path, file.sha256]));
     feedback.phase('Loading and checking game resources…');
-    if (!gameFiles) {
+    let staged = gameFiles, receipt = pipelineReceipt;
+    if (local) { staged = local.stagedFiles; receipt = local.pipelineReceipt; }
+    else if (!staged) {
       feedback.phase('Loading the selected game build…');
       const contentBase = new URL('./', localURL(release.gameBuild.url));
-      pipelineReceipt = await fetchChecked(build.pipelineReceipt, contentBase);
-      gameFiles = await hydrate(build.files, contentBase, (complete, total) =>
+      receipt = pipelineReceipt = await fetchChecked(build.pipelineReceipt, contentBase);
+      staged = gameFiles = await hydrate(build.files, contentBase, (complete, total) =>
         feedback.phase('Loading game build · ' + complete + '/' + total, complete, total), 'game-build');
     }
     const resources = await hydrate(engine.resources, engineBase, (complete, total) =>
       feedback.phase('Loading and checking game resources · ' + complete + '/' + total, complete, total), 'engine-resources');
     feedback.phase('Verifying the project and preparing the engine…');
-    activePrepared = await prepareRuntime({ snapshot, build, pipelineReceipt, stagedFiles: gameFiles,
+    activePrepared = await prepareRuntime({ snapshot, build: local ? local.build : build, pipelineReceipt: receipt, stagedFiles: staged,
       engine: engine.identity, engineFiles: resources, saveFiles: saves, saveId: selectedSaveId,
       preferencesFile, runId: crypto.randomUUID(), mode, allowDiagnostic: $('allow-diagnostic').checked, resumeSelection });
     feedback.phase('Downloading and checking the engine…');
@@ -385,6 +397,56 @@ async function prepare(engineId, requestedMode, { resumeSelection = null } = {})
 $('prepare-stock').addEventListener('click', () => prepare('stock', 'play'));
 $('prepare-debug').addEventListener('click', () => prepare('modlab', 'debug'));
 $('prepare-validate').addEventListener('click', () => prepare('modlab', 'validate'));
+async function prepareLocal(engineId, requestedMode) {
+  if (!localBuild || isBusy()) return;
+  if (launchIntent) { showError(new Error('Local builds are not available in a bound Studio launch.')); return; }
+  await prepare(engineId, requestedMode, { local: localBuild });
+}
+$('prepare-local-stock').addEventListener('click', () => prepareLocal('stock', 'play'));
+$('prepare-local-debug').addEventListener('click', () => prepareLocal('modlab', 'debug'));
+$('prepare-local-validate').addEventListener('click', () => prepareLocal('modlab', 'validate'));
+function localGatePasses() {
+  return !!localBuild && localBuild.build.pipeline.exitCode === 0 &&
+    localBuild.build.pipeline.missionSourceGate === 'PASS_RUNTIME_UNVERIFIED';
+}
+async function loadLocalBundle(bytes) {
+  clearError();
+  $('local-build-status').textContent = 'Verifying the bundle…';
+  try {
+    const loaded = await importLocalBuild(bytes);
+    localBuild = { ...loaded, saveRoot: 'local.' + loaded.build.contentTreeSha256.slice(0, 40) };
+    localContext = true;
+    $('local-build-project').textContent = loaded.build.projectId;
+    $('local-build-label').hidden = false;
+    $('local-build-status').textContent = `Verified local build of ${loaded.build.projectId} · revision ${loaded.snapshot.commit.slice(0, 12)} · ${loaded.stagedFiles.length} game files. Its saved games are kept separate from the qualified release.` +
+      (localGatePasses() ? '' : ' Its source gate has not passed, so it opens only as a development build.');
+    if (build) $('diagnostic-notice').hidden = build.pipeline.exitCode === 0 &&
+      build.pipeline.missionSourceGate === 'PASS_RUNTIME_UNVERIFIED' && localGatePasses();
+    status('Local build loaded. Play it from the Local build card, or keep using the qualified release.');
+    await refreshSavedGames();
+  } catch (error) {
+    $('local-build-status').textContent = 'That bundle was not loaded.';
+    showError(error);
+  }
+  controls();
+}
+$('local-build-file').addEventListener('change', async event => {
+  const file = event.target.files[0]; event.target.value = '';
+  if (file) await loadLocalBundle(new Uint8Array(await file.arrayBuffer()));
+});
+$('local-build-load-url').addEventListener('click', async () => {
+  const value = $('local-build-url').value.trim();
+  if (!value) return;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') throw new Error('Local build URLs must use HTTPS.');
+    $('local-build-status').textContent = 'Downloading the bundle…';
+    await loadLocalBundle(await fetchLocalBundle(url));
+  } catch (error) {
+    $('local-build-status').textContent = 'That bundle was not loaded.';
+    showError(error);
+  }
+});
 $('allow-diagnostic').addEventListener('change', controls);
 $('start-runtime').addEventListener('click', () => {
   try {
@@ -556,7 +618,7 @@ try {
   }
   store.subscribe(async event => {
     if (event.table === 'saves' && event.key?.[0] === project.id && !isBusy()) { await refreshSavedGames(); return; }
-    if (event.table !== 'source' || !activePrepared) return;
+    if (event.table !== 'source' || !activePrepared || localContext) return;
     const current = await workspace.snapshot();
     if (current.treeSha256 !== activePrepared.receipt.source.treeSha256) $('session-detail').textContent += ' · Source has changed. Rebuild before the next run.';
   });

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0f172a">
   <meta name="description" content="Play and inspect an original OXCE game from one Mod Studio project.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Signal Frontier — Mod Studio workshop</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -34,6 +34,7 @@
         <section class="tool-card selected"><h2>Signal Frontier</h2><p>Play the preview in your browser.</p><button id="prepare-stock" disabled>Play</button><p class="subtle">The game itself is a visual canvas game; keyboard/screen-reader play is not yet supported.</p></section>
         <section class="tool-card"><h2>ModLab</h2><p>Run the same game with load and resource diagnostics.</p><div class="button-row"><button id="prepare-debug" class="secondary" disabled>Play &amp; inspect</button><button id="prepare-validate" class="text-button" disabled>Validate</button></div></section>
         <section class="tool-card"><h2>Mod Studio</h2><p>Edit the project, build your changes, then test them here.</p><a id="open-studio" class="button secondary" hidden target="_blank" rel="noopener">Open Studio</a><p id="studio-status" class="subtle">This release does not include a standalone Studio app.</p></section>
+        <section class="tool-card"><h2>Local build</h2><p>Play a build bundle you made or downloaded, verified the same way as the release. It never replaces the qualified release.</p><label for="local-build-file">Bundle ZIP file</label><input id="local-build-file" type="file" accept=".zip,application/zip"><label for="local-build-url">Or a public bundle URL</label><input id="local-build-url" type="url" placeholder="https://…/bundle.zip" spellcheck="false" autocomplete="off"><button id="local-build-load-url" class="secondary" type="button">Load from URL</button><p id="local-build-status" class="subtle" role="status">No local build loaded. A loaded build keeps its own saved games, separate from the qualified release.</p><div class="button-row"><button id="prepare-local-stock" disabled>Play</button><button id="prepare-local-debug" class="secondary" disabled>Play &amp; inspect</button><button id="prepare-local-validate" class="text-button" disabled>Validate</button></div></section>
         <p><a id="local-project-files" href="./portable-project.html">Package or reopen local project files</a></p>
         <section class="save-settings"><label for="offline-engine">Offline game</label><select id="offline-engine"></select><button id="offline-pack" type="button" class="text-button" disabled>Save selected game for offline use</button><p id="pack-status" role="status" class="subtle">Downloads the project and selected engine to this browser.</p></section>
         <section class="save-settings" id="saved-games"><label for="save-id">Campaign</label><input id="save-id" value="campaign-1" maxlength="64" pattern="[a-z0-9][a-z0-9._-]*" spellcheck="false" autocomplete="off"><p class="subtle">OXCE and ModLab share this campaign’s native saved games on this browser.</p>
@@ -46,6 +47,7 @@
       <section class="runtime-panel" aria-labelledby="runtime-title">
         <div class="runtime-heading"><div><p class="eyebrow">WORKBENCH</p><h2 id="runtime-title">Ready when you are</h2></div><button id="fullscreen" class="text-button" hidden>Full screen</button></div>
         <p id="status" role="status" aria-live="polite">Verifying project files…</p>
+        <section id="local-build-label" class="notice" hidden><p>Local build · <span id="local-build-project">—</span> · not the qualified release</p></section>
         <div class="monitor" id="monitor">
           <div class="monitor-screen">
             <section id="load-feedback" class="load-feedback" data-state="idle" hidden aria-label="Game loading">
