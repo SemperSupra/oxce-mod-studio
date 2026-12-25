@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "id"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "members": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "AlienRace.json"
+    },
+    "baseCustomDeploy": {
+      "type": "string"
+    },
+    "baseCustomMission": {
+      "type": "string"
+    },
+    "retaliationMissionWeights": {
+      "$ref": "WeightedOptions.json#/definitions/Map"
+    },
+    "membersRandom": {
+      "items": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "listOrder": {
+      "type": "integer"
+    },
+    "retaliationAggression": {
+      "type": "integer"
+    }
+  }
+}

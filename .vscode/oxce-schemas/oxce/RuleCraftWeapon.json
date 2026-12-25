@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "sprite": {
+      "type": "integer"
+    },
+    "sound": {
+      "$ref": "ModOffset.json"
+    },
+    "damage": {
+      "type": "integer"
+    },
+    "range": {
+      "type": "integer"
+    },
+    "accuracy": {
+      "type": "integer"
+    },
+    "reloadCautious": {
+      "type": "integer"
+    },
+    "reloadStandard": {
+      "type": "integer"
+    },
+    "reloadAggressive": {
+      "type": "integer"
+    },
+    "ammoMax": {
+      "type": "integer"
+    },
+    "rearmRate": {
+      "type": "integer"
+    },
+    "projectileType": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "projectileSpeed": {
+      "type": "integer"
+    },
+    "launcher": {
+      "type": "string"
+    },
+    "clip": {
+      "type": "string"
+    },
+    "underwaterOnly": {
+      "type": "boolean"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleCraftWeapon.json"
+    },
+    "ufopediaType": {
+      "type": "string"
+    },
+    "stats": {
+      "$ref": "RuleCraftStats.json"
+    },
+    "unifiedDamageFormula": {
+      "type": "boolean"
+    },
+    "shieldDamageModifier": {
+      "type": "integer"
+    },
+    "weaponType": {
+      "type": "integer"
+    },
+    "tooltip": {
+      "type": "string"
+    },
+    "hidePediaInfo": {
+      "type": "boolean"
+    },
+    "bulletSaving": {
+      "type": "boolean"
+    },
+    "tractorBeamPower": {
+      "type": "integer"
+    }
+  }
+}

@@ -1,0 +1,592 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "spriteSheet": {
+      "type": "string"
+    },
+    "spriteInv": {
+      "type": "string"
+    },
+    "allowInv": {
+      "type": "boolean"
+    },
+    "corpseItem": {
+      "deprecationMessage": "Deprecated: use \"corpseBattle\" or \"corpseGeo\" instead"
+    },
+    "corpseBattle": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "corpseGeo": {
+      "type": "string"
+    },
+    "storeItem": {
+      "type": "string"
+    },
+    "specialWeapon": {
+      "type": "string"
+    },
+    "frontArmor": {
+      "type": "integer"
+    },
+    "sideArmor": {
+      "type": "integer"
+    },
+    "rearArmor": {
+      "type": "integer"
+    },
+    "underArmor": {
+      "type": "integer"
+    },
+    "drawingRoutine": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 22
+    },
+    "drawBubbles": {
+      "type": "boolean"
+    },
+    "movementType": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4
+    },
+    "size": {
+      "type": "integer"
+    },
+    "weight": {
+      "type": "integer"
+    },
+    "stats": {
+      "$ref": "UnitStats.json"
+    },
+    "damageModifier": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "loftemps": {
+      "deprecationMessage": "Deprecated: use \"loftempsSet\" instead"
+    },
+    "loftempsSet": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "deathFrames": {
+      "type": "integer"
+    },
+    "constantAnimation": {
+      "type": "boolean"
+    },
+    "forcedTorso": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "spriteFaceGroup": {
+      "type": "integer"
+    },
+    "spriteHairGroup": {
+      "type": "integer"
+    },
+    "spriteRankGroup": {
+      "type": "integer"
+    },
+    "spriteUtileGroup": {
+      "type": "integer"
+    },
+    "spriteFaceColor": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "spriteHairColor": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "spriteRankColor": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "spriteUtileColor": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "units": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "Armor.json"
+    },
+    "builtInWeapons": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "layersDefaultPrefix": {
+      "type": "string"
+    },
+    "layersSpecificPrefix": {
+      "patternProperties": {
+        "^\\d+$": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "layersDefinition": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "type": "object"
+    },
+    "ufopediaType": {
+      "type": "string"
+    },
+    "requires": {
+      "type": "string"
+    },
+    "requiresAward": {
+      "type": "string"
+    },
+    "requiresBonus": {
+      "type": "string"
+    },
+    "ranks": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "leftArmorDiff": {
+      "type": "integer"
+    },
+    "selfDestructItem": {
+      "type": "string"
+    },
+    "specab": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "ai": {
+      "properties": {
+        "targetWeightAsHostile": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "targetWeightAsHostileCivilians": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "targetWeightAsFriendly": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "targetWeightAsNeutral": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "turnBeforeFirstStep": {
+      "type": "boolean"
+    },
+    "turnCost": {
+      "type": "integer"
+    },
+    "moveCost": {
+      "$ref": "#/definitions/RuleMoveCost"
+    },
+    "moveSound": {
+      "$ref": "ModOffset.json"
+    },
+    "deathMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "deathFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "selectUnitMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "selectUnitFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "startMovingMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "startMovingFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "selectWeaponMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "selectWeaponFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "annoyedMale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "annoyedFemale": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "visibilityAtDark": {
+      "type": "integer"
+    },
+    "visibilityAtDay": {
+      "type": "integer"
+    },
+    "personalLight": {
+      "type": "integer"
+    },
+    "personalLightHostile": {
+      "type": "integer"
+    },
+    "personalLightNeutral": {
+      "type": "integer"
+    },
+    "camouflageAtDay": {
+      "type": "integer"
+    },
+    "camouflageAtDark": {
+      "type": "integer"
+    },
+    "antiCamouflageAtDay": {
+      "type": "integer"
+    },
+    "antiCamouflageAtDark": {
+      "type": "integer"
+    },
+    "heatVision": {
+      "type": "integer"
+    },
+    "visibilityThroughFire": {
+      "type": "integer"
+    },
+    "psiVision": {
+      "type": "integer"
+    },
+    "psiCamouflage": {
+      "type": "integer"
+    },
+    "alwaysVisible": {
+      "type": "boolean"
+    },
+    "fearImmune": {
+      "type": "boolean"
+    },
+    "bleedImmune": {
+      "type": "boolean"
+    },
+    "painImmune": {
+      "type": "boolean"
+    },
+    "zombiImmune": {
+      "type": "boolean"
+    },
+    "ignoresMeleeThreat": {
+      "type": "boolean"
+    },
+    "createsMeleeThreat": {
+      "type": "boolean"
+    },
+    "overKill": {
+      "type": "number"
+    },
+    "meleeOriginVoxelVerticalOffset": {
+      "type": "integer"
+    },
+    "meleeDodgeBackPenalty": {
+      "type": "number"
+    },
+    "psiDefence": {
+      "$ref": "RuleStatBonus.json"
+    },
+    "meleeDodge": {
+      "$ref": "RuleStatBonus.json"
+    },
+    "recovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "$ref": "RuleStatBonus.json"
+        },
+        "energy": {
+          "$ref": "RuleStatBonus.json"
+        },
+        "morale": {
+          "$ref": "RuleStatBonus.json"
+        },
+        "health": {
+          "$ref": "RuleStatBonus.json"
+        },
+        "stun": {
+          "$ref": "RuleStatBonus.json"
+        },
+        "mana": {
+          "$ref": "RuleStatBonus.json"
+        }
+      }
+    },
+    "customArmorPreviewIndex": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "allowsRunning": {
+      "type": "boolean"
+    },
+    "allowsStrafing": {
+      "type": "boolean"
+    },
+    "allowsSneaking": {
+      "type": "boolean"
+    },
+    "allowsKneeling": {
+      "type": "boolean"
+    },
+    "allowsMoving": {
+      "type": "boolean"
+    },
+    "isPilotArmor": {
+      "type": "boolean"
+    },
+    "allowTwoMainWeapons": {
+      "type": "boolean"
+    },
+    "instantWoundRecovery": {
+      "type": "boolean"
+    },
+    "standHeight": {
+      "type": "integer"
+    },
+    "kneelHeight": {
+      "type": "integer"
+    },
+    "floatHeight": {
+      "type": "integer"
+    },
+    "group": {
+      "type": "integer"
+    },
+    "listOrder": {
+      "type": "integer"
+    },
+    "tags": {
+      "type": "object"
+    },
+    "scripts": {
+      "type": "object"
+    }
+  },
+  "definitions": {
+    "RuleMoveCost": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "basePercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "baseNormalPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "baseFlyPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "baseClimbPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "walkPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "runPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "strafePercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "sneakPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "flyWalkPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "flyRunPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "flyStrafePercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "flyUpPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "flyDownPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "climbUpPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "climbDownPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "gravLiftPercent": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        }
+      }
+    }
+  }
+}

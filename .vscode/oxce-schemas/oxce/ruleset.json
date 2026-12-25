@@ -1,0 +1,1521 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "countries": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleCountry.json"
+          }
+        ]
+      }
+    },
+    "regions": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleRegion.json"
+          }
+        ]
+      }
+    },
+    "facilities": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleBaseFacility.json"
+          }
+        ]
+      }
+    },
+    "crafts": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleCraft.json"
+          }
+        ]
+      }
+    },
+    "craftWeapons": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleCraftWeapon.json"
+          }
+        ]
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleItem.json"
+          }
+        ]
+      }
+    },
+    "ufos": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleUfo.json"
+          }
+        ]
+      }
+    },
+    "invs": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleInventory.json"
+          }
+        ]
+      }
+    },
+    "terrains": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleTerrain.json"
+          }
+        ]
+      }
+    },
+    "armors": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "Armor.json"
+          }
+        ]
+      }
+    },
+    "soldiers": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleSoldier.json"
+          }
+        ]
+      }
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "Unit.json"
+          }
+        ]
+      }
+    },
+    "alienRaces": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "AlienRace.json"
+          }
+        ]
+      }
+    },
+    "alienDeployments": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "AlienDeployment.json"
+          }
+        ]
+      }
+    },
+    "research": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleResearch.json"
+          }
+        ]
+      }
+    },
+    "manufacture": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleManufacture.json"
+          }
+        ]
+      }
+    },
+    "ufopaedia": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "ArticleDefinition.json"
+          }
+        ]
+      }
+    },
+    "ufoTrajectories": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "UfoTrajectory.json"
+          }
+        ]
+      }
+    },
+    "alienMissions": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleAlienMission.json"
+          }
+        ]
+      }
+    },
+    "MCDPatches": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "MCDPatch.json"
+          }
+        ]
+      }
+    },
+    "extraSprites": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "ExtraSprites.json"
+          }
+        ]
+      }
+    },
+    "extraSounds": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "ExtraSounds.json"
+          }
+        ]
+      }
+    },
+    "extraStrings": {
+      "type": "array",
+      "items": {
+        "$ref": "ExtraStrings.json"
+      }
+    },
+    "statStrings": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "StatString.json"
+          }
+        ]
+      }
+    },
+    "interfaces": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleInterface.json"
+          }
+        ]
+      }
+    },
+    "soundDefs": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "SoundDefinition.json"
+          }
+        ]
+      }
+    },
+    "globe": {
+      "$ref": "RuleGlobe.json"
+    },
+    "constants": {
+      "$ref": "#/definitions/constants"
+    },
+    "transparencyLUTs": {
+      "type": "array"
+    },
+    "converter": {
+      "type": "object"
+    },
+    "mapScripts": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "MapScript.json"
+          }
+        ]
+      }
+    },
+    "missionScripts": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleMissionScript.json"
+          }
+        ]
+      }
+    },
+    "cutscenes": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleVideo.json"
+          }
+        ]
+      }
+    },
+    "musics": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleMusic.json"
+          }
+        ]
+      }
+    },
+    "commendations": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleCommendations.json"
+          }
+        ]
+      }
+    },
+    "startingBase": {
+      "type": "object"
+    },
+    "startingTime": {
+      "$ref": "#/definitions/GameTime"
+    },
+    "costEngineer": {
+      "type": "integer"
+    },
+    "costScientist": {
+      "type": "integer"
+    },
+    "timePersonnel": {
+      "type": "integer"
+    },
+    "initialFunding": {
+      "type": "integer"
+    },
+    "alienFuel": {
+      "items": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "type": "array"
+    },
+    "fontName": {
+      "type": "string"
+    },
+    "turnAIUseGrenade": {
+      "type": "integer"
+    },
+    "turnAIUseBlaster": {
+      "type": "integer"
+    },
+    "difficultyDemigod": {
+      "type": "boolean"
+    },
+    "defeatScore": {
+      "type": "integer"
+    },
+    "defeatFunds": {
+      "type": "integer"
+    },
+    "alienItemLevels": {
+      "items": {
+        "items": {
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "aimAndArmorMultipliers": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 5
+    },
+    "statGrowthMultipliers": {
+      "$ref": "UnitStats.json"
+    },
+    "difficultyCoefficient": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "maxItems": 5
+    },
+    "extended": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tagsFile": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "object"
+        },
+        "scripts": {
+          "type": "object"
+        }
+      }
+    },
+    "extraGlobeLabels": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleCountry.json"
+          }
+        ]
+      }
+    },
+    "itemCategories": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleItemCategory.json"
+          }
+        ]
+      }
+    },
+    "weaponSets": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleWeaponSet.json"
+          }
+        ]
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleEvent.json"
+          }
+        ]
+      }
+    },
+    "eventScripts": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleEventScript.json"
+          }
+        ]
+      }
+    },
+    "arcScripts": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleArcScript.json"
+          }
+        ]
+      }
+    },
+    "adhocScripts": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleMissionScript.json"
+          }
+        ]
+      }
+    },
+    "startingConditions": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleStartingCondition.json"
+          }
+        ]
+      }
+    },
+    "enviroEffects": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleEnviroEffects.json"
+          }
+        ]
+      }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleSkill.json"
+          }
+        ]
+      }
+    },
+    "soldierBonuses": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleSoldierBonus.json"
+          }
+        ]
+      }
+    },
+    "soldierTransformation": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleSoldierTransformation.json"
+          }
+        ]
+      }
+    },
+    "manufactureShortcut": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "RuleManufactureShortcut.json"
+          }
+        ]
+      }
+    },
+    "startingDifficulty": {
+      "type": "integer"
+    },
+    "startingBaseBeginner": {
+      "type": "object"
+    },
+    "startingBaseExperienced": {
+      "type": "object"
+    },
+    "startingBaseVeteran": {
+      "type": "object"
+    },
+    "startingBaseGenius": {
+      "type": "object"
+    },
+    "startingBaseSuperhuman": {
+      "type": "object"
+    },
+    "statGrowthMultipliersAbs": {
+      "type": "array",
+      "items": {
+        "$ref": "UnitStats.json"
+      },
+      "maxItems": 5
+    },
+    "aimMultipliers": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 5
+    },
+    "armorMultipliers": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 5
+    },
+    "armorMultipliersAbs": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 5
+    },
+    "maxViewDistance": {
+      "type": "integer"
+    },
+    "maxDarknessToSeeUnits": {
+      "type": "integer"
+    },
+    "hireByCountryOdds": {
+      "type": "integer"
+    },
+    "hireByRegionOdds": {
+      "type": "integer"
+    },
+    "costHireEngineer": {
+      "type": "integer"
+    },
+    "costHireScientist": {
+      "type": "integer"
+    },
+    "psiUnlockResearch": {
+      "type": "string"
+    },
+    "fakeUnderwaterBaseUnlockResearch": {
+      "type": "string"
+    },
+    "newBaseUnlockResearch": {
+      "type": "string"
+    },
+    "hireScientistsUnlockResearch": {
+      "type": "string"
+    },
+    "hireEngineersUnlockResearch": {
+      "type": "string"
+    },
+    "hireScientistsRequiresBaseFunc": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "hireEngineersRequiresBaseFunc": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "destroyedFacility": {
+      "type": "string"
+    },
+    "difficultyCoefficientOverrides": {
+      "$ref": "#/definitions/difficultyCoefficientOverrides"
+    },
+    "ai": {
+      "$ref": "#/definitions/ai"
+    },
+    "gameOver": {
+      "$ref": "#/definitions/gameOver"
+    },
+    "mana": {
+      "$ref": "#/definitions/mana"
+    },
+    "health": {
+      "$ref": "#/definitions/health"
+    },
+    "transferCosts": {
+      "$ref": "#/definitions/transferCosts"
+    },
+    "unitResponseSounds": {
+      "items": {
+        "$ref": "#/definitions/customUnitResponseSounds"
+      },
+      "type": "array"
+    },
+    "selectBaseSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "startDogfightSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "maxLookVariant": {
+      "type": "integer"
+    },
+    "alienInventoryOffsetX": {
+      "type": "integer"
+    },
+    "alienInventoryOffsetBigUnit": {
+      "type": "integer"
+    },
+    "tooMuchSmokeThreshold": {
+      "type": "integer"
+    },
+    "customTrainingFactor": {
+      "type": "integer"
+    },
+    "minReactionAccuracy": {
+      "deprecationMessage": "Deprecated: use \"reactionFireThreshold\" and \"reactionFireThresholdCiv\" instead"
+    },
+    "chanceToStopRetaliation": {
+      "type": "integer"
+    },
+    "chanceToDetectAlienBaseEachMonth": {
+      "type": "integer"
+    },
+    "lessAliensDuringBaseDefense": {
+      "type": "boolean"
+    },
+    "allowCountriesToCancelAlienPact": {
+      "type": "boolean"
+    },
+    "buildInfiltrationBaseCloseToTheCountry": {
+      "type": "boolean"
+    },
+    "infiltrateRandomCountryInTheRegion": {
+      "type": "boolean"
+    },
+    "allowAlienBasesOnWrongTextures": {
+      "type": "boolean"
+    },
+    "kneelBonusGlobal": {
+      "type": "integer"
+    },
+    "oneHandedPenaltyGlobal": {
+      "type": "integer"
+    },
+    "enableCloseQuartersCombat": {
+      "type": "integer"
+    },
+    "closeQuartersAccuracyGlobal": {
+      "type": "integer"
+    },
+    "closeQuartersTuCostGlobal": {
+      "type": "integer"
+    },
+    "closeQuartersEnergyCostGlobal": {
+      "type": "integer"
+    },
+    "closeQuartersSneakUpGlobal": {
+      "type": "integer"
+    },
+    "noLOSAccuracyPenaltyGlobal": {
+      "type": "integer"
+    },
+    "explodeInventoryGlobal": {
+      "type": "integer"
+    },
+    "surrenderMode": {
+      "type": "integer"
+    },
+    "bughuntMinTurn": {
+      "type": "integer"
+    },
+    "bughuntMaxEnemies": {
+      "type": "integer"
+    },
+    "bughuntRank": {
+      "type": "integer"
+    },
+    "bughuntLowMorale": {
+      "type": "integer"
+    },
+    "bughuntTimeUnitsLeft": {
+      "type": "integer"
+    },
+    "ufoGlancingHitThreshold": {
+      "type": "integer"
+    },
+    "ufoBeamWidthParameter": {
+      "type": "integer"
+    },
+    "ufoTractorBeamSizeModifiers": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array",
+      "maxItems": 5
+    },
+    "escortRange": {
+      "type": "integer"
+    },
+    "escortsJoinFightAgainstHK": {
+      "type": "boolean"
+    },
+    "hunterKillerFastRetarget": {
+      "type": "boolean"
+    },
+    "crewEmergencyEvacuationSurvivalChance": {
+      "type": "integer"
+    },
+    "pilotsEmergencyEvacuationSurvivalChance": {
+      "type": "integer"
+    },
+    "showUfoPreviewInBaseDefense": {
+      "type": "boolean"
+    },
+    "soldiersPerSergeant": {
+      "type": "integer"
+    },
+    "soldiersPerCaptain": {
+      "type": "integer"
+    },
+    "soldiersPerColonel": {
+      "type": "integer"
+    },
+    "soldiersPerCommander": {
+      "type": "integer"
+    },
+    "drawEnemyRadarCircles": {
+      "type": "integer"
+    },
+    "pilotAccuracyZeroPoint": {
+      "type": "integer"
+    },
+    "pilotAccuracyRange": {
+      "type": "integer"
+    },
+    "pilotReactionsZeroPoint": {
+      "type": "integer"
+    },
+    "pilotReactionsRange": {
+      "type": "integer"
+    },
+    "pilotBraveryThresholds": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array",
+      "maxItems": 3
+    },
+    "performanceBonusFactor": {
+      "type": "number"
+    },
+    "enableNewResearchSorting": {
+      "type": "boolean"
+    },
+    "displayCustomCategories": {
+      "type": "integer"
+    },
+    "shareAmmoCategories": {
+      "type": "boolean"
+    },
+    "showDogfightDistanceInKm": {
+      "type": "boolean"
+    },
+    "showFullNameInAlienInventory": {
+      "type": "boolean"
+    },
+    "hidePediaInfoButton": {
+      "type": "boolean"
+    },
+    "extraNerdyPediaInfoType": {
+      "type": "integer"
+    },
+    "giveScoreAlsoForResearchedArtifacts": {
+      "type": "boolean"
+    },
+    "statisticalBulletConservation": {
+      "type": "boolean"
+    },
+    "stunningImprovesMorale": {
+      "type": "boolean"
+    },
+    "tuRecoveryWakeUpNewTurn": {
+      "type": "integer"
+    },
+    "shortRadarRange": {
+      "type": "integer"
+    },
+    "buildTimeReductionScaling": {
+      "type": "integer"
+    },
+    "baseDefenseMapFromLocation": {
+      "type": "integer"
+    },
+    "pediaReplaceCraftFuelWithRangeType": {
+      "type": "integer"
+    },
+    "missionRatings": {
+      "patternProperties": {
+        "^-?\\d+$": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "monthlyRatings": {
+      "patternProperties": {
+        "^-?\\d+$": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "recommendedUserOptions": {
+      "type": "object"
+    },
+    "fixedUserOptions": {
+      "type": "object"
+    },
+    "hiddenMovementBackgrounds": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "baseNamesFirst": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "baseNamesMiddle": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "baseNamesLast": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "operationNamesFirst": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "operationNamesLast": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "disableUnderwaterSounds": {
+      "type": "boolean"
+    },
+    "enableUnitResponseSounds": {
+      "type": "boolean"
+    },
+    "flagByKills": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array"
+    },
+    "sellPriceCoefficient": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array",
+      "maxItems": 5
+    },
+    "buyPriceCoefficient": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array",
+      "maxItems": 5
+    },
+    "difficultyBasedRetaliationDelay": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array",
+      "maxItems": 5
+    },
+    "unitResponseSoundsFrequency": {
+      "items": {
+        "type": "integer"
+      },
+      "type": "array",
+      "maxItems": 4
+    },
+    "customPalettes": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/delete"
+          },
+          {
+            "$ref": "CustomPalettes.json"
+          }
+        ]
+      }
+    },
+    "lighting": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxStatic": {
+          "type": "integer"
+        },
+        "maxDynamic": {
+          "type": "integer"
+        },
+        "enhanced": {
+          "type": "integer"
+        }
+      }
+    }
+  },
+  "definitions": {
+    "delete": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "delete": {
+          "type": "string"
+        }
+      }
+    },
+    "GameTime": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "second": {
+          "type": "integer"
+        },
+        "minute": {
+          "type": "integer"
+        },
+        "hour": {
+          "type": "integer"
+        },
+        "weekday": {
+          "type": "integer"
+        },
+        "day": {
+          "type": "integer"
+        },
+        "month": {
+          "type": "integer"
+        },
+        "year": {
+          "type": "integer"
+        }
+      }
+    },
+    "constants": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "doorSound": {
+          "type": "integer"
+        },
+        "slidingDoorSound": {
+          "type": "integer"
+        },
+        "slidingDoorClose": {
+          "type": "integer"
+        },
+        "smallExplosion": {
+          "type": "integer"
+        },
+        "largeExplosion": {
+          "type": "integer"
+        },
+        "explosionOffset": {
+          "type": "integer"
+        },
+        "smokeOffset": {
+          "type": "integer"
+        },
+        "underwaterSmokeOffset": {
+          "type": "integer"
+        },
+        "itemDrop": {
+          "type": "integer"
+        },
+        "itemThrow": {
+          "type": "integer"
+        },
+        "itemReload": {
+          "type": "integer"
+        },
+        "walkOffset": {
+          "type": "integer"
+        },
+        "flyingSound": {
+          "type": "integer"
+        },
+        "buttonPress": {
+          "type": "integer"
+        },
+        "windowPopup": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 3
+        },
+        "ufoFire": {
+          "type": "integer"
+        },
+        "ufoHit": {
+          "type": "integer"
+        },
+        "ufoCrash": {
+          "type": "integer"
+        },
+        "ufoExplode": {
+          "type": "integer"
+        },
+        "interceptorHit": {
+          "type": "integer"
+        },
+        "interceptorExplode": {
+          "type": "integer"
+        },
+        "geoscapeCursor": {
+          "type": "integer"
+        },
+        "basescapeCursor": {
+          "type": "integer"
+        },
+        "battlescapeCursor": {
+          "type": "integer"
+        },
+        "ufopaediaCursor": {
+          "type": "integer"
+        },
+        "graphsCursor": {
+          "type": "integer"
+        },
+        "damageRange": {
+          "type": "integer"
+        },
+        "explosiveDamageRange": {
+          "type": "integer"
+        },
+        "fireDamageRange": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 2
+        },
+        "goodDebriefingMusic": {
+          "type": "string"
+        },
+        "badDebriefingMusic": {
+          "type": "string"
+        },
+        "extendedPediaFacilityParams": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 4
+        },
+        "extendedCurrencySymbol": {
+          "type": "string"
+        },
+        "extendedSmokeOffset": {
+          "type": "integer"
+        },
+        "extendedForceSpawn": {
+          "type": "boolean"
+        },
+        "extendedExperienceAwardSystem": {
+          "type": "boolean"
+        },
+        "extendedUnderwaterThrowFactor": {
+          "type": "integer"
+        },
+        "extendedSpotOnHitForSniping": {
+          "type": "integer"
+        },
+        "extendedTerrainMelee": {
+          "type": "integer"
+        },
+        "extendedBerserkWithAimed": {
+          "type": "integer"
+        },
+        "extendedMeleeReactions": {
+          "type": "integer"
+        },
+        "extendedHwpLoadOrder": {
+          "type": "boolean"
+        },
+        "extendedItemReloadCost": {
+          "type": "boolean"
+        },
+        "extendedInventorySlotSorting": {
+          "type": "boolean"
+        },
+        "extendedMovementCostRounding": {
+          "type": "integer"
+        },
+        "extendedRunningCost": {
+          "type": "boolean"
+        }
+      }
+    },
+    "customUnitResponseSounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "selectUnitSound": {
+          "$ref": "ModOffset.json#/definitions/List"
+        },
+        "startMovingSound": {
+          "$ref": "ModOffset.json#/definitions/List"
+        },
+        "selectWeaponSound": {
+          "$ref": "ModOffset.json#/definitions/List"
+        },
+        "annoyedSound": {
+          "$ref": "ModOffset.json#/definitions/List"
+        }
+      }
+    },
+    "gameOver": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "loseMoney": {
+          "type": "string"
+        },
+        "loseRating": {
+          "type": "string"
+        },
+        "loseDefeat": {
+          "type": "string"
+        }
+      }
+    },
+    "mana": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "battleUI": {
+          "type": "boolean"
+        },
+        "trainingPrimary": {
+          "type": "boolean"
+        },
+        "trainingSecondary": {
+          "type": "boolean"
+        },
+        "woundThreshold": {
+          "type": "integer"
+        },
+        "replenishAfterMission": {
+          "type": "boolean"
+        },
+        "unlockResearch": {
+          "type": "string"
+        }
+      }
+    },
+    "health": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "woundThreshold": {
+          "type": "integer"
+        },
+        "replenishAfterMission": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transferCosts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "globalCostMult": {
+          "type": "integer"
+        },
+        "globalCostDiv": {
+          "type": "integer"
+        }
+      }
+    },
+    "difficultyCoefficientOverrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "monthlyRatingThresholds": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array",
+          "maxItems": 5
+        },
+        "ufoFiringRateCoefficients": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array",
+          "maxItems": 5
+        },
+        "ufoEscapeCountdownCoefficients": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array",
+          "maxItems": 5
+        },
+        "retaliationTriggerOdds": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array",
+          "maxItems": 5
+        },
+        "retaliationBaseRegionOdds": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array",
+          "maxItems": 5
+        },
+        "aliensFacingCraftOdds": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array",
+          "maxItems": 5
+        }
+      }
+    },
+    "ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "useDelayBlaster": {
+          "type": "integer"
+        },
+        "useDelayFirearm": {
+          "type": "integer"
+        },
+        "useDelayGrenade": {
+          "type": "integer"
+        },
+        "aiUseDelayProxy": {
+          "type": "integer"
+        },
+        "useDelayMelee": {
+          "type": "integer"
+        },
+        "useDelayPsionic": {
+          "type": "integer"
+        },
+        "useDelayMedikit": {
+          "type": "integer"
+        },
+        "fireChoiceIntelCoeff": {
+          "type": "integer"
+        },
+        "fireChoiceAggroCoeff": {
+          "type": "integer"
+        },
+        "extendedFireModeChoice": {
+          "type": "boolean"
+        },
+        "respectMaxRange": {
+          "type": "boolean"
+        },
+        "pickUpWeaponsMoreActively": {
+          "type": "boolean"
+        },
+        "pickUpWeaponsMoreActivelyCiv": {
+          "type": "boolean"
+        },
+        "reactionFireThreshold": {
+          "type": "integer"
+        },
+        "reactionFireThresholdCiv": {
+          "type": "integer"
+        },
+        "targetWeightThreatThreshold": {
+          "type": "integer"
+        },
+        "targetWeightAsHostile": {
+          "type": "integer"
+        },
+        "targetWeightAsHostileCivilians": {
+          "type": "integer"
+        },
+        "targetWeightAsFriendly": {
+          "type": "integer"
+        },
+        "targetWeightAsNeutral": {
+          "type": "integer"
+        },
+        "destroyBaseFacilities": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

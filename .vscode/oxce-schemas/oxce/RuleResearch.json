@@ -1,0 +1,169 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "name"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "lookup": {
+      "type": "string"
+    },
+    "cutscene": {
+      "type": "string"
+    },
+    "cost": {
+      "type": "integer"
+    },
+    "points": {
+      "type": "integer"
+    },
+    "dependencies": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "unlocks": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "getOneFree": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "requires": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "needItem": {
+      "type": "boolean"
+    },
+    "destroyItem": {
+      "type": "boolean"
+    },
+    "listOrder": {
+      "type": "integer"
+    },
+    "unlockFinalMission": {
+      "type": "boolean"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleResearch.json"
+    },
+    "returnsItem": {
+      "type": "boolean"
+    },
+    "repeatable": {
+      "type": "boolean"
+    },
+    "neededItem": {
+      "type": "string"
+    },
+    "spawnedItem": {
+      "type": "string"
+    },
+    "spawnedItemCount": {
+      "type": "integer"
+    },
+    "spawnedItemList": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "events": {
+      "$ref": "WeightedOptions.json"
+    },
+    "spawnedEvent": {
+      "type": "string"
+    },
+    "disables": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "reenables": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "decreaseCounter": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "increaseCounter": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "requiresBaseFunc": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "sequentialGetOneFree": {
+      "type": "boolean"
+    },
+    "getOneFreeProtected": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "type": "object"
+    }
+  }
+}

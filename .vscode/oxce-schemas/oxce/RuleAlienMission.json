@@ -1,0 +1,183 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "points": {
+      "type": "integer"
+    },
+    "waves": {
+      "items": {
+        "$ref": "#/definitions/MissionWave"
+      },
+      "type": "array"
+    },
+    "objective": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6
+    },
+    "spawnUfo": {
+      "type": "string"
+    },
+    "spawnZone": {
+      "type": "integer"
+    },
+    "missionWeights": {
+      "patternProperties": {
+        "^\\d+$": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "retaliationOdds": {
+      "type": "integer"
+    },
+    "siteType": {
+      "type": "string"
+    },
+    "raceWeights": {
+      "$ref": "WeightedOptions.json#/definitions/Map"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleAlienMission.json"
+    },
+    "endlessInfiltration": {
+      "type": "boolean"
+    },
+    "skipScoutingPhase": {
+      "type": "boolean"
+    },
+    "multiUfoRetaliation": {
+      "type": "boolean"
+    },
+    "multiUfoRetaliationExtra": {
+      "type": "boolean"
+    },
+    "ignoreBaseDefenses": {
+      "type": "boolean"
+    },
+    "instaHyper": {
+      "type": "boolean"
+    },
+    "despawnEvenIfTargeted": {
+      "type": "boolean"
+    },
+    "respawnUfoAfterSiteDespawn": {
+      "type": "boolean"
+    },
+    "showAlienBase": {
+      "type": "boolean"
+    },
+    "interruptResearch": {
+      "type": "string"
+    },
+    "operationType": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6
+    },
+    "operationSpawnZone": {
+      "type": "integer"
+    },
+    "operationBaseType": {
+      "type": "string"
+    },
+    "targetBaseOdds": {
+      "type": "integer"
+    },
+    "regionWeights": {
+      "$ref": "WeightedOptions.json#/definitions/Map"
+    }
+  },
+  "definitions": {
+    "MissionWave": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ufo": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "trajectory": {
+          "type": "string"
+        },
+        "timer": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "objective": {
+          "type": "boolean"
+        },
+        "objectiveOnTheLandingSite": {
+          "type": "boolean"
+        },
+        "objectiveOnXcomBase": {
+          "type": "boolean"
+        },
+        "hunterKillerPercentage": {
+          "type": "integer"
+        },
+        "huntMode": {
+          "type": "integer"
+        },
+        "huntBehavior": {
+          "type": "integer"
+        },
+        "escort": {
+          "type": "boolean"
+        },
+        "interruptPercentage": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

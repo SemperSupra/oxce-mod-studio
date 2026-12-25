@@ -1,0 +1,1 @@
+{"name":"oxce-language-test","publisher":"test","version":"0.0.1","engines":{"vscode":"^1.96.0"},"browser":"./dist/extension.js","capabilities":{"virtualWorkspaces":true}}

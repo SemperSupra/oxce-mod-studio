@@ -1,0 +1,117 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "id"
+      ]
+    }
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "section": {
+      "type": "string"
+    },
+    "requires": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "title": {
+      "type": "string"
+    },
+    "type_id": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 19
+    },
+    "listOrder": {
+      "type": "integer"
+    },
+    "image_id": {
+      "type": "string"
+    },
+    "rect_stats": {
+      "$ref": "#/definitions/ArticleDefinitionRect"
+    },
+    "rect_text": {
+      "$ref": "#/definitions/ArticleDefinitionRect"
+    },
+    "text": {
+      "type": "string"
+    },
+    "text_width": {
+      "type": "integer"
+    },
+    "weapon": {
+      "type": "string"
+    },
+    "disabledBy": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "hiddenCommendation": {
+      "type": "boolean"
+    },
+    "align_bottom": {
+      "type": "boolean"
+    },
+    "rect_armor": {
+      "$ref": "#/definitions/ArticleDefinitionRect"
+    },
+    "unit_mode": {
+      "type": "integer"
+    },
+    "psi_skill_mode": {
+      "type": "integer"
+    },
+    "pages": {
+      "items": {
+        "$ref": "#/definitions/ArticlePage"
+      },
+      "type": "array"
+    }
+  },
+  "definitions": {
+    "ArticleDefinitionRect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "integer"
+        },
+        "y": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        }
+      }
+    },
+    "ArticlePage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "ammoSlot": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "useUfoAudioSequence": {
+      "type": "boolean"
+    },
+    "videos": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "audioTracks": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "slideshow": {
+      "$ref": "#/definitions/Slideshow"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "winGame": {
+      "type": "boolean"
+    },
+    "loseGame": {
+      "type": "boolean"
+    }
+  },
+  "definitions": {
+    "Slideshow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "musicId": {
+          "type": "string"
+        },
+        "transitionSeconds": {
+          "type": "integer"
+        },
+        "slides": {
+          "items": {
+            "$ref": "#/definitions/SlideshowSlide"
+          },
+          "type": "array"
+        }
+      }
+    },
+    "SlideshowSlide": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "imagePath": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "captionSize": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "captionPos": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array"
+        },
+        "captionColor": {
+          "type": "integer"
+        },
+        "transitionSeconds": {
+          "type": "integer"
+        },
+        "captionAlign": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "captionVerticalAlign": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        }
+      }
+    }
+  }
+}

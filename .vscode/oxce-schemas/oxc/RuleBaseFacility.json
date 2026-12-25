@@ -1,0 +1,98 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "requires": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "spriteShape": {
+      "$ref": "ModOffset.json"
+    },
+    "spriteFacility": {
+      "$ref": "ModOffset.json"
+    },
+    "lift": {
+      "type": "boolean"
+    },
+    "hyper": {
+      "type": "boolean"
+    },
+    "mind": {
+      "type": "boolean"
+    },
+    "grav": {
+      "type": "boolean"
+    },
+    "size": {
+      "type": "integer"
+    },
+    "buildCost": {
+      "type": "integer"
+    },
+    "buildTime": {
+      "type": "integer"
+    },
+    "monthlyCost": {
+      "type": "integer"
+    },
+    "storage": {
+      "type": "integer"
+    },
+    "personnel": {
+      "type": "integer"
+    },
+    "aliens": {
+      "type": "integer"
+    },
+    "crafts": {
+      "type": "integer"
+    },
+    "labs": {
+      "type": "integer"
+    },
+    "workshops": {
+      "type": "integer"
+    },
+    "psiLabs": {
+      "type": "integer"
+    },
+    "radarRange": {
+      "type": "integer"
+    },
+    "radarChance": {
+      "type": "integer"
+    },
+    "defense": {
+      "type": "integer"
+    },
+    "hitRatio": {
+      "type": "integer"
+    },
+    "fireSound": {
+      "$ref": "ModOffset.json"
+    },
+    "hitSound": {
+      "$ref": "ModOffset.json"
+    },
+    "mapName": {
+      "type": "string"
+    },
+    "listOrder": {
+      "type": "integer"
+    }
+  }
+}

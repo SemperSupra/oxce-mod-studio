@@ -1,0 +1,280 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "requires": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "spriteShape": {
+      "$ref": "ModOffset.json"
+    },
+    "spriteFacility": {
+      "$ref": "ModOffset.json"
+    },
+    "lift": {
+      "type": "boolean"
+    },
+    "hyper": {
+      "type": "boolean"
+    },
+    "mind": {
+      "type": "boolean"
+    },
+    "grav": {
+      "type": "boolean"
+    },
+    "size": {
+      "type": "integer"
+    },
+    "buildCost": {
+      "type": "integer"
+    },
+    "buildTime": {
+      "type": "integer"
+    },
+    "monthlyCost": {
+      "type": "integer"
+    },
+    "storage": {
+      "type": "integer"
+    },
+    "personnel": {
+      "type": "integer"
+    },
+    "aliens": {
+      "type": "integer"
+    },
+    "crafts": {
+      "type": "integer"
+    },
+    "labs": {
+      "type": "integer"
+    },
+    "workshops": {
+      "type": "integer"
+    },
+    "psiLabs": {
+      "type": "integer"
+    },
+    "radarRange": {
+      "type": "integer"
+    },
+    "radarChance": {
+      "type": "integer"
+    },
+    "defense": {
+      "type": "integer"
+    },
+    "hitRatio": {
+      "type": "integer"
+    },
+    "fireSound": {
+      "$ref": "ModOffset.json"
+    },
+    "hitSound": {
+      "$ref": "ModOffset.json"
+    },
+    "mapName": {
+      "type": "string"
+    },
+    "listOrder": {
+      "type": "integer"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleBaseFacility.json"
+    },
+    "ufopediaType": {
+      "type": "string"
+    },
+    "sizeX": {
+      "type": "integer"
+    },
+    "sizeY": {
+      "type": "integer"
+    },
+    "spriteEnabled": {
+      "type": "boolean"
+    },
+    "placeSound": {
+      "$ref": "ModOffset.json"
+    },
+    "connectorsDisabled": {
+      "type": "boolean"
+    },
+    "fakeUnderwater": {
+      "type": "integer"
+    },
+    "requiresBaseFunc": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "provideBaseFunc": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "forbiddenBaseFunc": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "missileAttraction": {
+      "type": "integer"
+    },
+    "refundValue": {
+      "type": "integer"
+    },
+    "mindPower": {
+      "type": "integer"
+    },
+    "sightRange": {
+      "type": "integer"
+    },
+    "sightChance": {
+      "type": "integer"
+    },
+    "trainingRooms": {
+      "type": "integer"
+    },
+    "ammoMax": {
+      "type": "integer"
+    },
+    "rearmRate": {
+      "type": "integer"
+    },
+    "ammoNeeded": {
+      "type": "integer"
+    },
+    "unifiedDamageFormula": {
+      "type": "boolean"
+    },
+    "shieldDamageModifier": {
+      "type": "integer"
+    },
+    "ammoItem": {
+      "type": "string"
+    },
+    "maxAllowedPerBase": {
+      "type": "integer"
+    },
+    "manaRecoveryPerDay": {
+      "type": "integer"
+    },
+    "healthRecoveryPerDay": {
+      "type": "integer"
+    },
+    "sickBayAbsoluteBonus": {
+      "type": "number"
+    },
+    "sickBayRelativeBonus": {
+      "type": "number"
+    },
+    "prisonType": {
+      "type": "integer"
+    },
+    "rightClickActionType": {
+      "type": "integer"
+    },
+    "buildCostItems": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "build": {
+            "type": "integer"
+          },
+          "refund": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "verticalLevels": {
+      "items": {
+        "$ref": "MapScript.json#/definitions/VerticalLevels"
+      },
+      "type": "array"
+    },
+    "leavesBehindOnSell": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "removalTime": {
+      "type": "integer"
+    },
+    "canBeBuiltOver": {
+      "type": "boolean"
+    },
+    "upgradeOnly": {
+      "type": "boolean"
+    },
+    "buildOverFacilities": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "storageTiles": {
+      "items": {
+        "$ref": "../oxc/Position.json"
+      },
+      "type": "array"
+    },
+    "destroyedFacility": {
+      "type": "string"
+    }
+  }
+}

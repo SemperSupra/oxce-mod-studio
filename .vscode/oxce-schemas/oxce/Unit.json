@@ -1,0 +1,210 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "race": {
+      "type": "string"
+    },
+    "rank": {
+      "type": "string"
+    },
+    "stats": {
+      "$ref": "UnitStats.json"
+    },
+    "armor": {
+      "type": "string"
+    },
+    "standHeight": {
+      "type": "integer"
+    },
+    "kneelHeight": {
+      "type": "integer"
+    },
+    "floatHeight": {
+      "type": "integer"
+    },
+    "value": {
+      "type": "integer"
+    },
+    "intelligence": {
+      "type": "integer"
+    },
+    "aggression": {
+      "type": "integer"
+    },
+    "energyRecovery": {
+      "type": "integer"
+    },
+    "specab": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "spawnUnit": {
+      "type": "string"
+    },
+    "livingWeapon": {
+      "type": "boolean"
+    },
+    "meleeWeapon": {
+      "type": "string"
+    },
+    "psiWeapon": {
+      "type": "string"
+    },
+    "capturable": {
+      "type": "boolean"
+    },
+    "builtInWeapons": {
+      "deprecationMessage": "Deprecated: use \"builtInWeaponSets\" instead"
+    },
+    "builtInWeaponSets": {
+      "items": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "deathSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "aggroSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "moveSound": {
+      "$ref": "ModOffset.json"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "Unit.json"
+    },
+    "liveAlien": {
+      "type": "string"
+    },
+    "weightedBuiltInWeaponSets": {
+      "items": {
+        "$ref": "WeightedOptions.json"
+      },
+      "type": "array"
+    },
+    "civilianRecoveryType": {
+      "type": "string"
+    },
+    "spawnedPersonName": {
+      "type": "string"
+    },
+    "spawnedSoldier": {
+      "type": "object"
+    },
+    "showFullNameInAlienInventory": {
+      "type": "integer"
+    },
+    "moraleLossWhenKilled": {
+      "type": "integer"
+    },
+    "spotter": {
+      "type": "integer"
+    },
+    "sniper": {
+      "type": "integer"
+    },
+    "canSurrender": {
+      "type": "boolean"
+    },
+    "autoSurrender": {
+      "type": "boolean"
+    },
+    "panicSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "berserkSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "selectUnitSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "startMovingSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "selectWeaponSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "annoyedSound": {
+      "$ref": "ModOffset.json#/definitions/List"
+    },
+    "pickUpWeaponsMoreActively": {
+      "type": "integer"
+    },
+    "avoidsFire": {
+      "type": "boolean"
+    },
+    "isLeeroyJenkins": {
+      "type": "boolean"
+    },
+    "vip": {
+      "type": "boolean"
+    },
+    "cosmetic": {
+      "type": "boolean"
+    },
+    "ignoredByAI": {
+      "type": "boolean"
+    },
+    "canPanic": {
+      "type": "boolean"
+    },
+    "canBeMindControlled": {
+      "type": "boolean"
+    },
+    "berserkChance": {
+      "type": "integer"
+    },
+    "waitIfOutsideWeaponRange": {
+      "type": "boolean"
+    }
+  }
+}

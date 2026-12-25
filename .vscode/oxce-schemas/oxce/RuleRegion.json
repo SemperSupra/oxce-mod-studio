@@ -1,0 +1,127 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "cost": {
+      "type": "integer"
+    },
+    "areas": {
+      "items": {
+        "items": {
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "missionZones": {
+      "items": {
+        "$ref": "#/definitions/MissionZone"
+      },
+      "type": "array"
+    },
+    "missionWeights": {
+      "$ref": "WeightedOptions.json"
+    },
+    "regionWeight": {
+      "type": "integer"
+    },
+    "missionRegion": {
+      "type": "string"
+    },
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleRegion.json"
+    },
+    "provideBaseFunc": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "forbiddenBaseFunc": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "deleteOldAreas": {
+      "type": "boolean"
+    }
+  },
+  "definitions": {
+    "MissionZone": {
+      "items": {
+        "$ref": "#/definitions/MissionArea"
+      },
+      "type": "array"
+    },
+    "MissionArea": {
+      "items": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "minItems": 4,
+      "maxItems": 6,
+      "type": "array"
+    }
+  }
+}

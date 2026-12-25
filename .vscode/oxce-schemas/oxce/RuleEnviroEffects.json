@@ -1,0 +1,117 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "new"
+      ]
+    },
+    {
+      "required": [
+        "override"
+      ]
+    },
+    {
+      "required": [
+        "update"
+      ]
+    },
+    {
+      "required": [
+        "ignore"
+      ]
+    }
+  ],
+  "properties": {
+    "new": {
+      "type": "string"
+    },
+    "override": {
+      "type": "string"
+    },
+    "update": {
+      "type": "string"
+    },
+    "ignore": {
+      "type": "string"
+    },
+    "refNode": {
+      "$ref": "RuleEnviroEffects.json"
+    },
+    "type": {
+      "type": "string"
+    },
+    "paletteTransformations": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "environmentalConditions": {
+      "additionalProperties": {
+        "$ref": "#/definitions/EnvironmentalCondition"
+      },
+      "type": "object"
+    },
+    "armorTransformations": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "mapBackgroundColor": {
+      "type": "integer"
+    },
+    "ignoreAutoNightVisionUserSetting": {
+      "type": "boolean"
+    },
+    "inventoryShockIndicator": {
+      "type": "string"
+    },
+    "mapShockIndicator": {
+      "type": "string"
+    }
+  },
+  "definitions": {
+    "EnvironmentalCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "globalChance": {
+          "type": "integer"
+        },
+        "chancePerTurn": {
+          "type": "integer"
+        },
+        "firstTurn": {
+          "type": "integer"
+        },
+        "lastTurn": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "color": {
+          "type": "integer"
+        },
+        "weaponOrAmmo": {
+          "type": "string"
+        },
+        "side": {
+          "type": "integer"
+        },
+        "bodyPart": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

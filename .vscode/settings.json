@@ -1,0 +1,10 @@
+{
+  "files.associations": {
+    "*.rul": "yaml"
+  },
+  "openxcom.ruleset.validator": "oxce",
+  "yaml.schemaStore.enable": false,
+  "yaml.schemas": {
+    "./.vscode/oxce-schemas/oxce/ruleset.json": "**/*.rul"
+  }
+}

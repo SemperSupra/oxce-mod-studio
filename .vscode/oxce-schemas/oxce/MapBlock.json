@@ -1,0 +1,136 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "width": {
+      "type": "integer"
+    },
+    "length": {
+      "type": "integer"
+    },
+    "height": {
+      "type": "integer"
+    },
+    "groups": {
+      "type": [
+        "array",
+        "integer"
+      ],
+      "items": {
+        "type": "integer"
+      }
+    },
+    "revealedFloors": {
+      "type": [
+        "array",
+        "integer"
+      ],
+      "items": {
+        "type": "integer"
+      }
+    },
+    "items": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "Position.json"
+        },
+        "type": "array"
+      },
+      "type": "object"
+    },
+    "craftInventoryTile": {
+      "$ref": "Position.json"
+    },
+    "extendedItems": {
+      "items": {
+        "$ref": "#/definitions/ExtendedItems"
+      },
+      "type": "array"
+    },
+    "randomizedItems": {
+      "items": {
+        "$ref": "#/definitions/RandomizedItems"
+      },
+      "type": "array"
+    },
+    "fuseTimers": {
+      "additionalProperties": {
+        "items": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "integer"
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 2,
+        "type": "array"
+      },
+      "type": "object"
+    }
+  },
+  "definitions": {
+    "ExtendedItems": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "pos": {
+          "items": {
+            "$ref": "Position.json"
+          },
+          "type": "array"
+        },
+        "fuseTimerMin": {
+          "type": "integer"
+        },
+        "fuseTimerMax": {
+          "type": "integer"
+        },
+        "ammoDef": {
+          "items": {
+            "$ref": "PairStringInt.json"
+          },
+          "type": "array"
+        }
+      }
+    },
+    "RandomizedItems": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "position": {
+          "$ref": "Position.json"
+        },
+        "amount": {
+          "type": "integer"
+        },
+        "fuseTimerMin": {
+          "type": "integer"
+        },
+        "fuseTimerMax": {
+          "type": "integer"
+        },
+        "mixed": {
+          "type": "boolean"
+        },
+        "itemList": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      }
+    }
+  }
+}

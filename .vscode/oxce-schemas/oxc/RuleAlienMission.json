@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "type"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "points": {
+      "type": "integer"
+    },
+    "waves": {
+      "items": {
+        "$ref": "#/definitions/MissionWave"
+      },
+      "type": "array"
+    },
+    "objective": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "spawnUfo": {
+      "type": "string"
+    },
+    "spawnZone": {
+      "type": "integer"
+    },
+    "missionWeights": {
+      "patternProperties": {
+        "^\\d+$": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "retaliationOdds": {
+      "type": "integer"
+    },
+    "siteType": {
+      "type": "string"
+    },
+    "raceWeights": {
+      "$ref": "WeightedOptions.json#/definitions/Map"
+    }
+  },
+  "definitions": {
+    "MissionWave": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ufo": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "trajectory": {
+          "type": "string"
+        },
+        "timer": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "objective": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
