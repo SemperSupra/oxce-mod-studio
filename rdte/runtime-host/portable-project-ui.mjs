@@ -4,16 +4,26 @@ const $ = id => document.getElementById(id);
 let files = [], dirty = false, busy = false;
 let editing = null, initialText = '', pendingExport = false;
 let workspaceBaseline = null;
-function updateConfirmation() { $('confirm-save').hidden = !pendingExport; }
+function updateConfirmation() {
+  $('confirm-save').hidden = $('verify-download').hidden = !pendingExport;
+}
 function invalidateConfirmation() { pendingExport = false; updateConfirmation(); }
 function markDirty() { dirty = true; invalidateConfirmation(); }
 function markClean() { dirty = false; invalidateConfirmation(); }
-function requestConfirmation() { pendingExport = true; updateConfirmation(); }
+function requestConfirmation(name) {
+  $('download-name').textContent = name;
+  pendingExport = true;
+  updateConfirmation();
+}
 const encoder = new TextEncoder();
 const projectId = new URL(location.href).searchParams.get('project');
+$('workspace-source').hidden = $('workspace-target').hidden = !projectId;
 function message(s) { $('message').textContent = s; }
 function render() {
-  $('summary').textContent = files.length + ' files · ' + files.reduce((n, f) => n + f.bytes.length, 0).toLocaleString() + ' bytes';
+  $('review').hidden = !files.length;
+  const size = files.reduce((n, f) => n + f.bytes.length, 0);
+  $('summary').textContent = files.length + (files.length === 1 ? ' file' : ' files') +
+    ' · ' + size.toLocaleString() + (size === 1 ? ' byte' : ' bytes');
   $('save').disabled = $('clear').disabled = !files.length;
   $('save-zip').disabled = !files.length;
   $('apply-workspace').disabled = !projectId || !files.length;
@@ -27,9 +37,15 @@ function render() {
       ...(readText(f.bytes) === null ? [] : [['Edit text', () => openEditor(f.path)]]),
       ['Download', () => download(f.path.split('/').at(-1), f.bytes)],
       ['Replace', () => replaceFile(f.path)],
-      ['Remove', () => { files = files.filter(x => x.path !== f.path); markDirty(); render(); message('File removed.'); }]
+      ['Remove', () => {
+        if (editing === f.path && !finishDraft()) return;
+        files = files.filter(x => x.path !== f.path);
+        markDirty(); render(); message('File removed.');
+        $(files.length ? 'summary' : 'folder').focus();
+      }]
     ]) {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
+      button.className = label === 'Remove' ? 'text-button' : 'secondary';
       button.setAttribute('aria-label', label + ' ' + f.path);
       button.addEventListener('click', action); row.append(button, ' ');
     }
@@ -68,10 +84,11 @@ $('apply-edit').addEventListener('click', () => run(async () => {
   if (bytes.length > ZIP_LIMITS.text) throw new Error('Text exceeds the 1 MiB editor limit.');
   files = await prepareFiles(files.map(f => f.path === editing ? { path:f.path, bytes } : f));
   markDirty(); closeEditor(); render(); message('Text edit applied locally.');
+  return $('summary');
 }));
 $('cancel-edit').addEventListener('click', () => {
   if ($('editing-text').value !== initialText && !confirm('Discard the unapplied text edit?')) return;
-  closeEditor();
+  closeEditor(); $('summary').focus();
 });
 $('zip').addEventListener('change', event => {
   const input = event.target, selected = input.files[0]; input.value = '';
@@ -80,13 +97,15 @@ $('zip').addEventListener('change', event => {
     if (selected.size > ZIP_LIMITS.bytes + 8 * 1024 * 1024) throw new Error('ZIP exceeds input limit.');
     const next = await openLocalZip(new Uint8Array(await selected.arrayBuffer()));
     files = await prepareFiles(next); workspaceBaseline = null; closeEditor(); markDirty(); render(); message('ZIP opened and verified.');
+    return $('summary');
   });
 });
 $('save-zip').addEventListener('click', () => run(async () => {
   if (!finishDraft()) return;
   const blob = packZip(files), url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = 'local-edited.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
-  requestConfirmation(); message('ZIP prepared for download. Confirm your browser saved it.');
+  requestConfirmation(a.download); message('ZIP prepared for download. Confirm your browser saved it.');
+  return $('confirm-save');
 }));
 function download(name, bytes, type = 'application/octet-stream') {
   const url = URL.createObjectURL(new Blob([bytes], { type })), a = document.createElement('a');
@@ -94,9 +113,13 @@ function download(name, bytes, type = 'application/octet-stream') {
 }
 async function run(action) {
   if (busy) return;
+  const previous = document.activeElement;
   busy = true; $('tools').disabled = true;
-  try { await action(); } catch (e) { message(e.message || 'Unable to process files.'); }
+  let nextFocus;
+  try { nextFocus = await action(); }
+  catch (e) { message(e.message || 'Unable to process files.'); nextFocus = $('message'); }
   finally { busy = false; $('tools').disabled = false; }
+  (nextFocus ?? previous)?.focus();
 }
 async function readFiles(selected) {
   if (selected.length > LIMITS.files || selected.reduce((n, f) => n + f.size, 0) > LIMITS.bytes)
@@ -110,6 +133,7 @@ for (const id of ['folder', 'files']) $(id).addEventListener('change', event => 
     const incoming = await readFiles(selected);
     const next = await prepareFiles([...files, ...incoming]);
     files = next; markDirty(); render(); message('Files added.');
+    return $('summary');
   });
 });
 $('bundle').addEventListener('change', event => {
@@ -119,6 +143,7 @@ $('bundle').addEventListener('change', event => {
     if (selected.size > LIMITS.bundle) throw new Error('Bundle exceeds size limit.');
     const next = await unpackProject(await selected.text());
     files = next; workspaceBaseline = null; closeEditor(); markClean(); render(); message('Package verified and opened.');
+    return files.length ? $('summary') : $('message');
   });
 });
 function replaceFile(path) {
@@ -130,7 +155,9 @@ function replaceFile(path) {
       if (priorSize + selected.size > LIMITS.bytes) throw new Error('Replacement exceeds package limits.');
       const bytes = new Uint8Array(await selected.arrayBuffer());
       const next = await prepareFiles(files.map(f => f.path === path ? { path, bytes } : f));
+      if (editing === path && !finishDraft()) return;
       files = next; markDirty(); render(); message('File replaced at its original path.');
+      return $('summary');
     });
   });
   input.click();
@@ -138,18 +165,21 @@ function replaceFile(path) {
 $('save').addEventListener('click', () => run(async () => {
   if (!finishDraft()) return;
   const json = await packProject(files);
-  download('local.oxce-project.json', json, 'application/json'); requestConfirmation();
+  const name = 'local.oxce-project.json';
+  download(name, json, 'application/json'); requestConfirmation(name);
   message('Package prepared for download. Confirm your browser saved it.');
+  return $('confirm-save');
 }));
 $('clear').addEventListener('click', () => {
   if (!finishDraft()) return;
   if (!confirm('Clear this list?')) return;
-  files = []; workspaceBaseline = null; markClean(); render(); message('List cleared.');
+  files = []; workspaceBaseline = null; markClean(); render(); message('List cleared.'); $('folder').focus();
 });
 $('confirm-save').addEventListener('click', () => {
   if (!pendingExport || busy) return;
   markClean();
   message('Save confirmed. Your local list remains available.');
+  $('summary').focus();
 });
 window.addEventListener('beforeunload', event => {
   if (dirty || (editing && $('editing-text').value !== initialText)) { event.preventDefault(); event.returnValue = ''; }
@@ -173,6 +203,7 @@ $('load-workspace').addEventListener('click', () => run(async () => {
     files = await prepareFiles(snapshot.files);
     workspaceBaseline = new Map(snapshot.files.map(file => [file.path, file.sha256]));
     markClean(); render(); message('Working copy loaded locally.');
+    return files.length ? $('summary') : $('message');
   } finally { store.close(); }
 }));
 $('apply-workspace').addEventListener('click', () => run(async () => {
