@@ -95,7 +95,7 @@
         <div class="revision"><span>Project revision</span><code id="revision">—</code></div>
       </div>
     </details>
-    <details class="library" id="library-tools">
+    <details class="library" id="library-tools" open>
       <summary>Library &amp; tools</summary>
       <div class="library-grid">
       <section class="tool-card"><h2>Local build</h2><p>Play a build bundle you made or downloaded, verified the same way as the release. It never replaces the qualified release.</p><label for="local-build-file">Bundle ZIP file</label><input id="local-build-file" type="file" accept=".zip,application/zip"><label for="local-build-url">Or a public bundle URL</label><input id="local-build-url" type="url" placeholder="https://…/bundle.zip" spellcheck="false" autocomplete="off"><button id="local-build-load-url" class="secondary" type="button">Load from URL</button><p id="local-build-status" class="subtle" role="status">No local build loaded. A loaded build keeps its own saved games, separate from the qualified release.</p><div class="button-row"><button id="prepare-local-stock" disabled>Play</button><button id="prepare-local-debug" class="secondary" disabled>Play &amp; inspect</button><button id="prepare-local-validate" class="text-button" disabled>Validate</button></div></section>
