@@ -5,6 +5,42 @@ the site: a ZIP of the `content/` directory written by
 `rdte/runtime-host/build-content.mjs`. Playing a local build never changes
 the qualified release, its working copy, or its saved games.
 
+## Try a build
+
+1. In the workshop, find **Local build**. If **Library & tools** is
+   collapsed, open it first.
+2. Select your ZIP under **Bundle ZIP file**. Check the project and revision
+   in the verification message.
+3. Use **Play** inside **Local build**, then choose **Start game & audio**.
+   The main **Play** button runs the release.
+
+<details>
+<summary>Create a bundle from a completed build</summary>
+
+From the repository root, use Node.js 24 and point `--content` at the
+`content/` folder in your `build-content.mjs` output. For example, if
+you built with `--out ../my-build`, run
+
+```sh
+node scripts/bundle-local-build.mjs --content ../my-build/content --out ../my-build.zip
+```
+
+Choose a new ZIP filename in an existing folder. The command packages the
+two manifests and their referenced objects, then checks the ZIP with the
+workshop importer before writing it. It skips staging files and unlisted
+objects. The bundle **includes project source**. Review it before sharing.
+
+The JSON receipt gives the ZIP SHA-256, byte count, source revision,
+content tree and gate result. Exit 0 means the bundle verified. Exit 3
+means a diagnostic bundle was written and requires development-build
+opt-in. Exit 1 signals failure. Packaging leaves runtime acceptance at
+`NOT_RUN`. For a command reminder, run `node scripts/bundle-local-build.mjs --help`.
+
+The workshop accepts up to 2,000 entries and 32 MiB of file data in a
+bundle. Use regular files and directories without symbolic links.
+
+</details>
+
 ## Bundle format
 
 The ZIP root contains exactly two manifests plus content-addressed
