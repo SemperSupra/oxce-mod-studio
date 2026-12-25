@@ -7,6 +7,7 @@ import { createHash, webcrypto } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { hostFiles } from '../package-shell.mjs';
 
 const workerSource = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
 const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -116,7 +117,7 @@ test('corresponding-source naming and failed-persistence status are explicit', a
 import { textKeySequence, specialKeySequence, dispatchGameKeys, bindTouchTextInput } from '../touch-text-input.mjs';
 
 test('touch text controls and module are included in the static workshop package', async () => {
-  const [html, app, packager] = await Promise.all(['../index.html', '../app.mjs', '../package-app.mjs']
+  const [html, app] = await Promise.all(['../index.html', '../app.mjs']
     .map(path => readFile(new URL(path, import.meta.url), 'utf8')));
   for (const id of ['text-keyboard-toggle', 'text-keyboard', 'game-text', 'game-text-form',
     'game-text-send', 'game-text-backspace', 'game-text-escape', 'game-text-close']) {
@@ -124,7 +125,7 @@ test('touch text controls and module are included in the static workshop package
   }
   assert.match(html, /inputmode="text"/);
   assert.match(app, /from '\.\/touch-text-input\.mjs'/);
-  assert.ok(packager.includes("'touch-text-input.mjs'"));
+  assert.ok(hostFiles.includes('touch-text-input.mjs'));
 });
 
 test('all printable ASCII characters have a keydown, text and keyup', () => {
