@@ -16,8 +16,13 @@ licensed CC BY 4.0; the code is Apache-2.0.
 - `cairn-data.json` — the baked data asset (55 KB): terrain table,
   planet polygons, backdrop plate measurements, terrain label anchors,
   and the Frontier Archive lore corpus.
+- `cairn-intro.mjs` — the wiring layer that mounts the globe in the
+  workshop monitor screen (labels + legend, intro, archive drawer).
 - `test/cairn-globe.test.mjs` — hermetic node tests driving the
   renderer with in-memory buffers and the real baked data.
+- `test/cairn-intro.test.mjs` — node tests for the wiring layer's pure
+  logic: archive split, `projectLabel` inverse/seam/limb behavior, and
+  the label declutter.
 - `scripts/bake-cairn-globe.mjs` — the bake that produces the data.
 
 ## Data provenance
@@ -95,20 +100,29 @@ focus. After 3 s idle it slowly auto-rotates — but only when
 `!matchMedia('(prefers-reduced-motion: reduce)').matches` there, and
 with `motionOK: false` no animation frame is ever requested.
 
-## Wiring plan (follow-on slice)
+## Wiring (landed in the follow-on slice)
 
-This slice is deliberately unwired — no existing file changes. Once
-the monitor-hero work lands, the workshop's empty stage becomes the
-intro screen, in layers of progressive disclosure:
+`cairn-intro.mjs` mounts the globe in the workshop monitor screen's
+empty stage, in layers of progressive disclosure:
 
-0. **The globe** in the monitor screen (this module, painted into the
-   stage canvas), with the title treatment from the hero slice.
-1. **Labels + legend**: a toggle that calls `projectLabel` for the
-   six terrain anchors each frame and draws callouts, beside a legend
-   naming the six color regions from `data.terrains`.
+0. **The globe** in the monitor screen, with the title treatment from
+   the hero slice. The static hero art stays in the page as the
+   fallback: the mount replaces it only after the globe has painted,
+   and any failure (data fetch, construction, canvas) leaves it as
+   shipped. Reduced motion is passed through to `attachInteractions`,
+   so the globe renders one static frame and never auto-rotates.
+1. **Labels + legend**: a toggle that projects the six terrain
+   anchors through `projectLabel` each frame and positions callout
+   chips, with a deterministic declutter (`declutterLabels`) that
+   stacks crowded chips onto leader lines — the violet-xenoflora and
+   teal-wetland anchors sit ~5° apart and project within a few px of
+   each other. Beside it, a legend names the six color regions from
+   `data.terrains`.
 2. **Intro to Cairn**: `data.archive`'s Cairn entry presented as the
-   intro page next to the globe.
+   intro text under the globe.
 3. **Frontier Archive drawer**: the remaining archive entries behind
    disclosure, in the game's own words, closed by default.
 
-Pressing Play gives the screen to the game exactly as it does today.
+Pressing Play gives the screen to the game exactly as it does today:
+the whole intro lives inside the empty stage, which the session flow
+already hides and restores.

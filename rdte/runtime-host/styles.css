@@ -81,6 +81,35 @@ body[data-game-active="true"] .monitor-led{background:#5ce68a;box-shadow:0 0 7px
 .monitor-screen .game-stage{border:0;border-radius:0}
 @media(max-width:650px){.monitor{padding:12px 12px 7px;border-radius:14px}.hero-title{padding:40px 14px 11px}.monitor-screen .load-feedback{left:9px;right:9px;bottom:9px}}
 @media (prefers-reduced-motion: reduce){.monitor *,.monitor *::before,.monitor *::after{transition:none!important}}
+/* Cairn intro globe: when the wiring module mounts, the live globe takes
+   the static art's place inside the screen; the art stays as the no-JS /
+   load-failure fallback. Labels ride an SVG leader layer under the
+   scanlines; the legend below the stage names the same six regions for
+   anyone not reading the chips. */
+.cairn-stage{position:relative;aspect-ratio:8/5;background:#04141a}
+.cairn-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.cairn-stage .hero-title{z-index:4}
+.cairn-leaders{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.cairn-leader-line{stroke:#7fd4ff;stroke-width:.7;opacity:.75}
+.cairn-leader-dot{fill:#7fd4ff}
+.cairn-labels{position:absolute;inset:0;z-index:3;pointer-events:none}
+.cairn-label{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:600 .68rem/1.5 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;letter-spacing:.08em;color:#eafcff;background:rgba(2,10,14,.85);border:1px solid #345056;border-radius:3px;padding:1px 7px 1px 5px}
+.cairn-swatch{display:inline-block;width:8px;height:8px;margin-right:5px;border:1px solid rgba(0,0,0,.55);vertical-align:-1px}
+.cairn-controls{display:flex;gap:10px;flex-wrap:wrap;padding:12px 14px 0}
+.cairn-legend{padding:10px 14px 0}
+.cairn-legend ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px}
+.cairn-legend li{display:flex;align-items:center;gap:2px;font:600 .72rem/1.5 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;letter-spacing:.06em;color:#c8d8ce}
+.cairn-legend .cairn-swatch{margin-right:2px}
+.cairn-intro-text{padding:16px 16px 2px}
+.cairn-eyebrow{font:600 .66rem/1.2 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;letter-spacing:.24em;color:#5ce68a;margin:0 0 5px}
+.cairn-intro-title{font:700 1.3rem/1.15 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;letter-spacing:.1em;color:#eafcff;margin:0 0 8px}
+.cairn-intro-text p{max-width:62ch}
+.cairn-intro-body{font-size:.92rem;line-height:1.55;color:#c8d8ce;margin:0 0 9px}
+.cairn-archive{border-top:1px solid #1d3038;margin:12px 16px 16px;padding-top:6px}
+.cairn-archive>summary{font:600 .78rem/1.4 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;letter-spacing:.18em;color:var(--accent);cursor:pointer;padding:10px 0;min-height:44px}
+.cairn-entry{border-top:1px solid #14242b}
+.cairn-entry summary{font:600 .85rem/1.4 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;color:#a9e8b1;cursor:pointer;padding:9px 0}
+.cairn-entry-body{font-size:.9rem;line-height:1.55;color:#c8d8ce;margin:0 0 9px;max-width:62ch}
 
 /* Chrome reduction: one slim cycle bar carries the edit–play cycle at the
    top; the intro and the remaining tool cards move into disclosures below
