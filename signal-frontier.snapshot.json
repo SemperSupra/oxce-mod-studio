@@ -556,8 +556,8 @@
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/20-personnel.rul",
-      "size": 1781,
-      "sha256": "5645d4e8b57e79b2acca7ac0f70ca988dec9a0da6614066e808d8162426014f2"
+      "size": 1779,
+      "sha256": "1d661b8a4471ce667706e9d0fa4549c6016ea2cee6bd586a7c6c76ca23fafef4"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/30-strategy.rul",
@@ -586,13 +586,13 @@
     }
   ],
   "fileCount": 116,
-  "bytes": 507915,
-  "treeSha256": "87d95d2588a1b9c2d95bef76be56563eadd8406d3002f33d6a517c9d15cd89cc",
+  "bytes": 507913,
+  "treeSha256": "7c103528c743410758e5fff9923ebd953018c8238518abd31a16ee61d77a2ff7",
   "expectedBuild": {
     "buildFiles": 135,
-    "archiveSha256": "d0f28d7a1956741d27bbd9d001a5ccc74292f4096adc86e687fdfc1c3ace5735",
-    "archiveSize": 12334934,
-    "contentTreeSha256": "fdfaf2557e1ed7d7e270e9bc55e811d176841035030ab74090a6dd2be129bdb6",
+    "archiveSha256": "c06e820ca4dc636284e42e11cb3ba48785cb98504d605f03b141ac9495ba1ddb",
+    "archiveSize": 12334932,
+    "contentTreeSha256": "c58fbaabdb3f43257c2990884963a6520253dc5b854d7ab98e22b6b721f0e40b",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },
