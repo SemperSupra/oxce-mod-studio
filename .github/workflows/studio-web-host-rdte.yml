@@ -1,0 +1,94 @@
+name: Studio MIT Code OSS static host qualification
+
+on:
+  pull_request:
+    paths:
+      - rdte/studio-web-host/**
+      - .github/workflows/studio-web-host-rdte.yml
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: studio-web-host-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-browser:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: microsoft/vscode
+          ref: 661626d0e72f97806550790a98fb87116c9db825
+          path: .out/codeoss-src
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: a5c41bff9cf2db8bc349ce7913d6d93d0b81528d
+          path: .out/studio-source
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: af3f9ec846c5745f756ae6041ba5977e4116411d
+          path: .out/sf-source
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Build MIT Code OSS from pinned public source
+        shell: bash
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p .out/host-build/evidence
+          python rdte/studio-web-host/prepare-codeoss.py .out/codeoss-src
+          npm install --global pnpm@12.16.0 --ignore-scripts --no-audit --no-fund > .out/host-build/evidence/pnpm-install.log 2>&1
+          pnpm --dir .out/codeoss-src install --frozen-lockfile --ignore-scripts > .out/host-build/evidence/core-install.log 2>&1
+          pnpm --dir .out/codeoss-src/build install --frozen-lockfile --ignore-scripts > .out/host-build/evidence/build-install.log 2>&1
+          pnpm --dir .out/codeoss-src/remote install --frozen-lockfile --ignore-scripts > .out/host-build/evidence/web-install.log 2>&1
+          pnpm --dir .out/codeoss-src run gulp vscode-web-min > .out/host-build/evidence/codeoss-build.log 2>&1
+          git -C .out/codeoss-src diff --binary > .out/host-build/codeoss-distribution.patch
+          git rev-parse HEAD > .out/host-build/host-source-commit.txt
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: studio-workspace-browser
+          run-id: 47529992693
+          github-token: ${{ github.token }}
+          path: .out/studio-browser-evidence
+      - name: Assemble verified extension and isolated webview static trees
+        shell: bash
+        run: |
+          set -euo pipefail
+          python rdte/studio-web-host/package-host.py .out/codeoss-src .out/vscode-web .out/studio-source .out/studio-browser-evidence .out/host-build
+          npm ci --prefix .out/studio-source/rdte/studio-workspace/packages/weapon-editor --ignore-scripts --no-audit --no-fund > .out/host-build/evidence/qa-npm-ci.log 2>&1
+      - name: Actual Code OSS project mount edit save reload and YAML diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          export STUDIO_SOURCE="$GITHUB_WORKSPACE/.out/studio-source"
+          export STUDIO_HOST_OUTPUT="$GITHUB_WORKSPACE/.out/host-build"
+          export STUDIO_FIXTURE="$GITHUB_WORKSPACE/.out/sf-source/rdte/portfolio-snapshot/signal-frontier/user/mods/signal-frontier/Ruleset/10-core.rul"
+          export STUDIO_PROJECT="$GITHUB_WORKSPACE/.out/sf-source/rdte/portfolio-snapshot/signal-frontier/modstudio.project.json"
+          export STUDIO_CHROMIUM="$(command -v google-chrome)"
+          node rdte/studio-web-host/host-smoke.cjs > .out/host-build/evidence/host-test.log 2>&1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: studio-codeoss-host
+          path: |
+            .out/host-build/*.zip
+            .out/host-build/*.json
+            .out/host-build/*.txt
+            .out/host-build/*.patch
+            .out/host-build/evidence/
+          retention-days: 30
+          if-no-files-found: warn
