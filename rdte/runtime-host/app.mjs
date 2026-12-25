@@ -88,6 +88,7 @@ $('return-to-workshop').addEventListener('click', () => {
   button.scrollIntoView({ block: 'center' }); button.focus();
 });
 $('session-end-saves').addEventListener('click', () => {
+  $('library-tools').open = true;
   $('saved-games').scrollIntoView({ block: 'center' });
   $('saved-slot').focus();
 });
