@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { importLocalBuild } from '../local-build.mjs';
+import { fetchLocalBundle, importLocalBuild, readBoundedBytes, LOCAL_BUILD_MAX_BYTES } from '../local-build.mjs';
 import { packZip } from '../portable-files.mjs';
 import { fileTreeHash } from '../runtime-host.mjs';
 
@@ -103,4 +103,90 @@ test('snapshot and build tree disagreement is rejected', async () => {
     parts.build.source.treeSha256 = 'c'.repeat(64);
   });
   await assert.rejects(importLocalBuild(zip), /disagree about the source revision/);
+});
+
+function streamOf(chunks) {
+  return new ReadableStream({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+      controller.close();
+    },
+  });
+}
+
+test('the download cap is 256 MiB', () => {
+  assert.equal(LOCAL_BUILD_MAX_BYTES, 256 * 1024 * 1024);
+});
+
+test('readBoundedBytes joins chunks under the cap', async () => {
+  const bytes = await readBoundedBytes(streamOf([encode('ab'), encode('cd')]), 4);
+  assert.deepEqual(bytes, encode('abcd'));
+});
+
+test('readBoundedBytes accepts a total of exactly the cap across chunk boundaries', async () => {
+  const bytes = await readBoundedBytes(streamOf([encode('abc'), encode('d')]), 4);
+  assert.deepEqual(bytes, encode('abcd'));
+});
+
+test('readBoundedBytes rejects a single chunk over the cap', async () => {
+  await assert.rejects(readBoundedBytes(streamOf([encode('abcde')]), 4), /exceeds the download limit/);
+});
+
+test('readBoundedBytes rejects a total that crosses the cap across chunks', async () => {
+  await assert.rejects(readBoundedBytes(streamOf([encode('abc'), encode('de')]), 4), /exceeds the download limit/);
+});
+
+function fakeResponse({ status = 200, url = 'https://example.com/bundle.zip', headers = {}, body = null } = {}) {
+  return { ok: status >= 200 && status < 300, status, url,
+    headers: { get: name => headers[name.toLowerCase()] ?? null }, body };
+}
+
+test('fetchLocalBundle returns the downloaded bytes', async () => {
+  const fetchImpl = async (href, init) => {
+    assert.equal(href, 'https://example.com/bundle.zip');
+    assert.equal(init.credentials, 'omit');
+    assert.equal(init.redirect, 'follow');
+    return fakeResponse({ headers: { 'content-length': '4' }, body: streamOf([encode('ab'), encode('cd')]) });
+  };
+  assert.deepEqual(await fetchLocalBundle('https://example.com/bundle.zip', { fetchImpl }), encode('abcd'));
+});
+
+test('fetchLocalBundle rejects a non-HTTPS URL without fetching', async () => {
+  let called = false;
+  const fetchImpl = async () => { called = true; };
+  await assert.rejects(fetchLocalBundle('http://example.com/bundle.zip', { fetchImpl }), /must use HTTPS/);
+  assert.equal(called, false);
+});
+
+test('fetchLocalBundle rejects a download that redirects away from HTTPS', async () => {
+  const fetchImpl = async () => fakeResponse({ url: 'http://example.com/bundle.zip', body: streamOf([encode('ab')]) });
+  await assert.rejects(fetchLocalBundle('https://example.com/bundle.zip', { fetchImpl }), /redirected away from HTTPS/);
+});
+
+test('fetchLocalBundle rejects a declared Content-Length over the cap before reading the body', async () => {
+  const fetchImpl = async () => fakeResponse({ headers: { 'content-length': '5' }, body: null });
+  await assert.rejects(fetchLocalBundle('https://example.com/bundle.zip', { fetchImpl, maxBytes: 4 }),
+    /exceeds the download limit/);
+});
+
+test('fetchLocalBundle rejects a streamed body over the cap', async () => {
+  const fetchImpl = async () => fakeResponse({ body: streamOf([encode('abcde')]) });
+  await assert.rejects(fetchLocalBundle('https://example.com/bundle.zip', { fetchImpl, maxBytes: 4 }),
+    /exceeds the download limit/);
+});
+
+test('fetchLocalBundle surfaces an HTTP failure status', async () => {
+  const fetchImpl = async () => fakeResponse({ status: 404 });
+  await assert.rejects(fetchLocalBundle('https://example.com/bundle.zip', { fetchImpl }), /could not be downloaded \(404\)/);
+});
+
+test('fetchLocalBundle maps an aborted download to a timeout', async () => {
+  const fetchImpl = (href, init) => new Promise((resolve, reject) => {
+    init.signal.addEventListener('abort', () => {
+      const error = new Error('The operation was aborted');
+      error.name = 'AbortError';
+      reject(error);
+    });
+  });
+  await assert.rejects(fetchLocalBundle('https://example.com/bundle.zip', { fetchImpl, timeoutMs: 5 }), /timed out/);
 });

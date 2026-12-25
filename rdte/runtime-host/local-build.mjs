@@ -51,6 +51,68 @@ async function materialize(entries, byPath, what) {
   catch (error) { fail(`The ${what} failed verification: ${error.message}`); }
 }
 
+/** Download bounds for the local-build URL import. A real bundle is
+ * ~13 MB; the byte cap only bounds memory against a hostile or broken
+ * server, and the timeout bounds a stalled one. */
+export const LOCAL_BUILD_MAX_BYTES = 256 * 1024 * 1024;
+export const LOCAL_BUILD_FETCH_TIMEOUT_MS = 120_000;
+
+/** Read a response body stream to bytes, failing as soon as the running
+ * total passes maxBytes so an oversized download never fully materializes
+ * in memory. A total of exactly maxBytes succeeds. */
+export async function readBoundedBytes(body, maxBytes = LOCAL_BUILD_MAX_BYTES) {
+  if (!body || typeof body.getReader !== 'function') fail('The download did not provide a readable body');
+  const reader = body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > maxBytes) {
+      try { await reader.cancel(); } catch { /* the read is already being abandoned */ }
+      fail(`The bundle exceeds the download limit of ${maxBytes} bytes`);
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+  return bytes;
+}
+
+/** Fetch a bundle from an HTTPS URL with a timeout, a byte cap and
+ * redirect control. Redirects are followed, but the final URL must still
+ * be HTTPS, a declared Content-Length over the cap is rejected before
+ * the body is read, and the body itself is read with readBoundedBytes
+ * under an AbortController that spans headers and body. Credentials are
+ * never sent. */
+export async function fetchLocalBundle(url, { fetchImpl = globalThis.fetch,
+    timeoutMs = LOCAL_BUILD_FETCH_TIMEOUT_MS, maxBytes = LOCAL_BUILD_MAX_BYTES } = {}) {
+  let target;
+  try { target = new URL(String(url)); } catch { fail('The bundle URL is invalid'); }
+  if (target.protocol !== 'https:') fail('Local build URLs must use HTTPS');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(target.href, { credentials: 'omit', redirect: 'follow', signal: controller.signal });
+    if (!response.ok) fail(`The bundle could not be downloaded (${response.status})`);
+    let finalProtocol = null;
+    try { finalProtocol = new URL(response.url || target.href).protocol; } catch { /* handled below */ }
+    if (finalProtocol !== 'https:') fail('The bundle download redirected away from HTTPS');
+    const declared = Number(response.headers?.get?.('content-length'));
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      fail(`The bundle exceeds the download limit of ${maxBytes} bytes`);
+    }
+    return await readBoundedBytes(response.body, maxBytes);
+  } catch (error) {
+    if (error?.name === 'AbortError') fail('The bundle download timed out');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Verify ZIP bytes as a build bundle and return the launch inputs:
  * { snapshot, build, pipelineReceipt, stagedFiles }. The snapshot matches
  * the RepositoryWorkspace.snapshot() shape with origin 'local-import'. */

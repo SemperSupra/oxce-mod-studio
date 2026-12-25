@@ -5,7 +5,7 @@ import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } fr
 import { openIndexedStore } from './workspace/indexeddb.mjs';
 
 import { planCedarDelivery } from './cedar-delivery.mjs';
-import { importLocalBuild } from './local-build.mjs';
+import { fetchLocalBundle, importLocalBuild } from './local-build.mjs';
 import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
 import { observeBrowserHost, createLoadFeedback, probeWebGL, describeSessionEnd, bindGameViewport } from './host-feedback.mjs';
@@ -441,9 +441,7 @@ $('local-build-load-url').addEventListener('click', async () => {
     const url = new URL(value);
     if (url.protocol !== 'https:') throw new Error('Local build URLs must use HTTPS.');
     $('local-build-status').textContent = 'Downloading the bundle…';
-    const response = await fetch(url.href, { credentials: 'omit', redirect: 'follow' });
-    if (!response.ok) throw new Error(`The bundle could not be downloaded (${response.status})`);
-    await loadLocalBundle(new Uint8Array(await response.arrayBuffer()));
+    await loadLocalBundle(await fetchLocalBundle(url));
   } catch (error) {
     $('local-build-status').textContent = 'That bundle was not loaded.';
     showError(error);
