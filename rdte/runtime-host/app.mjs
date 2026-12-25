@@ -6,6 +6,7 @@ import { openIndexedStore } from './workspace/indexeddb.mjs';
 
 import { planCedarDelivery } from './cedar-delivery.mjs';
 import { fetchLocalBundle, importLocalBuild } from './local-build.mjs';
+import { mountCairnIntro } from './cairn-intro.mjs';
 import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
 import { observeBrowserHost, createLoadFeedback, createToasts, classifyRuntimeMessage, probeWebGL, describeSessionEnd, bindGameViewport } from './host-feedback.mjs';
@@ -20,6 +21,9 @@ function openRuntimeLog() {
 }
 const toasts = createToasts(document, globalThis, { onViewLog: openRuntimeLog });
 const gameViewport = bindGameViewport($('canvas'), $('game-stage'));
+// Live Cairn intro globe in the monitor screen. The mount swallows its
+// own failures; on any of them the static hero art stays as shipped.
+mountCairnIntro($('empty-stage')).catch(() => {});
 let sessionStarted = false;
 function describeHost() {
   const observation = observeBrowserHost(window);
