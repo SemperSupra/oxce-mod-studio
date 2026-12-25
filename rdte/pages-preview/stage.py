@@ -45,7 +45,7 @@ def stage(workshop,root):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Signal Frontier — an original survey-and-investigation game for OXCE. Play the development preview in your browser.">
 <title>Signal Frontier — play the preview</title>
-<style>body{font:1.1rem system-ui;max-width:48rem;margin:4rem auto;padding:1rem;background:#141d2a;color:#ecf0f3}a{color:#7ed9f4}h1{font-size:2rem}:focus-visible{outline:3px solid #7ed9f4;outline-offset:2px}</style>
+<style>body{font:1.1rem system-ui;max-width:48rem;margin:4rem auto;padding:1rem;background:#0f172a;color:#ecf0f3}a{color:#7fd4ff}h1{font-size:2rem}:focus-visible{outline:3px solid #7fd4ff;outline-offset:2px}</style>
 </head>
 <body>
 <header><h1>Signal Frontier</h1></header>
