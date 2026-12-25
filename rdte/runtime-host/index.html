@@ -48,15 +48,17 @@
         <div class="runtime-heading"><div><p class="eyebrow">WORKBENCH</p><h2 id="runtime-title">Ready when you are</h2></div><button id="fullscreen" class="text-button" hidden>Full screen</button></div>
         <p id="status" role="status" aria-live="polite">Verifying project files…</p>
         <section id="local-build-label" class="notice" hidden><p>Local build · <span id="local-build-project">—</span> · not the qualified release</p></section>
-        <section id="load-feedback" class="load-feedback" data-state="idle" hidden aria-label="Game loading">
-          <p id="load-phase" role="status" aria-live="polite"></p>
-          <progress id="load-progress" aria-label="Loading progress"></progress>
-          <p id="load-elapsed" class="subtle" aria-hidden="true"></p>
-          <button id="start-runtime" hidden>Start game &amp; audio</button>
-        </section>
-        <div id="runtime-alert" class="notice" hidden><span id="log-alert" role="status"></span><button id="view-runtime-log" class="secondary" type="button">View log</button></div>
-        <div id="empty-stage" class="empty-stage"><div class="orbit" aria-hidden="true"><span></span></div><h3>Make something worth exploring.</h3><p>One set of game files. A place to play, understand, and change them.</p></div>
-        <div id="game-container">
+        <div class="monitor" id="monitor">
+          <div class="monitor-screen">
+            <section id="load-feedback" class="load-feedback" data-state="idle" hidden aria-label="Game loading">
+              <p id="load-phase" role="status" aria-live="polite"></p>
+              <progress id="load-progress" aria-label="Loading progress"></progress>
+              <p id="load-elapsed" class="subtle" aria-hidden="true"></p>
+              <button id="start-runtime" hidden>Start game &amp; audio</button>
+            </section>
+            <div id="runtime-alert" class="notice" hidden><span id="log-alert" role="status"></span><button id="view-runtime-log" class="secondary" type="button">View log</button></div>
+            <div id="empty-stage" class="empty-stage"><img class="hero-art" src="./cairn-hero.png" width="640" height="400" alt="Signal Frontier — Cairn, Kepler-442 system"><div class="hero-title" aria-hidden="true"><p class="hero-name">SIGNAL FRONTIER</p><p class="hero-sub">CAIRN · KEPLER-442 SYSTEM</p><p class="hero-tag">The relay keeps the lamps in step.</p><p class="hero-spec">REQUIRES 640K RAM · VGA · SOUND BLASTER OR COMPATIBLE</p></div></div>
+            <div id="game-container">
           <section id="session-end" class="session-end" aria-labelledby="session-end-title" aria-live="polite" hidden>
             <h3 id="session-end-title" tabindex="-1"></h3>
             <p id="session-end-detail"></p>
@@ -86,6 +88,10 @@
               </form>
             </div>
           </div>
+            </div>
+            <div class="monitor-scanlines" aria-hidden="true"></div>
+          </div>
+          <div class="monitor-badge" aria-hidden="true"><span class="monitor-led"></span><span class="monitor-model">FRONTIER SYSTEMS · MODEL SF-442</span><span class="monitor-badge-spec">SVGA · 640 × 400</span></div>
         </div>
         <div class="session-controls"><span id="save-status" class="subtle" role="status"></span></div>
         <div id="error" class="error" role="alert" hidden></div>
