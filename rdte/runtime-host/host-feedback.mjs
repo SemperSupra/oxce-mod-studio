@@ -60,6 +60,144 @@ export function createLoadFeedback(document, clock = globalThis) {
   };
 }
 
+// Runtime message toasts replace the old persistent "N runtime warning or
+// error message(s)" bar. Levels are color-coded, each toast is dismissible
+// and auto-dismisses on a per-level timeout (paused on hover/focus), and
+// identical repeats aggregate instead of stacking. The full log remains the
+// record of every row; toasts are only a transient surface over it.
+export const TOAST_TIMEOUTS = Object.freeze({ debug: 4000, info: 5000, warning: 8000, error: 15000 });
+const TOAST_LEVEL_LABELS = { debug: 'Debug', info: 'Info', warning: 'Warning', error: 'Error' };
+const TOAST_MAX_VISIBLE = 4;
+const RUNTIME_ERROR_PATTERN = /\b(?:error|fatal|abort(?:ed)?|exception|failed)\b/i;
+const RUNTIME_WARNING_PATTERN = /\b(?:warn(?:ing)?|cannot)\b/i;
+
+// Rows carry no structured severity: createRuntimeSession emits only the
+// Emscripten channels 'stdout' (print) and 'stderr' (printErr). Mapping:
+//   error/warning patterns in the message -> error / warning. The union of
+//     the two patterns is exactly the set the old counter bar matched, so
+//     no previously surfaced row is lost; 'cannot' lands on warning, which
+//     keeps the known-benign emscripten timing line a warning, as before.
+//   unflagged stderr -> info (the engine's diagnostic channel, worth a
+//     transient note but not an alarm).
+//   unflagged stdout -> debug (plain engine chatter; the caller keeps it in
+//     the log rather than toasting it).
+export function classifyRuntimeMessage(row) {
+  const message = String(row?.message ?? '');
+  if (RUNTIME_ERROR_PATTERN.test(message)) return 'error';
+  if (RUNTIME_WARNING_PATTERN.test(message)) return 'warning';
+  return row?.channel === 'stderr' ? 'info' : 'debug';
+}
+
+// DOM-injected like createLoadFeedback so tests can drive it with a fake
+// document and a fake clock (setTimeout/clearTimeout/performance.now).
+export function createToasts(document, clock = globalThis, { onViewLog = () => {} } = {}) {
+  const region = document.getElementById('runtime-toasts');
+  const entries = new Map();
+  let overflow = 0, summary = null;
+  const now = () => clock.performance.now();
+  function arm(entry) {
+    entry.startedAt = now();
+    entry.timer = clock.setTimeout(() => entry.expire(), entry.remaining);
+  }
+  function disarm(entry) {
+    if (entry.timer !== undefined) clock.clearTimeout(entry.timer);
+    entry.timer = undefined;
+  }
+  function pause(entry) {
+    if (entry.timer === undefined || entry.paused) return;
+    disarm(entry); entry.paused = true;
+    entry.remaining = Math.max(0, entry.remaining - (now() - entry.startedAt));
+  }
+  function resume(entry) {
+    if (!entry.paused) return;
+    entry.paused = false; arm(entry);
+  }
+  function restart(entry) {
+    disarm(entry); entry.remaining = TOAST_TIMEOUTS[entry.level];
+    if (!entry.paused) arm(entry);
+  }
+  function watchPause(entry) {
+    entry.element.addEventListener('mouseenter', () => pause(entry));
+    entry.element.addEventListener('mouseleave', () => resume(entry));
+    entry.element.addEventListener('focusin', () => pause(entry));
+    entry.element.addEventListener('focusout', event => {
+      if (typeof entry.element.contains !== 'function' || !entry.element.contains(event?.relatedTarget)) resume(entry);
+    });
+  }
+  function buildToast(level, labelText) {
+    const element = document.createElement('div');
+    element.className = 'toast toast-' + level;
+    element.dataset.level = level;
+    element.setAttribute('role', level === 'error' ? 'alert' : 'status');
+    const label = document.createElement('span');
+    label.className = 'toast-level'; label.textContent = labelText;
+    const text = document.createElement('span');
+    text.className = 'toast-message';
+    const count = document.createElement('span');
+    count.className = 'toast-count'; count.hidden = true;
+    const close = document.createElement('button');
+    close.type = 'button'; close.className = 'toast-close';
+    close.setAttribute('aria-label', 'Dismiss message'); close.textContent = '×';
+    element.append(label, text, count, close);
+    return { element, text, count, close };
+  }
+  function dismiss(entry) {
+    if (entries.get(entry.key) !== entry) return;
+    disarm(entry); entries.delete(entry.key); entry.element.remove();
+  }
+  function dismissSummary() {
+    if (!summary) return;
+    disarm(summary); summary.element.remove(); summary = null; overflow = 0;
+  }
+  function noteOverflow() {
+    overflow++;
+    if (!summary) {
+      const parts = buildToast('info', 'More');
+      parts.element.classList?.add?.('toast-summary');
+      const view = document.createElement('button');
+      view.type = 'button'; view.className = 'text-button toast-view-log'; view.textContent = 'View log';
+      view.addEventListener('click', () => onViewLog());
+      parts.element.append(view);
+      summary = { level: 'info', remaining: TOAST_TIMEOUTS.info, paused: false, timer: undefined,
+        expire: dismissSummary, ...parts };
+      parts.close.addEventListener('click', dismissSummary);
+      watchPause(summary);
+      region.append(parts.element); arm(summary);
+    }
+    summary.text.textContent = '+' + overflow + ' more message' + (overflow === 1 ? '' : 's') + ' in the log';
+    restart(summary);
+  }
+  function show(level, message) {
+    if (!Object.hasOwn(TOAST_TIMEOUTS, level)) level = 'info';
+    message = String(message);
+    const key = level + '\n' + message;
+    const existing = entries.get(key);
+    if (existing) {
+      existing.count++;
+      existing.countEl.textContent = '×' + existing.count; existing.countEl.hidden = false;
+      restart(existing);
+      return existing;
+    }
+    if (entries.size >= TOAST_MAX_VISIBLE) { noteOverflow(); return null; }
+    const parts = buildToast(level, TOAST_LEVEL_LABELS[level]);
+    parts.text.textContent = message;
+    const entry = { key, level, message, count: 1, remaining: TOAST_TIMEOUTS[level],
+      paused: false, timer: undefined, expire: () => dismiss(entry),
+      element: parts.element, countEl: parts.count };
+    entries.set(key, entry);
+    parts.close.addEventListener('click', () => dismiss(entry));
+    watchPause(entry);
+    region.append(parts.element); arm(entry);
+    return entry;
+  }
+  function clear() {
+    for (const entry of [...entries.values()]) dismiss(entry);
+    dismissSummary();
+  }
+  return { show, clear, dismissAll: clear,
+    visibleCount: () => entries.size, overflowCount: () => overflow };
+}
+
 // Supply these options to an independently admitted Cedar resolver. Admission
 // values must come from the host's policy, never from browser observations.
 export function cedarHostOptions(observation, { job, profile, admittedRelease, admittedProfiles } = {}) {

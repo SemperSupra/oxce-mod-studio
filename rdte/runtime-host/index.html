@@ -52,7 +52,7 @@
           <p id="load-elapsed" class="subtle" aria-hidden="true"></p>
           <button id="start-runtime" hidden>Start game &amp; audio</button>
         </section>
-        <div id="runtime-alert" class="notice" hidden><span id="log-alert" role="status"></span><button id="view-runtime-log" class="secondary" type="button">View log</button></div>
+        <div id="runtime-toasts" class="runtime-toasts" aria-live="polite" aria-label="Runtime messages"></div>
         <div id="empty-stage" class="empty-stage"><div class="orbit" aria-hidden="true"><span></span></div><h3>Make something worth exploring.</h3><p>One set of game files. A place to play, understand, and change them.</p></div>
         <div id="game-container">
           <section id="session-end" class="session-end" aria-labelledby="session-end-title" aria-live="polite" hidden>
@@ -85,7 +85,7 @@
             </div>
           </div>
         </div>
-        <div class="session-controls"><span id="save-status" class="subtle" role="status"></span></div>
+        <div class="session-controls"><span id="save-status" class="subtle" role="status"></span><button id="view-runtime-log" class="text-button" type="button">View log</button></div>
         <div id="error" class="error" role="alert" hidden></div>
         <details id="runtime-details" class="diagnostics"><summary>Run details and troubleshooting</summary><p id="session-detail" class="subtle">No engine has been started.</p><p id="host-summary" class="subtle"></p><div class="button-row"><button id="export-performance" class="text-button">Download loading timings</button><button id="export-diagnostics" class="text-button" disabled>Download diagnostics</button></div><pre id="log" aria-label="Engine output"></pre></details>
       </section>
