@@ -8,13 +8,17 @@ import { planCedarDelivery } from './cedar-delivery.mjs';
 import { fetchLocalBundle, importLocalBuild } from './local-build.mjs';
 import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
-import { observeBrowserHost, createLoadFeedback, probeWebGL, describeSessionEnd, bindGameViewport } from './host-feedback.mjs';
+import { observeBrowserHost, createLoadFeedback, createToasts, classifyRuntimeMessage, probeWebGL, describeSessionEnd, bindGameViewport } from './host-feedback.mjs';
 
 const $ = id => document.getElementById(id);
 const trace = createPerformanceTrace();
 const finishOpen = trace.start('open-workspace');
 const touchText = bindTouchTextInput(document);
 const feedback = createLoadFeedback(document);
+function openRuntimeLog() {
+  $('runtime-details').open = true; $('runtime-details').scrollIntoView({ block: 'nearest' });
+}
+const toasts = createToasts(document, globalThis, { onViewLog: openRuntimeLog });
 const gameViewport = bindGameViewport($('canvas'), $('game-stage'));
 let sessionStarted = false;
 function describeHost() {
@@ -123,19 +127,17 @@ async function hydrate(entries, parent, progress = () => {}, phase = 'files') {
     return result;
   } catch (error) { finish({ files: complete, outcome: 'failed' }); throw error; }
 }
-let runtimeWarnings = 0;
 function appendOutput(row) {
-  if (/\b(?:error|fatal|abort(?:ed)?|exception|warn(?:ing)?|cannot|failed)\b/i.test(row.message)) {
-    runtimeWarnings++;
-    $('log-alert').textContent = runtimeWarnings + ' runtime warning or error message(s).';
-    $('runtime-alert').hidden = false;
-  }
+  // Severity comes from classifyRuntimeMessage: the patterns the old counter
+  // bar matched now split into error/warning toasts, unflagged stderr rows
+  // surface as info, and plain stdout chatter is debug — kept in the log
+  // only. Every row still lands in the log below.
+  const level = classifyRuntimeMessage(row);
+  if (level !== 'debug') toasts.show(level, row.message);
   output.push(`${row.channel}: ${row.message}`); if (output.length > 300) output.shift();
   $('log').textContent = output.join('\n');
 }
-$('view-runtime-log').addEventListener('click', () => {
-  $('runtime-details').open = true; $('runtime-details').scrollIntoView({ block: 'nearest' });
-});
+$('view-runtime-log').addEventListener('click', openRuntimeLog);
 function isBusy() { return copyingSave || preparing || finalizing || session && !['exited', 'failed'].includes(session.state); }
 function controls() {
   const has = id => release?.engines?.some(engine => engine.id === id);
@@ -327,7 +329,7 @@ async function prepare(engineId, requestedMode, { resumeSelection = null, local 
     $('session-end').hidden = true; $('empty-stage').hidden = false; sessionStarted = false;
     const graphicsAvailable = probeWebGL(document);
     selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
-    output.length = 0; runtimeWarnings = 0; $('log').textContent = ''; $('runtime-alert').hidden = true; $('runtime-details').open = false;
+    output.length = 0; $('log').textContent = ''; toasts.clear(); $('runtime-details').open = false;
     preferenceNamespace = `settings.${engineId}.${selectedSaveId}`; preferenceConflict = false;
     const preferencesFile = await workspace.readSave(preferenceNamespace, 'options.cfg');
     preferenceHash = preferencesFile?.sha256 ?? null;

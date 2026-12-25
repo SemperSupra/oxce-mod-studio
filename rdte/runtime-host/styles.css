@@ -24,6 +24,22 @@
     transition-duration: 0.01ms !important;
   }
 }
+/* Runtime message toasts: transient, level-coded replacements for the old
+   persistent warning counter bar. The log below remains the full record. */
+.runtime-toasts{display:grid;gap:8px}.runtime-toasts:not(:empty){margin-bottom:12px}
+.toast{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);border-left:4px solid var(--line);background:var(--surface);border-radius:8px;padding:10px 12px;font-size:.87rem;animation:toast-in .18s ease-out}
+.toast-level{font-weight:700;font-size:.68rem;letter-spacing:.09em;text-transform:uppercase;padding-top:3px;white-space:nowrap;color:var(--muted)}
+.toast-message{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.toast-count{color:var(--muted);font-weight:650;padding-top:1px}
+.toast-close{background:transparent;border-color:transparent;color:inherit;min-height:32px;min-width:32px;padding:.15rem .4rem;font-size:1.05rem;line-height:1;flex:none}
+.toast-view-log{flex:none;min-height:32px;padding:.15rem .2rem}
+.toast-debug{border-left-color:#7d9996}.toast-debug .toast-level{color:#a9bcb9}
+.toast-info{border-left-color:var(--accent)}.toast-info .toast-level{color:var(--accent)}
+.toast-warning{border-left-color:var(--warn);background:#312f24}.toast-warning .toast-level{color:var(--warn)}
+.toast-error{border-left-color:#d98a7e;background:#3a2526}.toast-error .toast-level{color:#f8d3c7}
+@keyframes toast-in{from{opacity:0;transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.toast{animation:none}}
+
 /* Local checkpoint picker: full-width native selects stay usable on touch displays. */
 #saved-games{min-width:0}#saved-games label:not(.import-label){display:block;font-size:.875rem;color:var(--muted);margin:10px 0 5px}
 #saved-games select{display:block;width:100%;min-width:0;max-width:100%;min-height:44px;background:#102026;border:1px solid #6b8886;border-radius:6px;color:var(--text);padding:.5rem;font:inherit}
