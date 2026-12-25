@@ -8,32 +8,62 @@
   <script type="module" src="./portable-project-ui.mjs"></script>
 </head>
 <body>
-  <main>
-    <p><a href="./">Back to the workshop</a></p>
+  <main id="project-files">
+    <a class="text-button" href="./">Back to the workshop</a>
     <h1>Local project files</h1>
-    <p>Package your own files for transfer or editing. Files stay on this device. Nothing is uploaded.</p>
-    <p>Up to 2,000 files and 32 MiB of file data per package. Choose only files you are entitled to use. This utility preserves file bytes and paths.</p>
+    <p class="lede">Edit a copy of your mod files and download it to keep your changes. Your original files stay untouched. Nothing is uploaded.</p>
     <fieldset id="tools">
-      <legend>Files and packages</legend>
-      <p><label>Choose a folder <input id="folder" type="file" webkitdirectory multiple></label></p>
-      <p><label>Or choose individual files <input id="files" type="file" multiple></label></p>
-      <p><label>Open a package <input id="bundle" type="file" accept=".json,.oxce-project.json,application/json"></label></p>
-      <p><label>Open a ZIP <input id="zip" type="file" accept=".zip,application/zip"></label></p>
-      <p><button id="load-workspace" type="button" disabled>Load working copy</button> <button id="apply-workspace" type="button" disabled>Apply files to working copy</button></p>
-      <p><button id="save" type="button" disabled>Save package</button> <button id="save-zip" type="button" disabled>Download ZIP</button> <button id="clear" type="button" disabled>Clear list</button></p>
-      <p>For local folder transfers, use the repository's offline Go folder packer.</p>
-      <p id="summary">No files selected.</p>
-      <ul id="inventory"></ul>
+      <legend>Add files</legend>
+      <p id="paths">Choose a folder to keep its subfolders. Individual files go at the top level.</p>
+      <div class="pickers">
+        <label>Choose a folder <input id="folder" type="file" webkitdirectory multiple aria-describedby="paths"></label>
+        <label>Or choose individual files <input id="files" type="file" multiple aria-describedby="paths"></label>
+      </div>
+      <div id="workspace-source" hidden>
+        <button id="load-workspace" class="secondary" type="button" disabled aria-describedby="load-help">Load working copy</button>
+        <span id="load-help">Replace this list with the Studio project stored in this browser.</span>
+      </div>
+      <details id="reopen">
+        <summary>Open a project package or ZIP</summary>
+        <p id="replace-help">Opening an archive replaces the list. Download any changes you want to keep first.</p>
+        <div class="pickers">
+          <label>Open a package (.oxce-project.json) <input id="bundle" type="file" accept=".json,.oxce-project.json,application/json" aria-describedby="replace-help"></label>
+          <label>Open a ZIP <input id="zip" type="file" accept=".zip,application/zip" aria-describedby="replace-help"></label>
+        </div>
+      </details>
+      <details>
+        <summary>File limits and offline packing</summary>
+        <p>Choose only files you have permission to use. Leave out private files and credentials. Use up to 2,000 files and 32 MiB of expanded data, including any ZIP manifest.</p>
+        <p>If folder selection is unavailable, use the offline Go packer in <code>tools/local-project-packer</code> and open its ZIP here.</p>
+      </details>
+      <p id="message" role="status" aria-live="polite" tabindex="-1"></p>
+      <section id="review" hidden>
+        <h2 tabindex="-1" id="summary"></h2>
+        <p id="export-help">Review the list below. Save a package to reopen here or download a ZIP to unpack elsewhere.</p>
+        <div class="button-row">
+          <button id="save" type="button" disabled aria-describedby="export-help">Save package</button>
+          <button id="save-zip" class="secondary" type="button" disabled aria-describedby="export-help">Download ZIP</button>
+          <button id="clear" class="text-button" type="button" disabled>Clear list</button>
+        </div>
+        <div id="verify-download" hidden>
+          <p id="download-help">Check your downloads for <strong id="download-name"></strong> before confirming. If it’s missing, try downloading again.</p>
+          <button id="confirm-save" type="button" hidden aria-describedby="download-help">I saved the downloaded file</button>
+        </div>
+        <div id="workspace-target" hidden>
+          <button id="apply-workspace" class="secondary" type="button" disabled aria-describedby="apply-help">Apply files to working copy</button>
+          <span id="apply-help">Updates Studio in this browser after confirmation. Other files stay in place. Rebuild in Studio before playing.</span>
+        </div>
+        <section id="editor" hidden>
+          <h3>Text editor</h3>
+          <p id="editing-path"></p>
+          <label for="editing-text">File contents</label>
+          <p id="edit-help">Apply your edit to this list, then download a copy to keep it. The editor accepts up to 1 MiB of UTF-8 text.</p>
+          <textarea id="editing-text" rows="16" spellcheck="false" aria-describedby="editing-path edit-help"></textarea>
+          <p class="button-row"><button id="apply-edit" type="button">Apply edit</button> <button id="cancel-edit" class="secondary" type="button">Close editor</button></p>
+        </section>
+        <ul id="inventory" aria-labelledby="summary"></ul>
+      </section>
     </fieldset>
-    <section id="editor" hidden>
-      <h2>Text editor</h2>
-      <p id="editing-path"></p>
-      <label for="editing-text">File contents</label>
-      <textarea id="editing-text" rows="16" spellcheck="false"></textarea>
-      <p><button id="apply-edit" type="button">Apply edit</button> <button id="cancel-edit" type="button">Close editor</button></p>
-    </section>
-    <p><button id="confirm-save" type="button" hidden>I saved the downloaded file</button></p>
-    <p id="message" role="status" aria-live="polite"></p>
   </main>
 </body>
 </html>

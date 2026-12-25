@@ -5,13 +5,9 @@ import { openRepository, openStoredRepository, adoptCleanRepositorySnapshot } fr
 import { openIndexedStore } from './workspace/indexeddb.mjs';
 
 import { planCedarDelivery } from './cedar-delivery.mjs';
-<<<<<<< HEAD
-import { fetchLocalBundle, importLocalBuild } from './local-build.mjs';
-import { mountCairnIntro } from './cairn-intro.mjs';
-=======
 import { fetchLocalBundle, createBundleLoader, campaignStorage, savesForExport } from './local-build.mjs';
+import { mountCairnIntro } from './cairn-intro.mjs';
 import { LIMITS } from './portable-files.mjs';
->>>>>>> a5d0be2 (Guide play and local imports and isolate session saves across build switches)
 import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
 import { observeBrowserHost, createLoadFeedback, createToasts, classifyRuntimeMessage, probeWebGL, describeSessionEnd, bindGameViewport } from './host-feedback.mjs';
