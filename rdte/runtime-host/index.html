@@ -14,13 +14,12 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./"><img src="./icon.svg" width="34" height="34" alt=""><span>Signal Frontier <strong>workshop</strong></span></a>
+    <h1 class="workshop-title"><a class="brand" href="./"><img src="./icon.svg" width="34" height="34" alt=""><span><span id="project-name">Signal Frontier</span> <strong>workshop</strong></span></a></h1>
     <div class="cycle-actions">
       <button id="prepare-stock" disabled>Play</button>
       <button id="prepare-debug" class="secondary" disabled>Play &amp; inspect</button>
       <button id="prepare-validate" class="text-button" disabled>Validate</button>
       <a id="open-studio" class="button secondary" hidden target="_blank" rel="noopener">Open Studio</a>
-      <span id="studio-status" class="subtle">This release does not include a standalone Studio app.</span>
       <button id="fullscreen" class="text-button" hidden>Full screen</button>
     </div>
     <span id="offline-state" class="connection">Connecting</span>
@@ -90,11 +89,12 @@
       </section>
     </div>
     <details class="about">
-      <summary>About · <h1 id="project-name">Signal Frontier workshop</h1></summary>
+      <summary>About this preview and its tools</summary>
       <div class="about-body">
         <div><p class="eyebrow">ONE PROJECT · PLAY / INSPECT</p>
           <p id="project-description" class="lede">Opening the project and its saved games…</p>
-          <p class="subtle">Edit the project in Mod Studio, build your changes, then test them here. Play &amp; inspect runs the same game with load and resource diagnostics.</p>
+          <p>Choose <strong>Play</strong> for stock OXCE. Use <strong>Play &amp; inspect</strong> to see ModLab’s loading and resource diagnostics, or <strong>Validate</strong> to check the build without playing.</p>
+          <p id="studio-status" class="subtle">This release does not include a standalone Studio app.</p>
         </div>
         <div class="revision"><span>Project revision</span><code id="revision">—</code></div>
       </div>
@@ -102,16 +102,41 @@
     <details class="library" id="library-tools" open>
       <summary>Library &amp; tools</summary>
       <div class="library-grid">
-      <section class="tool-card"><h2>Local build</h2><p>Play a build bundle you made or downloaded, verified the same way as the release. It never replaces the qualified release.</p><label for="local-build-file">Bundle ZIP file</label><input id="local-build-file" type="file" accept=".zip,application/zip"><label for="local-build-url">Or a public bundle URL</label><input id="local-build-url" type="url" placeholder="https://…/bundle.zip" spellcheck="false" autocomplete="off"><button id="local-build-load-url" class="secondary" type="button">Load from URL</button><p id="local-build-status" class="subtle" role="status">No local build loaded. A loaded build keeps its own saved games, separate from the qualified release.</p><div class="button-row"><button id="prepare-local-stock" disabled>Play</button><button id="prepare-local-debug" class="secondary" disabled>Play &amp; inspect</button><button id="prepare-local-validate" class="text-button" disabled>Validate</button></div></section>
       <section class="save-settings"><label for="offline-engine">Offline game</label><select id="offline-engine"></select><button id="offline-pack" type="button" class="text-button" disabled>Save selected game for offline use</button><p id="pack-status" role="status" class="subtle">Downloads the project and selected engine to this browser.</p></section>
-      <section class="save-settings" id="saved-games"><label for="save-id">Campaign</label><input id="save-id" value="campaign-1" maxlength="64" pattern="[a-z0-9][a-z0-9._-]*" spellcheck="false" autocomplete="off"><p class="subtle">OXCE and ModLab share this campaign’s native saved games on this browser.</p>
+      <section class="save-settings" id="saved-games">
+        <div id="save-source-row" hidden>
+          <label for="save-source">Show saved games for</label>
+          <select id="save-source"><option value="release">Release</option><option value="local">Local build</option></select>
+        </div>
+        <label for="save-id">Campaign</label><input id="save-id" value="campaign-1" maxlength="64" pattern="[a-z0-9][a-z0-9._-]*" spellcheck="false" autocomplete="off"><p class="subtle">OXCE and ModLab share this campaign’s native saved games on this browser.</p>
         <label for="saved-campaign">Saved campaigns</label><select id="saved-campaign" disabled><option value="">Choose a saved campaign</option></select>
         <label for="saved-slot">Saved games</label><select id="saved-slot" disabled><option value="">Checking local saves…</option></select>
         <p id="save-library-status" role="status" class="subtle">Local browser storage only. Not synchronized.</p>
-        <button id="resume-copy" type="button" disabled>Resume a copy</button><p class="subtle">Keeps the original save unchanged and starts a separate continuation campaign.</p>
+        <button id="resume-copy" type="button" disabled>Resume a copy</button><p id="resume-help" class="subtle">Keeps the original save unchanged and starts a separate continuation campaign.</p>
         <button id="export-saves" class="text-button" disabled>Export saved games</button><label class="button text-button import-label" for="import-save">Import a save</label><input id="import-save" type="file" accept=".sav,.asav" hidden disabled></section>
+      <section class="tool-card author-tools" aria-labelledby="author-title">
+        <h2 id="author-title">Your projects</h2>
+        <p><a id="local-project-files" href="./portable-project.html">Package or reopen local project files</a></p>
+        <details id="local-tools">
+          <summary>Play a local build</summary>
+          <p id="bundle-help">Choose a trusted build bundle ZIP. Project files and saved games use different formats. This build stays in this tab and has separate saves.</p>
+          <label for="local-build-file">Bundle ZIP file</label>
+          <input id="local-build-file" type="file" accept=".zip,application/zip" aria-describedby="bundle-help" disabled>
+          <details>
+            <summary>Load from a public URL</summary>
+            <label for="local-build-url">HTTPS bundle URL</label>
+            <input id="local-build-url" type="url" placeholder="https://…/bundle.zip" spellcheck="false" autocomplete="off" disabled>
+            <button id="local-build-load-url" class="secondary" type="button" disabled>Load from URL</button>
+          </details>
+          <p id="local-build-status" class="subtle" role="status">No local build loaded.</p>
+          <div class="button-row" id="local-actions" hidden>
+            <button id="prepare-local-stock" disabled>Play local build</button>
+            <button id="prepare-local-debug" class="secondary" disabled>Play &amp; inspect local build</button>
+            <button id="prepare-local-validate" class="text-button" disabled>Validate local build</button>
+          </div>
+        </details>
+      </section>
       </div>
-      <p><a id="local-project-files" href="./portable-project.html">Package or reopen local project files</a></p>
     </details>
     <footer><span>Engine resources + original project assets.</span><span id="source-downloads" aria-label="Source downloads"></span><span id="native-downloads" aria-label="Installable downloads"></span></footer>
   </main>

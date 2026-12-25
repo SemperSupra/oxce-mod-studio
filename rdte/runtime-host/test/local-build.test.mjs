@@ -11,7 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { fetchLocalBundle, importLocalBuild, readBoundedBytes, LOCAL_BUILD_MAX_BYTES } from '../local-build.mjs';
+import { fetchLocalBundle, importLocalBuild, readBoundedBytes, LOCAL_BUILD_MAX_BYTES,
+  createBundleLoader, campaignStorage, savesForExport } from '../local-build.mjs';
 import { LIMITS, packZip, unpackZip } from '../portable-files.mjs';
 import { fileTreeHash } from '../runtime-host.mjs';
 
@@ -61,6 +62,47 @@ async function fixture(mutate = () => {}) {
   ];
   return { zip: new Uint8Array(await packZip(zip).arrayBuffer()), source, staged, receipt };
 }
+
+test('a pending bundle locks acquisition through library refresh, and unlocks on failure', async () => {
+  const { zip } = await fixture();
+  const loader = createBundleLoader();
+  const read = Promise.withResolvers(), refresh = Promise.withResolvers(), accepted = Promise.withResolvers();
+  const loading = loader.load(() => read.promise, loaded => {
+    accepted.resolve(loaded);
+    return refresh.promise;
+  });
+  assert.equal(loader.busy, true);
+  await assert.rejects(loader.load(() => zip, assert.fail), /Already opening/);
+  read.resolve(zip);
+  const loaded = await accepted.promise;
+  assert.equal(loaded.saveRoot, 'local.' + loaded.build.contentTreeSha256.slice(0, 40));
+  assert.equal(loader.busy, true);
+  refresh.resolve();
+  await loading;
+  assert.equal(loader.busy, false);
+  await assert.rejects(loader.load(() => new Uint8Array(), assert.fail), /ZIP/);
+  await assert.rejects(loader.load(() => { throw Error('read failed'); }, assert.fail), /read failed/);
+  assert.equal(loader.busy, false);
+});
+
+test('identical campaign names isolate settings, session captures and stored exports by build', async () => {
+  const id = 'a'.repeat(64);
+  const release = campaignStorage('signal-frontier', id, 'modlab', false);
+  assert.equal(release.preferences, 'settings.modlab.' + id);
+  const local = campaignStorage('local.' + 'b'.repeat(40), id, 'modlab', true);
+  const next = campaignStorage('local.' + 'c'.repeat(40), id, 'modlab', true);
+  assert.ok(local.preferences.length <= 128);
+  assert.equal(new Set([local.preferences, next.preferences, release.preferences]).size, 3);
+  const last = { saves: ['last'] };
+  const live = { state: 'running', capture: async () => ({ saves: ['live'] }) };
+  for (const session of [live, { state: 'exited' }]) {
+    for (const key of [release.namespace, next.namespace]) {
+      assert.deepEqual(await savesForExport(key, local.namespace, session, last, name => [name]), [key]);
+    }
+    assert.deepEqual(await savesForExport(local.namespace, local.namespace, session, last, assert.fail),
+      session === live ? ['live'] : last.saves);
+  }
+});
 
 test('a verified bundle materializes the launch inputs', async () => {
   const { zip, source, staged, receipt } = await fixture();

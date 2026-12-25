@@ -115,12 +115,20 @@ body[data-game-active="true"] .monitor-led{background:#5ce68a;box-shadow:0 0 7px
    top; the intro and the remaining tool cards move into disclosures below
    the stage, so the stage is the first thing under the bar. */
 .cycle-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:8px}
-.cycle-actions .subtle{max-width:300px}
+.workshop-title{margin:0;font:inherit;letter-spacing:normal}
 .topbar .connection{margin-left:auto}
 .play-note{margin:2px 0 14px}
 .about,.library{margin-top:26px;border-top:1px solid var(--line);padding-top:14px}
 .about summary,.library summary{cursor:pointer;color:var(--muted);font-size:.9rem;font-weight:600;padding:10px 0}
-.about summary h1{display:inline;font-size:.95rem;font-weight:650;letter-spacing:0;margin:0;color:var(--text)}
+.library-grid>*{min-width:0;overflow-wrap:anywhere}
+.library-grid select{width:100%;min-height:44px;background:var(--surface);color:var(--text);border:1px solid #6b8886;border-radius:6px;padding:.5rem;font:inherit}
+.library-grid select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.library-grid .save-settings{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.author-tools summary{color:var(--accent);min-height:44px}
+.author-tools input{margin:.4rem 0}
+.author-tools #local-build-status{margin:8px 0;font-size:.875rem}
+.author-tools a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent)}
+#local-build-label{overflow-wrap:anywhere}
 .library-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;align-items:start;margin-top:14px}
 .library .tool-card p{max-width:none}
 .library>p{margin:14px 0 0}
