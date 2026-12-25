@@ -55,34 +55,33 @@ jobs:
         run: |
           ls -l dist/
           sha256sum dist/*.vsix | tee "$GITHUB_STEP_SUMMARY" || true
-      - name: Verify workspace against the sealed VSIX
-        run: npm run verify:workspace
       - uses: actions/upload-artifact@v4
         with:
           name: visual-editors-vsix
           path: tools/visual-editors/dist/*.vsix
           if-no-files-found: error
+      - name: Verify workspace against the sealed VSIX
+        run: npm run verify:workspace
 
   ruleset-web:
     name: Build and check oxce-ruleset-web
     needs: sealed-digests
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: tools/oxce-ruleset-web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: bash build.sh
-      - run: node check.mjs
-      - name: Report produced files
+      - name: Package the ruleset VSIX from its checked-in dist
+        run: bash tools/oxce-ruleset-web/build.sh "$GITHUB_WORKSPACE/ruleset-web.vsix"
+      - name: Validate schemas and the sealed VSIX digest
+        run: node tools/oxce-ruleset-web/check.mjs
+      - name: Report produced VSIX
         run: |
-          ls -l dist/ 2>/dev/null || ls -l
-          sha256sum dist/*.vsix 2>/dev/null | tee "$GITHUB_STEP_SUMMARY" || true
+          ls -l "$GITHUB_WORKSPACE/ruleset-web.vsix"
+          sha256sum "$GITHUB_WORKSPACE/ruleset-web.vsix" | tee "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         with:
-          name: ruleset-web-dist
-          path: tools/oxce-ruleset-web/dist/
-          if-no-files-found: warn
+          name: ruleset-web-vsix
+          path: ruleset-web.vsix
+          if-no-files-found: error
