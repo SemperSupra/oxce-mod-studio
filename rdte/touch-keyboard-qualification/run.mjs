@@ -4,6 +4,7 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { parseAllDocuments } from 'yaml';
+import { classifyFailure } from './diagnostics.mjs';
 
 const root = resolve(process.env.STAGE_DIR, 'preview');
 const target = process.env.TARGET;
@@ -109,7 +110,6 @@ function graphicsProbe() {
       const shader = gl.createShader(gl.VERTEX_SHADER);
       result[kind] = { available: true, contextLost: gl.isContextLost(), shaderCreated: !!shader };
       if (shader) gl.deleteShader(shader);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
     } catch (error) { result[kind] = { error: String(error.message).slice(0, 300) }; }
   }
   return result;
@@ -320,7 +320,7 @@ try {
     try { lastState = await driver.eval(state); if (receipt.result !== 'PASS') await driver.shot?.('failure'); } catch {}
   }
   if (lastState) {
-    try { receipt.observations.graphicsProbe = await driver.eval(graphicsProbe); } catch {}
+    try { receipt.observations.graphicsProbe = await driver.eval(graphicsProbe); receipt.observations.graphicsProbeTiming = 'final-state-diagnostic'; } catch {}
     receipt.observations.host = lastState.host;
     receipt.observations.finalStatus = lastState.status;
     receipt.logs = { engine: lastState.log?.slice(-100), console: lastState.console, errors: lastState.errors, uiError: lastState.error };
@@ -328,6 +328,10 @@ try {
     if (/Uncaught (?:Error|RuntimeError)|RuntimeError:|Aborted\(|\bFATAL\b/i.test(combined)) {
       receipt.result = 'FAIL'; receipt.error ??= 'Fatal runtime message observed'; process.exitCode = 1;
     }
+  }
+  if (receipt.result !== 'PASS') {
+    receipt.failureClass = classifyFailure({ target, error: receipt.error, uiError: receipt.logs?.uiError,
+      engineLog: receipt.logs?.engine ?? [] });
   }
   try { await driver?.close(); } catch {}
   try { await browser?.close(); } catch {}
