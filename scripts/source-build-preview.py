@@ -51,6 +51,17 @@ def check_snapshot(root, manifest_path, source_list):
     require(len(records) == len(manifest["files"]) == GAME_SOURCE_FILES,
             "snapshot manifest is not exactly the pinned file count")
     require(manifest["treeSha256"] == GAME_SOURCE_TREE_SHA256, "snapshot tree pin changed")
+    require(manifest["fileCount"] == GAME_SOURCE_FILES, "snapshot manifest fileCount differs")
+    require(manifest["bytes"] == sum(record["size"] for record in records.values()),
+            "snapshot manifest byte total differs")
+    require(manifest["expectedBuild"] == {
+        "buildFiles": GAME_BUILD_FILES,
+        "archiveSha256": GAME_ARCHIVE_SHA256,
+        "archiveSize": GAME_ARCHIVE_SIZE,
+        "contentTreeSha256": GAME_CONTENT_TREE_SHA256,
+        "pipelineExitCode": 0,
+        "missionSourceGate": GAME_GATE,
+    }, "snapshot expectedBuild differs from pinned release contract")
     actual = {}
     for path in sorted(root.rglob("*")):
         require(not path.is_symlink(), f"symlink in snapshot: {path}")
