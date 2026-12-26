@@ -10,7 +10,7 @@
 //     decoded with GEODATA/PALETTES.DAT bank 0 — background/grid/strip
 //     colors and geometry, the reticle rings + cross, the star dots and
 //     the amber contact blip are measured from the actual pixels.
-//   - Lore: STR_SF_ARCHIVE_* / STR_SF_CAIRN_* title+text pairs from
+//   - Lore: explicitly approved, ungated pre-campaign guide entries from
 //     signal-frontier/user/mods/signal-frontier/Language/en-US.yml.
 //
 // The repo tree does not currently carry the GEODATA/GEOGRAPH sources, so
@@ -18,12 +18,13 @@
 // signal-frontier/SF_ORIGINAL/ and must be pointed at real files (for the
 // committed bake, the shipped bundle copies were used). Usage:
 //   node scripts/bake-cairn-globe.mjs --palette <PALETTES.DAT> --back00 <BACK00.SCR>
-// Optional: --language <en-US.yml> --generator <generate.mjs> --out <cairn-data.json>
+// Optional: --language <en-US.yml> --archive-rules <40-archive.rul> --generator <generate.mjs> --out <cairn-data.json>
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { projectPregameArchive } from '../rdte/runtime-host/cairn-intro.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -34,9 +35,10 @@ function arg(name, fallback) {
 const palettePath = arg('palette', path.join(root, 'signal-frontier/SF_ORIGINAL/GEODATA/PALETTES.DAT'));
 const back00Path = arg('back00', path.join(root, 'signal-frontier/SF_ORIGINAL/GEOGRAPH/BACK00.SCR'));
 const languagePath = arg('language', path.join(root, 'signal-frontier/user/mods/signal-frontier/Language/en-US.yml'));
+const archiveRulesPath = arg('archive-rules', path.join(root, 'signal-frontier/user/mods/signal-frontier/Ruleset/40-archive.rul'));
 const generatorPath = arg('generator', path.join(root, 'signal-frontier/tools/planet-layout/generate.mjs'));
 const outPath = arg('out', path.join(root, 'rdte/runtime-host/cairn-data.json'));
-for (const [label, p] of [['palette', palettePath], ['back00', back00Path], ['language', languagePath], ['generator', generatorPath]]) {
+for (const [label, p] of [['palette', palettePath], ['back00', back00Path], ['language', languagePath], ['archive-rules', archiveRulesPath], ['generator', generatorPath]]) {
   if (!fs.existsSync(p)) throw new Error(`missing ${label} input: ${p}`);
 }
 
@@ -228,22 +230,8 @@ const cycles = [
   { name: 'relay-lamp', target: 'marker', mode: 'pingpong', rate: 1.5, ramp: lampRamp },
 ];
 
-// --- Lore from the language file ---
-const yml = fs.readFileSync(languagePath, 'utf8');
-const strings = new Map();
-for (const line of yml.split('\n')) {
-  const m = line.match(/^\s+(STR_SF_(?:ARCHIVE|CAIRN)[A-Z0-9_]*):\s*"(.*)"\s*$/);
-  if (m) strings.set(m[1], m[2].replace(/\\"/g, '"').replace(/\\\\/g, '\\'));
-}
-const archive = [];
-for (const [key, title] of strings) {
-  if (key.endsWith('_TEXT') || !strings.has(key + '_TEXT')) continue;
-  const paragraphs = strings.get(key + '_TEXT')
-    .split('{NEWLINE}{NEWLINE}')
-    .map(p => p.replaceAll('{NEWLINE}', '\n').trim())
-    .filter(Boolean);
-  archive.push({ id: key, title, paragraphs });
-}
+// --- Public pre-campaign guide; do not project earned research/events ---
+const archive = projectPregameArchive(fs.readFileSync(languagePath, 'utf8'), fs.readFileSync(archiveRulesPath, 'utf8'));
 if (!archive.some(e => e.paragraphs[0]?.startsWith('Cairn, Kepler-442 system'))) {
   throw new Error('Cairn archive entry missing or altered');
 }

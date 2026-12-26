@@ -8,7 +8,7 @@ const data = JSON.parse(await readFile(fileURLToPath(new URL('../cairn-data.json
 const W = 320, H = 200;
 const blank = () => ({ data: new Uint8ClampedArray(W * H * 4), width: W, height: H });
 
-test('baked data carries the full world and lore corpus', () => {
+test('baked data carries the full world and public guide only', () => {
   assert.equal(data.terrains.length, 6);
   assert.deepEqual(data.terrains.map(t => t.name), [
     'temperate lowland', 'ochre dryland', 'mineral highland',
@@ -23,7 +23,7 @@ test('baked data carries the full world and lore corpus', () => {
   const cairn = data.archive.find(e => e.id === 'STR_SF_ARCHIVE_CAIRN');
   assert.ok(cairn, 'Cairn archive entry present');
   assert.ok(cairn.paragraphs[0].startsWith('Cairn, Kepler-442 system'));
-  assert.ok(data.archive.length >= 30, `archive entries ${data.archive.length}`);
+  assert.deepEqual(data.archive.map(e => e.id), ['STR_SF_ARCHIVE_CAIRN', 'STR_SF_ARCHIVE_SERVICE', 'STR_SF_ARCHIVE_INSTRUMENT']);
   assert.equal(data.stars.length, 59);
   assert.deepEqual(data.marker.color, [232, 164, 64]);
 });
