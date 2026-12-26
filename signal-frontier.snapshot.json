@@ -146,8 +146,8 @@
     },
     {
       "path": "cmd/room-fixture/main.go",
-      "size": 5440,
-      "sha256": "558836bb1a92799056cb33d488b34a36c5ba83f10225b33e7403432dd24f6b27"
+      "size": 5588,
+      "sha256": "24055309d3b5866afe5cae1047836c1ff84b16e1ab34f532c10902501db3a891"
     },
     {
       "path": "cmd/room-fixture/main_test.go",
@@ -173,6 +173,16 @@
       "path": "cmd/room-fixture/terrain_art_test.go",
       "size": 1785,
       "sha256": "b1714725030780da20a02d7d6844596bc176d819fee985aa1607fad55879c2f0"
+    },
+    {
+      "path": "cmd/room-fixture/xeno_probes.go",
+      "size": 9737,
+      "sha256": "066b1ff0b75cd518daf4655f088a0061d95c695b265edad963a277abd57b9c11"
+    },
+    {
+      "path": "cmd/room-fixture/xeno_probes_test.go",
+      "size": 8014,
+      "sha256": "4b5308fc13e78e557a03f49624f01f0ecb7d983948e719c8b521d88cb5045b53"
     },
     {
       "path": "cmd/sf-base-loft/main.go",
@@ -585,9 +595,9 @@
       "sha256": "656cf7670f9b4f0bb50daf705c387e6e07e087c5b37e89d1f4047a637a7d3d8c"
     }
   ],
-  "fileCount": 116,
-  "bytes": 507913,
-  "treeSha256": "7c103528c743410758e5fff9923ebd953018c8238518abd31a16ee61d77a2ff7",
+  "fileCount": 118,
+  "bytes": 525812,
+  "treeSha256": "5eb96922e56f6421103675ab01e05cf314d684944ed5b9f461273dc42ba3a9b9",
   "expectedBuild": {
     "buildFiles": 135,
     "archiveSha256": "c06e820ca4dc636284e42e11cb3ba48785cb98504d605f03b141ac9495ba1ddb",
@@ -596,6 +606,6 @@
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },
-  "rewriteNote": "Five files (go.mod and four cmd/sf-media Go files) differ from the development source only by rewriting the Go module path to github.com/SemperSupra/oxce-mod-studio/signal-frontier; the other 111 files are byte-unchanged. The tree and archive hashes above bind this snapshot.",
+  "rewriteNote": "Five files (go.mod and four cmd/sf-media Go files) differ from the development source only by rewriting the Go module path to github.com/SemperSupra/oxce-mod-studio/signal-frontier; the other 113 files are byte-unchanged. The tree and archive hashes above bind this snapshot.",
   "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 116-file snapshot; the build ignores $schema."
 }
