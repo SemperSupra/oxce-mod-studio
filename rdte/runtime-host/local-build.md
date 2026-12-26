@@ -11,7 +11,8 @@ the qualified release, its working copy, or its saved games.
    expand **Play a local build**.
 2. Select your ZIP under **Bundle ZIP file**. Check the project and revision
    in the verification message.
-3. Use **Play** inside **Play a local build**, then choose **Start game & audio**.
+3. Use **Play local build** inside **Play a local build**, then choose
+   **Start game & audio**.
    The main **Play** button runs the release.
 
 <details>
