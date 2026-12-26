@@ -47,7 +47,7 @@ func reviewDecodePCK(pck,tab []byte)([][]byte,error){
 
 func reviewMCDMapContract(mp,mcd,loft []byte,frameCount int,baseTemplates int)error{
  if len(mp)!=403||mp[0]!=10||mp[1]!=10||mp[2]!=1{return errors.New("invalid MAP")}
- if len(mcd)!=21*62||len(loft)%32!=0||baseTemplates<1||frameCount!=20{return errors.New("bad MCD/PCK/LOFT dimensions")}
+ if len(mcd)!=21*62||len(loft)%32!=0||baseTemplates<1||frameCount!=23{return errors.New("bad MCD/PCK/LOFT dimensions")}
  nloft:=len(loft)/32
  for i:=0;i<21;i++{
   e:=mcd[i*62:(i+1)*62]
@@ -67,7 +67,7 @@ func reviewMCDMapContract(mp,mcd,loft []byte,frameCount int,baseTemplates int)er
 func TestIndependentEngineConsumerPositive(t *testing.T){
  pck,tab,err:=roomTerrainPCK();if err!=nil{t.Fatal(err)}
  frames,err:=reviewDecodePCK(pck,tab);if err!=nil{t.Fatal(err)}
- if len(frames)!=20{t.Fatal("missing terrain sprite frames")}
+ if len(frames)!=23{t.Fatal("missing terrain sprite frames")}
  base:=make([]byte,3*32)
  loft,n,err:=appendOriginalLOFT(base);if err!=nil{t.Fatal(err)}
  mcd,err:=roomMCD(n);if err!=nil{t.Fatal(err)}
@@ -84,11 +84,11 @@ func TestIndependentEngineConsumerCorruption(t *testing.T){
  for _,tt:=range tests{t.Run(tt.name,func(t *testing.T){if _,err:=reviewDecodePCK(tt.pck,tt.tab);err==nil{t.Fatal("accepted invalid PCK")}})}
  base:=make([]byte,3*32);loft,n,_:=appendOriginalLOFT(base);mcd,_:=roomMCD(n)
  badType:=append([]byte(nil),mcd...);badType[4*62+53]=3
- if err:=reviewMCDMapContract(roomMap(),badType,loft,20,n);err==nil{t.Fatal("door Tile_Type corruption passed")}
+ if err:=reviewMCDMapContract(roomMap(),badType,loft,23,n);err==nil{t.Fatal("door Tile_Type corruption passed")}
  badFrame:=append([]byte(nil),mcd...);badFrame[2*62]=99
- if err:=reviewMCDMapContract(roomMap(),badFrame,loft,20,n);err==nil{t.Fatal("invalid sprite frame accepted")}
+ if err:=reviewMCDMapContract(roomMap(),badFrame,loft,23,n);err==nil{t.Fatal("invalid sprite frame accepted")}
  badLoft:=append([]byte(nil),mcd...);badLoft[5*62+8]=255
- if err:=reviewMCDMapContract(roomMap(),badLoft,loft,20,n);err==nil{t.Fatal("invalid loft index accepted")}
+ if err:=reviewMCDMapContract(roomMap(),badLoft,loft,23,n);err==nil{t.Fatal("invalid loft index accepted")}
  badPart:=append([]byte(nil),roomMap()...);badPart[3+4*(5*10+5)+1]=2
- if err:=reviewMCDMapContract(badPart,mcd,loft,20,n);err==nil{t.Fatal("part mismatch accepted")}
+ if err:=reviewMCDMapContract(badPart,mcd,loft,23,n);err==nil{t.Fatal("part mismatch accepted")}
 }
