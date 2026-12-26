@@ -2,8 +2,6 @@
  * Assemble only measured engine/content/adapter artifacts into a static PWA.
  */
 import { createCedarDelivery } from './cedar-delivery.mjs';
-import { hostFiles } from './package-shell.mjs';
-import { hostFiles } from './package-shell.mjs';
 import { adapterFiles, hostFiles } from './package-shell.mjs';
 import { readFile, writeFile, mkdir, realpath, lstat, readdir } from 'node:fs/promises';
 import { resolve, dirname, sep } from 'node:path';
@@ -116,7 +114,7 @@ for (const name of adapterFiles) {
   const bytes = await safeRead(workspaceDir, name);
   adapter.push(await emit(`workspace/${name}`, bytes));
 }
-  for (const name of hostFiles) {  await emit(name, await safeRead(sourceDir, name));
+  for (const name of hostFiles) {`n  await emit(name, await safeRead(sourceDir, name));
 }
 let studio;
 if (config.studioDirectory) {
