@@ -15,6 +15,9 @@
 //   globe.paintTo(canvas)                  // via 2D context putImageData
 //   globe.setView({ lon, tilt, zoom }); globe.getView();
 //   globe.projectLabel({ lon, lat }, view?) -> { x, y, visible }
+//   globe.setCycleTime(ms | null)          // palette-cycle clock; null = static
+//   globe.hasCycles                        // baked cycle descriptors present
+//   cairnCycleFrame(data, timeMs)          // pure: { starColors, lampColor }
 //   const controls = attachInteractions(canvas, globe, { motionOK });
 
 const TEX_W = 720, TEX_H = 360;
@@ -33,6 +36,55 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const normLon = lon => ((lon + 180) % 360 + 360) % 360 - 180;
 function hexRgb(hex) {
   return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+}
+
+// --- Palette cycling (Mark Ferrari-style, in this renderer only) -------
+// The baked data carries cycle descriptors (see scripts/bake-cairn-globe
+// .mjs): named ranges with a rate in steps/second and a mode. Stars step
+// crisply through their ring patterns; the relay lamp ping-pongs through
+// its ramp with fractional interpolation between adjacent entries
+// (BlendShift-style), so it breathes instead of blinking. This function
+// is pure — same data, same time, same frame — and returns null when the
+// data carries no cycles.
+const lerpChannel = (a, b, f) => Math.round(a + (b - a) * f);
+const lerpColor = (c0, c1, f) => [lerpChannel(c0[0], c1[0], f), lerpChannel(c0[1], c1[1], f), lerpChannel(c0[2], c1[2], f)];
+function pingpongPhase(phase, span) {
+  if (!(span > 0)) return 0;
+  const period = 2 * span;
+  let p = phase % period;
+  if (p < 0) p += period;
+  return p <= span ? p : period - p;
+}
+export function cairnCycleFrame(data, timeMs) {
+  const cycles = data?.cycles;
+  if (!Array.isArray(cycles) || !cycles.length || !Array.isArray(data?.stars)) return null;
+  const t = Math.max(0, Number(timeMs) || 0) / 1000;
+  const frame = { starColors: null, lampColor: null };
+  for (const c of cycles) {
+    if (!c || !Array.isArray(c.ramp) || !c.ramp.length || !(c.rate > 0)) continue;
+    if (c.target === 'stars' && Array.isArray(c.rings)) {
+      const step = Math.floor(t * c.rate);
+      frame.starColors = data.stars.map(star => {
+        if (!Array.isArray(star) || star.length < 5) return null;
+        const ring = c.rings[star[3]];
+        if (!ring || !Array.isArray(ring.pattern) || !ring.pattern.length) return null;
+        const len = ring.pattern.length;
+        const idx = ring.pattern[(((star[4] + step) % len) + len) % len];
+        return c.ramp[idx] ?? null;
+      });
+    } else if (c.target === 'marker') {
+      const ramp = c.ramp, span = ramp.length - 1;
+      if (c.mode === 'pingpong' && span > 0) {
+        const pos = pingpongPhase(t * c.rate, span);
+        const i0 = Math.min(span, Math.floor(pos));
+        const i1 = Math.min(span, i0 + 1);
+        frame.lampColor = lerpColor(ramp[i0], ramp[i1], pos - Math.floor(pos));
+      } else {
+        frame.lampColor = ramp[Math.floor(t * c.rate) % ramp.length];
+      }
+    }
+  }
+  return frame;
 }
 
 // Rasterize the polygon set into an equirectangular texture (plus a land
@@ -92,6 +144,14 @@ export function createCairnGlobe({ width = 320, height = 200, data } = {}) {
   const cx = ox + data.reticle.cx * s, cy = oy + data.reticle.cy * s;
   const baseR = 74 * s;
   let view = { ...DEFAULT_VIEW };
+  // Palette-cycle clock. Null (the default) renders exactly the static
+  // plate; a millisecond timestamp routes the stars and the relay lamp
+  // through the baked cycle descriptors. attachInteractions drives it.
+  let cycleTime = null;
+  const hasCycles = Array.isArray(data.cycles) && data.cycles.length > 0;
+  function setCycleTime(ms) {
+    cycleTime = (typeof ms === 'number' && Number.isFinite(ms)) ? ms : null;
+  }
 
   function setView(partial = {}) {
     if (partial.lon !== undefined) view.lon = normLon(partial.lon);
@@ -113,6 +173,7 @@ export function createCairnGlobe({ width = 320, height = 200, data } = {}) {
       throw new Error(`render target must be a ${width}x${height} RGBA buffer`);
     }
     const v = viewOverride ? { ...view, ...setViewCopy(viewOverride) } : view;
+    const frame = cycleTime === null ? null : cairnCycleFrame(data, cycleTime);
     const out = imageData.data;
     const [bgR, bgG, bgB] = data.plate.background;
     for (let j = 0; j < out.length; j += 4) { out[j] = bgR; out[j + 1] = bgG; out[j + 2] = bgB; out[j + 3] = 255; }
@@ -128,15 +189,18 @@ export function createCairnGlobe({ width = 320, height = 200, data } = {}) {
       const y = Math.round(oy + gy * s);
       for (let x = 0; x < width; x++) plot(out, x, y, data.plate.grid.color);
     }
-    for (const [sx, sy, level] of data.stars) {
-      const f = level / 3, c = data.plate.star.map(ch => Math.round(ch * f));
+    for (let i = 0; i < data.stars.length; i++) {
+      const [sx, sy, level] = data.stars[i];
+      const cyc = frame?.starColors?.[i];
+      const f = level / 3, c = cyc ?? data.plate.star.map(ch => Math.round(ch * f));
       const x = Math.round(ox + sx * s), y = Math.round(oy + sy * s);
       const n = Math.max(1, Math.round(s));
       for (let dy = 0; dy < n; dy++) for (let dx = 0; dx < n; dx++) plot(out, x + dx, y + dy, c);
     }
+    const markerColor = frame?.lampColor ?? data.marker.color;
     const mCx = ox + data.marker.x * s, mCy = oy + data.marker.y * s, mHalf = data.marker.size * s / 2;
     for (let y = Math.round(mCy - mHalf); y < mCy + mHalf; y++) {
-      for (let x = Math.round(mCx - mHalf); x < mCx + mHalf; x++) plot(out, x, y, data.marker.color);
+      for (let x = Math.round(mCx - mHalf); x < mCx + mHalf; x++) plot(out, x, y, markerColor);
     }
     for (const ring of data.reticle.rings) {
       const r = ring.r * s;
@@ -219,14 +283,17 @@ export function createCairnGlobe({ width = 320, height = 200, data } = {}) {
     return { x: cx + xe * R, y: cy + yp * R, visible: zp > 0 };
   }
 
-  return { render, paintTo, setView, getView, projectLabel, width, height };
+  return { render, paintTo, setView, getView, projectLabel, setCycleTime, hasCycles, width, height };
 }
 
-// Pointer / wheel / keyboard control with idle auto-rotate. Framework-
-// free; every DOM API beyond addEventListener is guarded so tests can
-// drive it with a stub canvas. Auto-rotate only runs when motionOK is
-// true (the wiring layer passes prefers-reduced-motion through it) and
-// pauses while the user is interacting.
+// Pointer / wheel / keyboard control with idle auto-rotate and the
+// palette-cycle clock. Framework-free; every DOM API beyond
+// addEventListener is guarded so tests can drive it with a stub canvas.
+// Auto-rotate and cycling only run when motionOK is true (the wiring
+// layer passes prefers-reduced-motion through it); with motionOK false
+// no frame is ever requested and the globe stays on its static plate.
+// The cycle clock accumulates frame deltas, so time spent with the
+// document hidden does not advance the twinkle or the lamp.
 export function attachInteractions(canvas, globe, { motionOK = true, autoRotateDegPerSec = 2.5, idleMs = 3000 } = {}) {
   if (!canvas || typeof canvas.addEventListener !== 'function') throw new Error('attachInteractions requires an event-target canvas');
   let dragging = false, lastX = 0, lastY = 0, lastTouch = -Infinity, raf = 0, lastStamp = 0, destroyed = false;
@@ -279,13 +346,23 @@ export function attachInteractions(canvas, globe, { motionOK = true, autoRotateD
   }
   const rafFn = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null;
   const cafFn = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null;
+  const cycleActive = globe.hasCycles === true && typeof globe.setCycleTime === 'function';
+  let cycleElapsed = 0;
   function loop(stamp) {
     if (destroyed) return;
     const dt = lastStamp ? Math.min(0.1, (stamp - lastStamp) / 1000) : 0;
     lastStamp = stamp;
-    if (!dragging && stamp - lastTouch > idleMs && dt > 0) {
-      globe.setView({ lon: globe.getView().lon + autoRotateDegPerSec * dt });
+    const hidden = typeof document !== 'undefined' && document.hidden === true;
+    let painted = false;
+    if (!hidden && cycleActive && dt > 0) {
+      cycleElapsed += dt * 1000;
+      globe.setCycleTime(cycleElapsed);
       paint();
+      painted = true;
+    }
+    if (!hidden && !dragging && stamp - lastTouch > idleMs && dt > 0) {
+      globe.setView({ lon: globe.getView().lon + autoRotateDegPerSec * dt });
+      if (!painted) paint();
     }
     raf = rafFn(loop);
   }
@@ -301,6 +378,7 @@ export function attachInteractions(canvas, globe, { motionOK = true, autoRotateD
     detach() {
       destroyed = true;
       if (raf && cafFn) cafFn(raf);
+      if (cycleActive) globe.setCycleTime(null);
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerup', onUp);

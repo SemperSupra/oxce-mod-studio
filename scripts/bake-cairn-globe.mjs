@@ -159,7 +159,8 @@ const reticle = {
   cross: colorOf(crossIdx),
 };
 // Stars: the pale dot index (bright, near-white, sparse). One brightness
-// exists on the plate, so every star is baked at full level 3.
+// exists on the plate, so every star is baked at full level 3; the
+// twinkle cycle below synthesizes a brightness ramp from that one color.
 const starIdx = byCount.find(([idx, n]) => {
   const [r, g, b] = colorOf(idx);
   return n >= 20 && n <= 500 && Math.min(r, g, b) > 180;
@@ -192,6 +193,41 @@ const plate = {
   star: colorOf(starIdx),
 };
 
+// --- Palette cycles (Ferrari-style, for the renderer's runtime palette) ---
+// Two descriptors, shaped as { name, target, mode, rate, ramp, ... } with
+// rate in palette steps per second:
+//   star-twinkle: the 59 plate stars are dealt round-robin onto three
+//     rings of lengths 11 / 13 / 17 — coprime lengths with staggered
+//     offsets, so the field never settles into a visible lockstep. Each
+//     ring's pattern is one smooth swell (dim -> bright -> dim) through
+//     a 5-entry brightness ramp synthesized from the plate's single star
+//     color: dim steps below the baked level 3, the level itself, and
+//     one step above. Each star tuple gains [ring, offset]; its baked
+//     level stays 3, so the static render is unchanged.
+//   relay-lamp: the amber blip breathes through authored amber shades
+//     on a slow ping-pong; the renderer interpolates between adjacent
+//     ramp entries (BlendShift-style) so the pulse is a calm swell,
+//     not a blink — the relay keeps the lamps in step.
+const scaleColor = (color, f) => color.map(ch => Math.min(255, Math.round(ch * f)));
+const starRamp = [0.35, 0.6, 0.8, 1.0, 1.18].map(f => scaleColor(plate.star, f));
+const swellPattern = length => Array.from({ length }, (_, i) =>
+  Math.round((starRamp.length - 1) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / length))));
+const STAR_RING_LENGTHS = [11, 13, 17];
+const starRings = STAR_RING_LENGTHS.map(length => ({ length, pattern: swellPattern(length) }));
+const ringCounters = STAR_RING_LENGTHS.map(() => 0);
+stars.forEach((star, i) => {
+  const ring = i % STAR_RING_LENGTHS.length;
+  const k = ringCounters[ring]++;
+  // Stride 7 is coprime with all three ring lengths, so consecutive
+  // stars on a ring land on well-spread phases of the swell.
+  star.push(ring, (k * 7) % STAR_RING_LENGTHS[ring]);
+});
+const lampRamp = [0.45, 0.6, 0.75, 0.88, 1.0, 1.12].map(f => scaleColor(marker.color, f));
+const cycles = [
+  { name: 'star-twinkle', target: 'stars', mode: 'forward', rate: 5, ramp: starRamp, rings: starRings },
+  { name: 'relay-lamp', target: 'marker', mode: 'pingpong', rate: 1.5, ramp: lampRamp },
+];
+
 // --- Lore from the language file ---
 const yml = fs.readFileSync(languagePath, 'utf8');
 const strings = new Map();
@@ -212,7 +248,8 @@ if (!archive.some(e => e.paragraphs[0]?.startsWith('Cairn, Kepler-442 system')))
   throw new Error('Cairn archive entry missing or altered');
 }
 
-const data = { terrains, polygons, stars, marker, reticle, plate, labels, archive };
+const data = { terrains, polygons, stars, marker, reticle, plate, labels, archive, cycles };
 fs.writeFileSync(outPath, JSON.stringify(data) + '\n');
 console.log(`baked ${outPath}: ${polygons.length} polygons, ${stars.length} stars, ` +
-  `${archive.length} archive entries, ${labels.length} labels, ${fs.statSync(outPath).size} bytes`);
+  `${archive.length} archive entries, ${labels.length} labels, ${cycles.length} palette cycles, ` +
+  `${fs.statSync(outPath).size} bytes`);
