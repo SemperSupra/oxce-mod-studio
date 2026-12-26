@@ -114,6 +114,10 @@ try {
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await installAudioCapture(page);
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  const libraryTools = page.locator('#library-tools');
+  await expect(libraryTools).not.toHaveAttribute('open', '');
+  await page.locator('#library-tools > summary').click();
+  await expect(libraryTools).toHaveAttribute('open', '');
   // Workshop UI measurements, distinct from native game qualification.
   const targets = {};
   for (const [label, viewport] of [
