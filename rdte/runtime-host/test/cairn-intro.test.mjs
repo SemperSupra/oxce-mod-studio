@@ -3,20 +3,49 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createCairnGlobe } from '../cairn-globe.mjs';
-import { archiveSections, declutterLabels, computeLabelLayout } from '../cairn-intro.mjs';
+import { archiveSections, projectPregameArchive, declutterLabels, computeLabelLayout } from '../cairn-intro.mjs';
 
 const data = JSON.parse(await readFile(fileURLToPath(new URL('../cairn-data.json', import.meta.url)), 'utf8'));
 const sizeFor = label => ({ w: 16 + label.text.length * 3.4, h: 10 });
 const CX = 160, CY = 100; // reticle center at native 320x200
 
-test('archive sections: the Cairn entry is the intro, the rest is the drawer', () => {
+const language = await readFile(new URL('../../../signal-frontier/user/mods/signal-frontier/Language/en-US.yml', import.meta.url), 'utf8');
+const rules = await readFile(new URL('../../../signal-frontier/user/mods/signal-frontier/Ruleset/40-archive.rul', import.meta.url), 'utf8');
+const safeIDs = ['STR_SF_ARCHIVE_CAIRN', 'STR_SF_ARCHIVE_SERVICE', 'STR_SF_ARCHIVE_INSTRUMENT'];
+const unknown = { id: 'STR_SF_CAIRN_TEST_EVENT', title: 'earned result', paragraphs: ['private study'] };
+
+test('baked archive contains exactly the three verified ungated native guide entries', () => {
+  assert.deepEqual(data.archive.map(a => a.id), safeIDs);
+  assert.deepEqual(data.archive, projectPregameArchive(language, rules));
   const { intro, entries } = archiveSections(data);
-  assert.equal(intro.id, 'STR_SF_ARCHIVE_CAIRN');
+  assert.equal(intro.id, safeIDs[0]);
   assert.ok(intro.paragraphs[0].startsWith('Cairn, Kepler-442 system'));
-  assert.equal(entries.length, data.archive.length - 1);
-  assert.ok(entries.every(e => e.id !== 'STR_SF_ARCHIVE_CAIRN'));
-  assert.ok(entries.some(e => e.id === 'STR_SF_ARCHIVE_RELAY'));
+  assert.deepEqual(entries.map(a => a.id), safeIDs.slice(1));
   assert.ok(entries.every(e => e.title.length > 0 && e.paragraphs.length > 0));
+});
+
+test('producer ignores newly added ungated archive IDs and research/event titles', () => {
+  const extra = '\n  STR_SF_CAIRN_TEST_EVENT: "event"\n  STR_SF_CAIRN_TEST_EVENT_TEXT: "earned result"\n' +
+    '  STR_SF_ARCHIVE_EXPERIMENT: "not yet reviewed"\n  STR_SF_ARCHIVE_EXPERIMENT_TEXT: "not safe by default"\n';
+  const extraRule = '\n  - id: STR_SF_ARCHIVE_EXPERIMENT\n    type_id: 7\n    section: STR_SF_ARCHIVE_GUIDE\n    image_id: SFARC16.SCR\n    text_width: 151\n    listOrder: 240\n    text: STR_SF_ARCHIVE_EXPERIMENT_TEXT\n';
+  assert.deepEqual(projectPregameArchive(language + extra, rules + extraRule), data.archive);
+});
+
+test('producer fails closed for native research prerequisite, unexpected field, absent rule, missing or duplicate string', () => {
+  const marker = '    text: STR_SF_ARCHIVE_CAIRN_TEXT';
+  for (const field of ['requires: [STR_SF_RELAY_RESEARCH]', '"requires": [STR_SF_RELAY_RESEARCH]', 'unexpected: value']) {
+    assert.throws(() => projectPregameArchive(language, rules.replace(marker, marker + '\n    ' + field)), /unrecognized or gated/);
+  }
+  assert.throws(() => projectPregameArchive(language, rules.replace('  - id: STR_SF_ARCHIVE_CAIRN', '  - id: STR_SF_ARCHIVE_UNKNOWN')), /missing native public guide/);
+  assert.throws(() => projectPregameArchive(language.replace(/^\s+STR_SF_ARCHIVE_CAIRN_TEXT:.*$/m, ''), rules), /missing public guide string/);
+  assert.throws(() => projectPregameArchive(language + '\n  STR_SF_ARCHIVE_CAIRN: "duplicate"', rules), /duplicate public guide string/);
+});
+
+test('runtime refuses extra/unknown, duplicate or unrecognized intro in stale input', () => {
+  assert.deepEqual(archiveSections({ archive: [...data.archive, unknown] }).entries.map(e => e.id), safeIDs.slice(1));
+  assert.deepEqual(archiveSections({ archive: [unknown] }), { intro: null, entries: [] });
+  assert.equal(archiveSections({ archive: [...data.archive, { ...data.archive[0], title: 'duplicate' }] }).intro, null);
+  assert.deepEqual(archiveSections({ archive: [data.archive[0], data.archive[1], data.archive[1]] }).entries, []);
 });
 
 test('projectLabel is the algebraic inverse of the render sampler', () => {
