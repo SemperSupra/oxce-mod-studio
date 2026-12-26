@@ -456,13 +456,13 @@
     },
     {
       "path": "tools/planet-layout/generate.mjs",
-      "size": 9872,
-      "sha256": "64028e0755d6e13b33d4198ffc5f52cba71f03e1592472742f24cbef1c6acda8"
+      "size": 10622,
+      "sha256": "d3828fa3d69af57d9de2ae358344dfa99082e166bf5db7533f70731f01273cb8"
     },
     {
       "path": "user/mods/signal-frontier/Language/en-US.yml",
-      "size": 48277,
-      "sha256": "29775d67e1bf5845757eea52bb90fe479d0c3d77f7621e1cafd41d3bbba8fb45"
+      "size": 48428,
+      "sha256": "7d35bf898a1f3f5b211f5d412ff5f5c8b71a7b14f83a049607793b38ab794920"
     },
     {
       "path": "user/mods/signal-frontier/Resources/BulletSprites/BulletSprites.png",
@@ -561,13 +561,13 @@
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/30-strategy.rul",
-      "size": 7400,
-      "sha256": "09c0e24cfdfd5c97f54200fe38ec28f3959ea8151a73593019cec0df2cbaeca8"
+      "size": 8676,
+      "sha256": "de28345b44726b7c9c6083c8139f8f43535802bdc566fd53ef4094e9893d7325"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/35-tactical.rul",
-      "size": 1520,
-      "sha256": "0a307a25cb18f28f642de1f108b38abe7b1aa3c717ef2772fe8c32bcdc02a874"
+      "size": 2560,
+      "sha256": "5794511fb931181b98d8e58c7f8f9bee322bab5899c4e7d710cdd4b01e199d8f"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/40-archive.rul",
@@ -586,13 +586,13 @@
     }
   ],
   "fileCount": 116,
-  "bytes": 507913,
-  "treeSha256": "7c103528c743410758e5fff9923ebd953018c8238518abd31a16ee61d77a2ff7",
+  "bytes": 511130,
+  "treeSha256": "b67780901a7e98ed995ede7a5f39916fe8165ae7f673994026ac2249f6b520c8",
   "expectedBuild": {
     "buildFiles": 135,
-    "archiveSha256": "c06e820ca4dc636284e42e11cb3ba48785cb98504d605f03b141ac9495ba1ddb",
-    "archiveSize": 12334932,
-    "contentTreeSha256": "c58fbaabdb3f43257c2990884963a6520253dc5b854d7ab98e22b6b721f0e40b",
+    "archiveSha256": "160afe952d206d7ca5792221d2cb2289f05d0a1a04473d778621146db2ccd7a0",
+    "archiveSize": 12337493,
+    "contentTreeSha256": "75831248ea1c675a93e9b91abdb15fe8398f213cb5d7ece93e6cd5bf3193604c",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },

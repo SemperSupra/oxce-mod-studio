@@ -1,9 +1,20 @@
 # Admitted tactical terrain, mapScript, and alienDeployment bindings for Signal Frontier.
 terrains:
+  # Registry order is load-bearing: SF_RELAY stays first because the engine
+  # silently falls back to the first terrain when a texture has no list.
   - name: SF_RELAY
     mapDataSets: [SFROOM]
     mapBlocks:
       - name: SF_ROOM10
+        width: 10
+        length: 10
+  # Terrain-lane slice 0: same SFROOM dataset, alternate existing block
+  # arrangement (the craft deck), so a wetland-texture landing is visibly
+  # distinguishable from a lowland one with zero new tiles.
+  - name: SF_RELAY_FIELD
+    mapDataSets: [SFROOM]
+    mapBlocks:
+      - name: SFREL00
         width: 10
         length: 10
 mapScripts:
@@ -57,3 +68,19 @@ alienDeployments:
       showTarget: false
     missionCompleteText: STR_SF_SECOND_SIGNAL_COMPLETE
     unlockedResearch: STR_SF_SECOND_SIGNAL_RESULT
+  # Terrain-lane slice 0 test deployment: deliberately NO terrains key.
+  # The Battlescape terrain is drawn from the globe texture at the landing
+  # point (texture 0 -> SF_RELAY, texture 4 -> SF_RELAY_FIELD); a terrains
+  # list here would silently override that draw with a uniform pick.
+  - type: STR_SF_FIELD_CONTACT
+    width: 20
+    length: 20
+    height: 1
+    data:
+      - alienRank: 0
+        lowQty: 3
+        highQty: 3
+        dQty: 0
+        percentageOutsideUfo: 100
+        itemSets:
+          - [STR_SF_SURVEY_TOOL, STR_SF_CELL, STR_SF_CELL]

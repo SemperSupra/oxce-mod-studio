@@ -354,8 +354,21 @@ function paletteBytes(base){
  return out;
 }
 
+// Terrain-lane slice 0: the Geoscape texture -> Battlescape terrain wiring.
+// Only textures 0 and 4 carry criteria in this slice. The other textures are
+// declared out of scope for the slice and keep an empty list until their own
+// slices land; the engine then falls back to the first terrain in the mod's
+// registry, which is the declared fallback (SF_RELAY). Weights are per-draw
+// shares within a texture.
+const terrainCriteria={0:[["SF_RELAY",100]],4:[["SF_RELAY_FIELD",100]]};
+function textureLines(name,i){
+ const criteria=terrainCriteria[i];
+ if(!criteria)return ["    - id: "+i,"      terrain: [] # "+name];
+ return ["    - id: "+i,"      terrain: # "+name,...criteria.flatMap(([terrain,weight])=>["        - name: "+terrain,"          weight: "+weight])];
+}
+
 function rules(polys){
- return ["# Original planetary layout; south-positive engine latitude.","globe:","  countryColor: 18","  cityColor: 49","  baseColor: 33","  lineColor: 49","  oceanPalette: 12","  oceanShading: true","  polygons:",...polys.map(p=>"    - ["+p.join(", ")+"]"),"  textures:",...names.flatMap((n,i)=>["    - id: "+i,"      terrain: [] # "+n]),""].join("\n");
+ return ["# Original planetary layout; south-positive engine latitude.","globe:","  countryColor: 18","  cityColor: 49","  baseColor: 33","  lineColor: 49","  oceanPalette: 12","  oceanShading: true","  polygons:",...polys.map(p=>"    - ["+p.join(", ")+"]"),"  textures:",...names.flatMap((n,i)=>textureLines(n,i)),""].join("\n");
 }
 
 function svg(id,polys){
