@@ -206,7 +206,7 @@ async function iosDriver(url) {
   simctl('getenv', sim, 'HOME');
   simctl('spawn', sim, '/usr/bin/true');
   console.log('Simulator guest process verified');
-  appium = spawn(process.env.APPIUM_BIN, ['--address','127.0.0.1','--port','4723','--log-level','info'], { stdio:['ignore','pipe','pipe'] });
+  appium = spawn(process.env.APPIUM_BIN, ['--address','127.0.0.1','--port','4723','--log-level','debug'], { stdio:['ignore','pipe','pipe'] });
   for (const stream of [appium.stdout, appium.stderr]) stream.on('data', data => {
     const line = data.toString(); appiumLog = (appiumLog + line).slice(-16000);
     for (const part of line.split('\n')) if (/error:|failed|exception|launching webdriveragent|build succeeded/i.test(part)) console.log('iOS driver:', part.slice(0, 1000));
@@ -342,7 +342,7 @@ try {
     try { simctl('delete',sim); } catch {}
   }
   await new Promise(resolve => server.close(resolve));
-  if (receipt.result !== 'PASS' && appiumLog) console.error('Appium diagnostic tail:', appiumLog.slice(-2000));
+  if (receipt.result !== 'PASS' && appiumLog) console.error('Appium diagnostic tail:', appiumLog.slice(-16000));
   await writeFile(process.env.RECEIPT, JSON.stringify(receipt, null, 2) + '\n');
   console.log(JSON.stringify({ target, result: receipt.result, observations: receipt.observations, error: receipt.error,
     engineMessages: receipt.logs.engine?.length, consoleMessages: receipt.logs.console?.length, uiError: receipt.logs.uiError }));
