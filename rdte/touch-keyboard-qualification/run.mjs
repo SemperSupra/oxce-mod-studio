@@ -5,6 +5,7 @@ import { resolve, extname, sep } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { parseAllDocuments } from 'yaml';
 import { classifyFailure } from './diagnostics.mjs';
+import { requestJSON } from './http-json.mjs';
 
 const root = resolve(process.env.STAGE_DIR, 'preview');
 const target = process.env.TARGET;
@@ -216,14 +217,14 @@ async function iosDriver(url) {
   async function request(method, path, body) {
     let response;
     try {
-      response = await fetch(endpoint + path, { method, headers: { 'Content-Type':'application/json' },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(900000) });
+      response = await requestJSON(endpoint + path, { method, headers: { 'Content-Type':'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }), timeoutMs: 900000 });
     } catch (error) {
       throw Error('Appium ' + method + ' ' + path.split('/').slice(0, 2).join('/') + ': ' +
         error.message + (error.cause ? ' · ' + String(error.cause.message ?? error.cause).slice(0, 300) : ''));
     }
-    const data = await response.json();
-    if (!response.ok || data.value?.error) throw Error(data.value?.message?.slice(0, 800) ?? 'WebDriver HTTP ' + response.status);
+    const data = response.data;
+    if (!response.ok || data?.value?.error) throw Error(data?.value?.message?.slice(0, 800) ?? 'WebDriver HTTP ' + response.status);
     return data.value;
   }
   await until(async () => { const r = await fetch(endpoint + '/status'); return r.ok; }, 'Appium startup', 180000);
