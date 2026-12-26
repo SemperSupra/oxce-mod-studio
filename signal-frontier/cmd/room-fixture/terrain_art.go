@@ -181,7 +181,11 @@ func roomArtFrame(id int) roomTile {
 	case 6:
 		roomCover(&tile, true)
 	default:
-		if id == startPad-1 {
+		if step, appended := panelAppendedStep(id); appended {
+			// Appended access-panel brightness steps; the panel's
+			// original frame stays the step-2 sprite (see extraction.go).
+			relayPanelStep(&tile, accessPanel, step)
+		} else if id == startPad-1 {
 			deploymentPad(&tile)
 		} else if id >= northPanel-1 && id < startPad-1 {
 			relayPanel(&tile, id+1)

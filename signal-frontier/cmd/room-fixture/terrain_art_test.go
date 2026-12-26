@@ -62,6 +62,35 @@ func TestRoomArtDeterminismAndPurposefulDoor(t *testing.T) {
 		t.Fatal("cover types visually identical")
 	}
 }
+func TestAccessPanelBrightnessRamp(t *testing.T) {
+	frames := [panelRampSteps]int{20, 21, 18, 22}
+	seen := map[[32]byte]int{}
+	for step, f := range frames {
+		frame := roomArtFrame(f)
+		h := sha256.Sum256(frame[:])
+		if prior, dup := seen[h]; dup {
+			t.Fatalf("panel brightness steps %d and %d are identical", prior, step)
+		}
+		seen[h] = step
+	}
+	var stepped roomTile
+	relayPanelStep(&stepped, accessPanel, 2)
+	if roomArtFrame(accessPanel-1) != stepped {
+		t.Fatal("step 2 no longer reproduces the original panel art")
+	}
+	// Window pixel at s=5, h=6 in relayPanelStep: x=16+5, y=(15+5/2)-6.
+	// Its tone must strictly brighten (low nibble falls) step by step.
+	window := func(step int) byte {
+		var tile roomTile
+		relayPanelStep(&tile, accessPanel, step)
+		return tile[(15+5/2-6)*roomW+(16+5)]
+	}
+	for step := 1; step < panelRampSteps; step++ {
+		if window(step) >= window(step-1) {
+			t.Fatalf("window tone does not brighten at step %d: %#x after %#x", step, window(step), window(step-1))
+		}
+	}
+}
 func TestRoomArtNegativeSinglePixelDrift(t *testing.T) {
 	a := roomArtFrame(1)
 	changed := a

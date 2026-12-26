@@ -10,9 +10,13 @@ const (
 	northPanel    = deckFloor + deckVariants
 	westPanel     = northPanel + 1
 	accessPanel   = westPanel + 1
-	startPad      = accessPanel + 1
-	roomRecords   = startPad + 1
-	terrainFrames = roomRecords - 1
+	startPad    = accessPanel + 1
+	roomRecords = startPad + 1
+	// The access panel animates through four brightness steps. Step 2 is
+	// the panel's original sprite; the other steps are appended after
+	// every pre-existing frame so no existing sprite index ever moves.
+	panelRampSteps = 4
+	terrainFrames  = roomRecords - 1 + panelRampSteps - 1
 )
 
 func deckAxis(i, extent int) int {
@@ -38,6 +42,24 @@ func deckRecord(x, y int) byte {
 	return byte(deckFloor + deckAxis(x, width) + 3*deckAxis(y, length))
 }
 
+// panelStepFrame maps an access-panel brightness step (0 dimmest ..
+// 3 brightest) to its PCK frame index. Step 2 reuses the original
+// access-panel frame; steps 0, 1 and 3 are the appended frames.
+var panelStepFrame = [panelRampSteps]int{
+	roomRecords - 1, roomRecords, accessPanel - 1, roomRecords + 1,
+}
+
+// panelAppendedStep reports whether a PCK frame index is one of the
+// appended access-panel brightness steps, and which step it draws.
+func panelAppendedStep(frame int) (int, bool) {
+	for step, f := range panelStepFrame {
+		if f == frame && f != accessPanel-1 {
+			return step, true
+		}
+	}
+	return 0, false
+}
+
 func addExtractionRecords(mcd []byte) {
 	original := mcd[mcdRecordSize : 2*mcdRecordSize]
 	for id := fieldFloor; id < roomRecords; id++ {
@@ -55,6 +77,15 @@ func addExtractionRecords(mcd []byte) {
 		}
 		for i := 0; i < 8; i++ {
 			entry[i] = byte(id - 1)
+		}
+		if id == accessPanel {
+			// Stock phase animation: the eight phase slots ping-pong
+			// across the four brightness steps, each step dwelling for
+			// exactly two phases — a calm pulse, never a blink. Every
+			// other record keeps one sprite across all eight phases.
+			for i, step := range [8]int{0, 1, 2, 3, 3, 2, 1, 0} {
+				entry[i] = byte(panelStepFrame[step])
+			}
 		}
 	}
 }
@@ -105,7 +136,18 @@ func deckArt(t *roomTile, variant int) {
 // Stock projects a craft over the existing walls. The old sprites paint a
 // complete earth tile below each wall, hiding a correctly placed return strip.
 // Fit each new upright to one 16x8 edge. Leave all floor pixels transparent.
-func relayPanel(t *roomTile, id int) {
+func relayPanel(t *roomTile, id int) { relayPanelStep(t, id, 2) }
+
+// relayPanelStep draws a relay panel upright at one access-panel brightness
+// step (0 dimmest .. 3 brightest; step 2 reproduces the original panel art
+// byte for byte). Only the lit window and its indicator line change tone:
+// frame, border and face stay fixed so the animation reads as one lamp
+// breathing. Tones stay inside the room's existing warm materials (high
+// nibbles 3 and 2), one darkening low-nibble step apart, like every other
+// SF tone; no new palette family is introduced.
+func relayPanelStep(t *roomTile, id int, step int) {
+	windowTone := [panelRampSteps]byte{0x33, 0x32, 0x31, 0x30}[step]
+	lineTone := [panelRampSteps]byte{0x24, 0x23, 0x22, 0x21}[step]
 	for s := 0; s < 16; s++ {
 		x, foot := 16+s, 15+s/2
 		face, cap := byte(0x46), byte(0x13)
@@ -129,9 +171,9 @@ func relayPanel(t *roomTile, id int) {
 				case s == 2 || s == 13 || h == 12:
 					ink = 0x12
 				case s >= 4 && s <= 6 && h >= 4 && h <= 9:
-					ink = 0x31
+					ink = windowTone
 				case h == 2:
-					ink = 0x22
+					ink = lineTone
 				default:
 					ink = 0xDB
 				}
