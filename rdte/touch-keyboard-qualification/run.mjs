@@ -131,7 +131,7 @@ function saveProbe() {
 let driver, browser, appium, sim, appiumLog = '', lastState;
 const simctl = (...args) => {
   console.log('Simulator:', args[0]);
-  return execFileSync('xcrun', ['simctl', ...args], { encoding:'utf8', timeout:45000, maxBuffer:16 * 1024 * 1024 }).trim();
+  return execFileSync('xcrun', ['simctl', ...args], { encoding:'utf8', timeout:120000, maxBuffer:16 * 1024 * 1024 }).trim();
 };
 async function playwrightDriver(url) {
   const pw = await import('playwright');
