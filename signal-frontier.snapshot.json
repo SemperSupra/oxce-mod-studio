@@ -461,8 +461,8 @@
     },
     {
       "path": "user/mods/signal-frontier/Language/en-US.yml",
-      "size": 48277,
-      "sha256": "29775d67e1bf5845757eea52bb90fe479d0c3d77f7621e1cafd41d3bbba8fb45"
+      "size": 50748,
+      "sha256": "22058b5ba90c943f32cc21fc3f4cf420a85d3ecaa2e20d8f7b099d36a958b0c5"
     },
     {
       "path": "user/mods/signal-frontier/Resources/BulletSprites/BulletSprites.png",
@@ -571,8 +571,8 @@
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/40-archive.rul",
-      "size": 5497,
-      "sha256": "72d4a806e6e35755793022371d584b33530e4d3459931ebdda7d115bb5ccb746"
+      "size": 6589,
+      "sha256": "985f414e8f46a67d6e436f9ffb942e037ff6e33d41af266612ea387b9ad7852a"
     },
     {
       "path": "user/mods/signal-frontier/SoldierName/sf-names.nam",
@@ -586,13 +586,13 @@
     }
   ],
   "fileCount": 116,
-  "bytes": 512750,
-  "treeSha256": "490fb17b009507db05249b2245d4827f4c41d5da9ccb690f756259836548a930",
+  "bytes": 516313,
+  "treeSha256": "fc3a0c9135d668b07aec756a89221d897cd5ac4d083789f5907b5516a4cedd3a",
   "expectedBuild": {
     "buildFiles": 135,
-    "archiveSha256": "503dbb4e0fb10c649998de18a64dc062b47ef676a89a9fa1bc072bde593dcd76",
-    "archiveSize": 12338790,
-    "contentTreeSha256": "4171531a70b2cb22cf89620af4d2778eccc989e84b0a0c14d52ac37f103ea8cf",
+    "archiveSha256": "e71a0ee708a2b3108dbef619e6e89ddb5b7c836fb2a1ddb5224a0e3acb78eb9c",
+    "archiveSize": 12342353,
+    "contentTreeSha256": "a51b141abcf5b0412663fd9ac62e9071905317524ac024fe0ed68aa3e9e309be",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },

@@ -204,3 +204,45 @@ ufopaedia:
     listOrder: 230
     text: STR_SF_CAIRN_BENCH_SYNC_TEXT
     requires: [STR_SF_CAIRN_BENCH_SYNC]
+  - id: STR_SF_ARCHIVE_TURN
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC12.SCR
+    text_width: 151
+    listOrder: 240
+    text: STR_SF_ARCHIVE_TURN_TEXT
+  - id: STR_SF_ARCHIVE_GROVE
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC06.SCR
+    text_width: 151
+    listOrder: 250
+    text: STR_SF_ARCHIVE_GROVE_TEXT
+  - id: STR_SF_ARCHIVE_PLATFORM
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC10.SCR
+    text_width: 151
+    listOrder: 260
+    text: STR_SF_ARCHIVE_PLATFORM_TEXT
+  - id: STR_SF_ARCHIVE_DROWNED
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC13.SCR
+    text_width: 151
+    listOrder: 270
+    text: STR_SF_ARCHIVE_DROWNED_TEXT
+  - id: STR_SF_ARCHIVE_DEEPHOLD
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC02.SCR
+    text_width: 151
+    listOrder: 280
+    text: STR_SF_ARCHIVE_DEEPHOLD_TEXT
+  - id: STR_SF_ARCHIVE_CAVERNS
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC08.SCR
+    text_width: 151
+    listOrder: 290
+    text: STR_SF_ARCHIVE_CAVERNS_TEXT
