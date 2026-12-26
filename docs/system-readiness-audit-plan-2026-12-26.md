@@ -1,7 +1,7 @@
 # OXCE system readiness audit and corrective plan
 
 Date: 2026-12-26
-Audit scope: public OXCE Mod Studio main at `317db4238e06ec8923953f92dc61455d99a33843`, plus candidate `work/preview-readiness-1225` at `ecc6ac3ebd76e5b80eda17480ac2fd26ce8193b3` (PR #201; based on current main).
+Audit scope: public OXCE Mod Studio main at `317db4238e06ec8923953f92dc61455d99a33843`, plus PR #201 candidate `work/preview-readiness-1225` at `54f51a5d37c1263a4654f9da4da3c43a1ba385f1` (12 commits ahead, 0 behind at this audit snapshot; one docs-only plan refresh follows).
 
 ## Executive finding
 
@@ -38,7 +38,7 @@ The system has a reproducible source pipeline, pinned engine inputs, integrity-c
 
 ### P1 — Close static and deterministic gates on the candidate
 
-**Owner:** local implementer. **Input:** PR #201 currently based on `317db423`, exact head `ecc6ac3` at this revision of the plan.
+**Owner:** local implementer. **Input:** PR #201 based on `317db423`, exact head `54f51a5` at this audit snapshot.
 
 Run from repository root with Node 24 (CI uses 24.22.1), Go 1.23.12, Python 3:
 
@@ -92,7 +92,7 @@ Also run the portable/workspace/local-packer workflows from their exact workflow
 
 ## Current execution ledger
 
-- Audit-session candidate: PR #201 at `ecc6ac3`, 11 commits ahead and zero behind current main `317db423`; worktree clean. Exact-head static review found no blocker. Exact-head browser checks are pending/running at the last readback; see PR #201 for current checks.
+- Audit-session candidate: PR #201 at `54f51a5`, 12 commits ahead and zero behind current main `317db423` before this docs-only plan refresh. Exact-head static review found no blocker. The exact-head source-build/browser replay is pending; portable Chromium/Firefox/WebKit jobs were in progress at the last readback. The newly added disclosure assertion has not run on this head yet; see PR #201 for current checks.
 - Static runtime/save suite: **115/115 PASS**. Shell/package preflight: **3/3 PASS**. The browser test now asserts Library & tools begins collapsed and opens through its keyboard-operable summary; the exact candidate source-build must execute that assertion before it is accepted.
 - Main source build and live deployment: promotion run `51970619095` passed. Live HTTP/readback and current release-manifest states are in DLE #79 comment `8098249778` and the latest checkpoint in this issue.
 - PR #203 exact-head source-build `51982215857`: **PASS**, deploy and verify-live **SKIPPED**. Native opening victory/sample recovery/cold reload run `51984451756`: **PASS**. Strategic follow-up and complete campaign: **OPEN**.
