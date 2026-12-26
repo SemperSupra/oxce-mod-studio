@@ -42,8 +42,11 @@ try {
         commit:'a'.repeat(40), files:[{path:'note.txt', bytes:new TextEncoder().encode('original')}] });
     } finally { store.close(); }
   });
+  assert.equal(await first.locator('#load-workspace').isVisible(), true);
+  assert.equal(await first.locator('#apply-workspace').isVisible(), false);
   await first.locator('#load-workspace').click();
   await first.getByText('Working copy loaded locally.').waitFor();
+  assert.equal(await first.locator('#apply-workspace').isVisible(), true);
   await first.getByRole('button', { name:'Edit text note.txt' }).click();
   await first.locator('#editing-text').fill('local edit');
   await first.locator('#apply-edit').click();
@@ -153,6 +156,7 @@ try {
   await writeWorkspace('peer after success');
   await exportPackage();
   const packageBytes = Buffer.from(await packProject([{path:'note.txt', bytes:new TextEncoder().encode('from package')}]));
+  await first.locator('#reopen summary').click();
   await first.locator('#bundle').setInputFiles({ name:'source.oxce-project.json', mimeType:'application/json', buffer:packageBytes });
   await first.getByText('Package verified and opened.').waitFor();
   assert.equal(await first.locator('#confirm-save').isVisible(), false);
