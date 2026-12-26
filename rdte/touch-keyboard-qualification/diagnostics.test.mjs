@@ -5,6 +5,7 @@ import { classifyFailure } from './diagnostics.mjs';
 
 test('classifies simulator control timeout without claiming browser evidence', () => {
   assert.equal(classifyFailure({ target: 'ios-safari', error: 'spawnSync xcrun ETIMEDOUT' }), 'simulator-control-timeout');
+  assert.equal(classifyFailure({ target: 'ios-safari', error: 'Appium POST /session: fetch failed · Headers Timeout Error' }), 'simulator-control-timeout');
 });
 test('classifies a WebKit shader startup failure before save journey', () => {
   assert.equal(classifyFailure({ target: 'webkit-desktop', error: 'Timed out: engine startup',
