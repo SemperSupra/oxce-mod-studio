@@ -118,6 +118,10 @@ func main(){
   fmt.Println("generated original SFROOM and SFREL00 assets; NATIVE_STOCK_Q4_NOT_RUN")
   return
  }
+ if len(os.Args)>1 && os.Args[1]=="probe-xeno"{
+  if err:=runXenoProbeCLI(os.Args[2:]);err!=nil{fmt.Fprintln(os.Stderr,err);os.Exit(1)}
+  return
+ }
  root:=".out/room-fixture";if len(os.Args)>1{root=os.Args[1]}
  if err:=write(root);err!=nil{fmt.Fprintln(os.Stderr,err);os.Exit(1)}
  fmt.Println("generated original floor-only MAP/RMP; WALL_COLLISION_AND_NATIVE_LOAD_NOT_QUALIFIED")
