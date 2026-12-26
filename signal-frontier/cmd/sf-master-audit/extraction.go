@@ -39,6 +39,10 @@ func auditExtraction(items map[string][]byte) error {
 
 	// Fresh walls and doors must keep the original gameplay bytes. Only
 	// the eight sprite references may change to omit the baked-in floor.
+	// The access panel (record 19) is the one animated record: its phase
+	// slots must be exactly the authored brightness ping-pong below —
+	// the panel's original frame at the two middle-dwell steps, the
+	// appended dim/bright frames around it. Anything else is corruption.
 	for i, part := range []byte{2, 1, 2} {
 		oldID, id := 2+i, 17+i
 		old := mcd[oldID*record : (oldID+1)*record]
@@ -46,8 +50,13 @@ func auditExtraction(items map[string][]byte) error {
 		if row[53] != part || !bytes.Equal(row[8:], old[8:]) {
 			return fmt.Errorf("SFROOM_structure_changed: record %d", id)
 		}
-		for _, ref := range row[:8] {
-			if ref != byte(id-1) {
+		want := [8]byte{byte(id - 1), byte(id - 1), byte(id - 1), byte(id - 1),
+			byte(id - 1), byte(id - 1), byte(id - 1), byte(id - 1)}
+		if id == 19 {
+			want = [8]byte{20, 21, 18, 22, 22, 18, 21, 20}
+		}
+		for phase, ref := range row[:8] {
+			if ref != want[phase] {
 				return fmt.Errorf("SFROOM_wrong_structure_frame: record %d", id)
 			}
 		}
@@ -122,13 +131,15 @@ func auditExtraction(items map[string][]byte) error {
 }
 
 // The current generator writes dense 32x40 frames with zero skipped rows.
+// 23 frames: the original 20 plus the access panel's three appended
+// brightness steps (its fourth step is the original panel frame).
 func auditTerrainFrames(tab, pck []byte) error {
 	const size = 1 + 32*40 + 1
-	if len(tab) != 20*4 || len(pck) != 20*size {
+	if len(tab) != 23*4 || len(pck) != 23*size {
 		return fmt.Errorf("SFROOM_frame_count")
 	}
 	seen := map[string]bool{}
-	for i := 0; i < 20; i++ {
+	for i := 0; i < 23; i++ {
 		at := i * size
 		if binary.LittleEndian.Uint32(tab[4*i:]) != uint32(at) {
 			return fmt.Errorf("terrain_tab_offsets_invalid: frame %d", i)

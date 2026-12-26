@@ -60,12 +60,15 @@ func extractionFixture() map[string][]byte {
 			mcd[src+phase], mcd[dst+phase] = byte(i+2), byte(i+16)
 		}
 	}
+	for phase, frame := range [8]byte{20, 21, 18, 22, 22, 18, 21, 20} {
+		mcd[19*62+phase] = frame
+	}
 	copy(mcd[20*62:], mcd[62:2*62])
 	for phase := 0; phase < 8; phase++ {
 		mcd[20*62+phase] = 19
 	}
-	pck, tab := make([]byte, 20*1282), make([]byte, 20*4)
-	for i := 0; i < 20; i++ {
+	pck, tab := make([]byte, 23*1282), make([]byte, 23*4)
+	for i := 0; i < 23; i++ {
 		binary.LittleEndian.PutUint32(tab[i*4:], uint32(i*1282))
 		pixel := 16
 		if i == 1 {
@@ -107,6 +110,7 @@ func TestExtractionAudit(t *testing.T) {
 		{"wall layer", "TERRAIN/SFROOM.MCD", 17*62 + 53, 1, "SFROOM_structure_changed"},
 		{"wall collision", "TERRAIN/SFROOM.MCD", 18*62 + 8, 1, "SFROOM_structure_changed"},
 		{"legacy phase", "TERRAIN/SFROOM.MCD", 17*62 + 7, 2, "SFROOM_wrong_structure_frame"},
+		{"panel phase drift", "TERRAIN/SFROOM.MCD", 19*62 + 0, 18, "SFROOM_wrong_structure_frame"},
 		{"legacy art", "TERRAIN/SFROOM.PCK", 18*1282 + 1 + 16, 4, "SFROOM_missing_or_repeated_structure_art"},
 		{"baked soil", "TERRAIN/SFROOM.PCK", 16*1282 + 1 + 23*32 + 16, 0x86, "SFROOM_panel_overdraw"},
 		{"mirrored west", "TERRAIN/SFROOM.PCK", 17*1282 + 1 + 21, 0x45, "SFROOM_panel_orientation"},

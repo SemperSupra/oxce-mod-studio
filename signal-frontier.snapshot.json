@@ -91,8 +91,8 @@
     },
     {
       "path": "cmd/room-fixture/assembly_test.go",
-      "size": 3266,
-      "sha256": "86d2922ee88d8156aad8451a763330cd4712d70984d50c9a7f8c80495a052d02"
+      "size": 4084,
+      "sha256": "60d343b883d939311c26fdfb97ee3945edd41788b700509bab33a2967fe71b37"
     },
     {
       "path": "cmd/room-fixture/cover_affordance_flywheel_test.go",
@@ -116,8 +116,8 @@
     },
     {
       "path": "cmd/room-fixture/extraction.go",
-      "size": 4218,
-      "sha256": "09c881f0bce710080c938d13aa868ecedf9dae6d1bd8e94a310efc79e01f4132"
+      "size": 6187,
+      "sha256": "23b9128915dedf8a6807edc78323a9eaaf75f49e36062f38ed65a6c1b29a1aca"
     },
     {
       "path": "cmd/room-fixture/extraction_test.go",
@@ -132,7 +132,7 @@
     {
       "path": "cmd/room-fixture/independent_engine_consumer_review_test.go",
       "size": 4533,
-      "sha256": "d6fa8bd71e9f65e377b8a162f3a710fa1598d614f8aad0b11749b15e61f3e111"
+      "sha256": "aa501598f16f2eef44023db963e8b811477a23571f91df123a50f0bdb427c693"
     },
     {
       "path": "cmd/room-fixture/loft.go",
@@ -166,13 +166,13 @@
     },
     {
       "path": "cmd/room-fixture/terrain_art.go",
-      "size": 5156,
-      "sha256": "1fa0c0b1e59ded8ea331b2619f8a2a154fd266b5d6d13a6ceb668af00f6a0772"
+      "size": 5388,
+      "sha256": "4ac720a26a73402a6aa1465299378bb02d21940c726950fa61da325bfc8b8f5e"
     },
     {
       "path": "cmd/room-fixture/terrain_art_test.go",
-      "size": 1785,
-      "sha256": "b1714725030780da20a02d7d6844596bc176d819fee985aa1607fad55879c2f0"
+      "size": 2788,
+      "sha256": "f061c272bce2a13b6583a68140fdb4f7c2b9a0dd1aefa98c72640bba6257d7c8"
     },
     {
       "path": "cmd/sf-base-loft/main.go",
@@ -196,13 +196,13 @@
     },
     {
       "path": "cmd/sf-master-audit/extraction.go",
-      "size": 5239,
-      "sha256": "2a6c9defa2269a54caf65a835a42f1d3e511af648e957cb4c09e24a6d05c2455"
+      "size": 5861,
+      "sha256": "7c8b26d63a4370003f036edd9618dee01d86ec7266d20686aa2772d310ff0892"
     },
     {
       "path": "cmd/sf-master-audit/extraction_test.go",
-      "size": 5739,
-      "sha256": "cfa75de1abcfccad96558f3d21f9a3ad58c15d1ea31aba5c977772b7595f269e"
+      "size": 5932,
+      "sha256": "fd282846453b9ac34ff9e677346c1338a7e7af74413796fa386123819c1557f6"
     },
     {
       "path": "cmd/sf-master-audit/language_test.go",
@@ -586,13 +586,13 @@
     }
   ],
   "fileCount": 116,
-  "bytes": 507913,
-  "treeSha256": "7c103528c743410758e5fff9923ebd953018c8238518abd31a16ee61d77a2ff7",
+  "bytes": 512750,
+  "treeSha256": "490fb17b009507db05249b2245d4827f4c41d5da9ccb690f756259836548a930",
   "expectedBuild": {
     "buildFiles": 135,
-    "archiveSha256": "c06e820ca4dc636284e42e11cb3ba48785cb98504d605f03b141ac9495ba1ddb",
-    "archiveSize": 12334932,
-    "contentTreeSha256": "c58fbaabdb3f43257c2990884963a6520253dc5b854d7ab98e22b6b721f0e40b",
+    "archiveSha256": "503dbb4e0fb10c649998de18a64dc062b47ef676a89a9fa1bc072bde593dcd76",
+    "archiveSize": 12338790,
+    "contentTreeSha256": "4171531a70b2cb22cf89620af4d2778eccc989e84b0a0c14d52ac37f103ea8cf",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },

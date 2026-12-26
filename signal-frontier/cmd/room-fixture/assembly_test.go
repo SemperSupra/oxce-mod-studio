@@ -39,6 +39,20 @@ func TestAssemblyNegativeCorruptionAndInvalidBase(t *testing.T){
  badMap:=roomMap();badMap[3+4*(2*width+2)+3]=6
  if e:=validateRoomBinary(badMap,mcd,loft,n);e==nil{t.Fatal("AI route on cover accepted")}
 }
+func TestAccessPanelPhasePingPong(t *testing.T){
+ mcd,e:=roomMCD(3);if e!=nil{t.Fatal(e)}
+ want:=[8]byte{20,21,18,22,22,18,21,20}
+ entry:=mcd[accessPanel*mcdRecordSize:(accessPanel+1)*mcdRecordSize]
+ for i:=0;i<8;i++{if entry[i]!=want[i]{t.Fatalf("access panel phase %d = %d, want %d",i,entry[i],want[i])}}
+ for id:=1;id<roomRecords;id++{
+  if id==accessPanel{continue}
+  r:=mcd[id*mcdRecordSize:(id+1)*mcdRecordSize]
+  for i:=1;i<8;i++{if r[i]!=r[0]{t.Fatalf("record %d unexpectedly animated at phase %d",id,i)}}
+ }
+ pck,tab,e:=roomTerrainPCK();if e!=nil{t.Fatal(e)}
+ if len(tab)!=terrainFrames*4||terrainFrames!=23{t.Fatalf("TAB carries %d frames, want 23",len(tab)/4)}
+ if len(pck)!=terrainFrames*(terrainSpriteWidth*terrainSpriteHeight+2){t.Fatalf("PCK size %d does not match %d frames",len(pck),terrainFrames)}
+}
 func TestAssemblyDeterministicHashLedgerAndNotNativeClaim(t *testing.T){
  a,b:=t.TempDir(),t.TempDir();for _,p:=range []string{a,b}{if e:=assembleRoom(testMaster(),p);e!=nil{t.Fatal(e)}}
  paths:=[]string{"MAPS/SFREL00.MAP","ROUTES/SFREL00.RMP","MAPS/SF_ROOM10.MAP","ROUTES/SF_ROOM10.RMP","TERRAIN/SFROOM.MCD","TERRAIN/SFROOM.PCK","TERRAIN/SFROOM.TAB","GEODATA/LOFTEMPS.DAT","room-assembly.json"}
