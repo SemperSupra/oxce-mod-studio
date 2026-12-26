@@ -114,7 +114,8 @@ for (const name of adapterFiles) {
   const bytes = await safeRead(workspaceDir, name);
   adapter.push(await emit(`workspace/${name}`, bytes));
 }
-  for (const name of hostFiles) {`n  await emit(name, await safeRead(sourceDir, name));
+for (const name of hostFiles) {
+  await emit(name, await safeRead(sourceDir, name));
 }
 let studio;
 if (config.studioDirectory) {
