@@ -20,6 +20,7 @@ import (
 const engine = "MeridianOXC/OpenXcom@668880bb756852f0734cfe92e438e400080a2f4d"
 const resource = "data/SF_ORIGINAL/"
 const master = "user/mods/signal-frontier/"
+const profilePrefix = "user/mods/sf-profile-"
 
 type declared struct {
 	Path      string `json:"path"`
@@ -52,7 +53,18 @@ func safe(p string) bool {
 			return false
 		}
 	}
-	return (strings.HasPrefix(p, master) || strings.HasPrefix(p, resource)) && !strings.Contains(strings.ToLower(p), "/ufo/") && !strings.Contains(strings.ToLower(p), "/tftd/")
+	profile := false
+	if strings.HasPrefix(p, profilePrefix) {
+		rest := strings.TrimPrefix(p, profilePrefix)
+		if slash := strings.IndexByte(rest, '/'); slash > 0 {
+			id := rest[:slash]
+			profile = len(id) <= 128
+			for _, c := range id {
+				profile = profile && (c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-')
+			}
+		}
+	}
+	return (strings.HasPrefix(p, master) || strings.HasPrefix(p, resource) || profile) && !strings.Contains(strings.ToLower(p), "/ufo/") && !strings.Contains(strings.ToLower(p), "/tftd/")
 }
 func loadIndex(file string) (sourceRecord, error) {
 	var r sourceRecord

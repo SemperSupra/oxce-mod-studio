@@ -173,6 +173,7 @@ def main():
     mod_roots = project.get("source", {}).get("modRoots", [])
     if not mod_roots or mod_roots[0] != "user/mods/signal-frontier" or len(set(mod_roots)) != len(mod_roots):
         raise RuntimeError("invalid or duplicate project mod roots")
+    mod = source / mod_roots[0]
     mod_inputs = [repo / root for root in mod_roots]
     for mod_input in mod_inputs:
         if not mod_input.is_dir() or mod_input.is_symlink():
