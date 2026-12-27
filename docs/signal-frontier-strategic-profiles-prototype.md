@@ -24,11 +24,10 @@ variants are called playable.
 
 ## Current implementation seam
 
-`signal-frontier/user/mods/signal-frontier/Ruleset/10-core.rul` has one fixed
-`startingBase`. Progression is authored with events and research hooks in
-`Ruleset/30-strategy.rul`. There is no profile selector in the game or Studio
-launcher. `modstudio.project.json`, the source packager, browser staging, and
-the runtime session currently include and activate only the base master.
+The release still has one fixed `startingBase`. Progression is authored with
+events and research hooks in `Ruleset/30-strategy.rul`. The local prototype now
+adds a Studio runtime selector; this is not yet a shipped game or launcher
+feature.
 
 Keep the current default `startingBase` intact. The open draft PR #76 verifies
 second-base and inter-base logistics against that baseline. Profile variants
@@ -42,14 +41,14 @@ default campaign.
    explicit trade-offs.
 2. Package each profile as one OXCE overlay mod that requires the Signal
    Frontier master. The runtime must activate exactly one profile overlay.
-3. Add a pre-campaign selector to Studio. Each collapsed card shows its name
-   and short role; expanding it reveals starting assets, later unlocks, and
-   trade-offs before the player chooses.
+3. Add a pre-campaign selector to Studio. The prototype shows a profile name
+   and short summary; expanding its details reveals starting assets, later
+   effects, and trade-offs before the player chooses.
 4. Bind the profile ID and overlay digest to the runtime receipt, campaign
-   identity, and save namespace. Lock the choice after the first native save.
-5. First verify one overlay's merge semantics and exact native-save contents.
-   Then implement and qualify the other four variants against the same
-   acceptance checks.
+   identity, and save namespace. The prototype locks a campaign to its first
+   profile once a native save exists in that profile's namespace.
+5. Verify the research overlay's merge semantics and exact native-save
+   contents, then qualify the other four variants against the same checks.
 
 ## Current vertical slice
 
@@ -59,12 +58,13 @@ research, each overlay adds a one-time event with its assigned operating cost,
 staffing effect, resupply grant, or follow-on survey lead. The standard profile
 retains the existing `startingBase` and existing campaign rules.
 
-The source packager and browser staging allowlist include this overlay. The
-runtime host can activate one configured overlay, records its profile ID and
-profile-specific save namespace, and the workshop exposes the profile choice
-with collapsed details for starting assets, later effects, and trade-offs.
-Switching profile uses a separate campaign namespace and separate native game
-settings.
+The source packager and browser staging include all five declared overlays.
+The runtime host activates one configured overlay and records the profile ID,
+overlay file-tree digest, and profile-specific save namespace. The workshop
+exposes the profile choice with collapsed details for starting assets, later
+effects, and trade-offs. A campaign locks to its first profile after a native
+save exists; other profile choices use separate campaign namespaces and native
+game settings.
 
 This is not yet a playable claim: overlay merge behavior, exact native starting
 assets, event delivery, save/reload behavior, and mobile/desktop selector

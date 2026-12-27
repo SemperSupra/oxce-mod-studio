@@ -211,12 +211,22 @@ function populateStrategicProfiles(value) {
 }
 function saveRoot() { return localContext && localBuild ? localBuild.saveRoot : project.state.saveNamespace; }
 function selectedProfile() { return $('strategic-profile').value || 'baseline'; }
-function campaignSaveRoot() {
+function campaignRootForProfile(profileId) {
   const profiles = project?.runtime?.strategicProfiles ?? [];
-  const profile = profiles.find(value => value.id === selectedProfile());
+  const profile = profiles.find(value => value.id === profileId);
   return profile?.overlayMod ? `${saveRoot()}.${profile.id}` : saveRoot();
 }
+function campaignSaveRoot() { return campaignRootForProfile(selectedProfile()); }
 function namespace(id) { return `${campaignSaveRoot()}.${id}`; }
+async function startedProfileForCampaign(id) {
+  if (!workspace) return null;
+  const profiles = project?.runtime?.strategicProfiles ?? [{ id: 'baseline', overlayMod: null }];
+  for (const profile of profiles) {
+    const entries = await workspace.listSaves(`${campaignRootForProfile(profile.id)}.${id}`);
+    if (entries.some(entry => !entry.name.includes('/') && /\.(?:a?sav)$/.test(entry.name))) return profile;
+  }
+  return null;
+}
 async function refreshSavedGames() {
   if (!workspace) return;
   const generation = ++saveListGeneration;
@@ -253,7 +263,18 @@ $('save-id').addEventListener('input', () => {
   ++saveListGeneration; saveEntries = []; $('saved-slot').replaceChildren(); controls();
 });
 $('save-id').addEventListener('change', refreshSavedGames);
-$('strategic-profile').addEventListener('change', () => { refreshSavedGames(); showStrategicProfile(); });
+$('strategic-profile').addEventListener('change', async () => {
+  const requested = selectedProfile();
+  try {
+    const locked = await startedProfileForCampaign(campaign());
+    if (locked && locked.id !== requested) {
+      $('strategic-profile').value = locked.id;
+      status(`This campaign is already saved with “${locked.name}”. Its strategic profile is locked.`);
+    }
+  } catch (error) { showError(error); }
+  showStrategicProfile();
+  refreshSavedGames();
+});
 $('saved-campaign').addEventListener('change', () => {
   if (!$('saved-campaign').value) return;
   $('save-id').value = $('saved-campaign').value; refreshSavedGames();
@@ -378,7 +399,14 @@ async function prepare(engineId, requestedMode, { resumeSelection = null, local 
     requireCurrentBuild(snapshot, local ? local.build : build);
     $('session-end').hidden = true; $('empty-stage').hidden = false; sessionStarted = false;
     const graphicsAvailable = probeWebGL(document);
-    selectedSaveId = campaign(); saveConflict = false; latestCapture = null;
+    selectedSaveId = campaign();
+    const lockedProfile = await startedProfileForCampaign(selectedSaveId);
+    if (lockedProfile && lockedProfile.id !== selectedProfile()) {
+      $('strategic-profile').value = lockedProfile.id;
+      showStrategicProfile();
+      throw new Error(`This campaign already has a saved game with “${lockedProfile.name}”. Continue it under that profile or start a new campaign name.`);
+    }
+    saveConflict = false; latestCapture = null;
     output.length = 0; $('log').textContent = ''; toasts.clear(); $('runtime-details').open = false;
     preferenceNamespace = `settings.${engineId}.${selectedProfile()}.${selectedSaveId}`; preferenceConflict = false;
     const preferencesFile = await workspace.readSave(preferenceNamespace, 'options.cfg');

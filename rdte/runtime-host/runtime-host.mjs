@@ -296,8 +296,11 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
   }
   requireValue(mounted.some(file => file.path === `user/mods/${project.runtime.activeMaster}/metadata.yml`),
     'PROJECT', 'The staged active master metadata is missing');
-  if (profile.overlayMod) requireValue(mounted.some(file => file.path === `user/mods/${profile.overlayMod}/metadata.yml`),
+  const profileFiles = profile.overlayMod
+    ? mounted.filter(file => under(file.path, `user/mods/${profile.overlayMod}`)) : [];
+  if (profile.overlayMod) requireValue(profileFiles.some(file => file.path === `user/mods/${profile.overlayMod}/metadata.yml`),
     'PROFILE', 'The selected strategic profile overlay is missing from this build');
+  const profileOverlaySha256 = profile.overlayMod ? await fileTreeHash(profileFiles) : null;
   const environment = { LANG: 'en_US.UTF-8' };
   if (mode !== 'play') {
     environment.OXCE_COMPILE_TRACE = '/runtime/diagnostics/compile.jsonl';
@@ -323,7 +326,7 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
     receipt: { format: 'oxce-mod-studio/runtime-session/v0.1', runId, mode, projectId: project.id,
       source: { repository: sourceRepository, commit: snapshot.commit, generation: snapshot.generation, treeSha256 },
       archiveSha256: build.archive.sha256, pipelineReceiptSha256: build.pipeline.receiptSha256,
-      engine: structuredClone(engine), saveId, profileId,
+      engine: structuredClone(engine), saveId, profileId, profileOverlaySha256,
       saveNamespace: profile.overlayMod ? `${project.state.saveNamespace}.${profile.id}` : project.state.saveNamespace,
       ...(resumeSelection ? { resumeSelection: { path: saves[0].path, sha256: saves[0].sha256 } } : {}),
       preferences: { origin: preferencesFile ? 'stored-native-options' : 'defaults', sha256: await sha256(options), variant: engine.variant },
