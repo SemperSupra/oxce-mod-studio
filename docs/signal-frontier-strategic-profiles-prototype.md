@@ -53,12 +53,11 @@ default campaign.
 
 ## Current vertical slice
 
-The isolated branch now contains an opt-in `research-subsurface` overlay. It
-keeps the existing Aster site and facilities, starts with two surveyors, six
-scientists, and two extra survey shells, then triggers a subsurface methods
-review and adds a scientist after relay research completes. Its smaller field
-team is the explicit trade-off. The default profile retains the existing
-`startingBase` and existing campaign rules.
+The isolated branch now contains five opt-in overlays. They keep the existing
+Aster site and facilities and change the opening crew and supplies. After relay
+research, each overlay adds a one-time event with its assigned operating cost,
+staffing effect, resupply grant, or follow-on survey lead. The standard profile
+retains the existing `startingBase` and existing campaign rules.
 
 The source packager and browser staging allowlist include this overlay. The
 runtime host can activate one configured overlay, records its profile ID and
@@ -69,9 +68,9 @@ settings.
 
 This is not yet a playable claim: overlay merge behavior, exact native starting
 assets, event delivery, save/reload behavior, and mobile/desktop selector
-accessibility still need an OXCE run and acceptance evidence. The other four
-profiles remain design-only. Do not ship this branch or merge it into the
-frozen operational candidate.
+accessibility still need an OXCE run and acceptance evidence. All five profiles
+are implemented as source prototypes; none is release-qualified. Do not ship
+this branch or merge it into the frozen operational candidate.
 
 ## Acceptance checks
 

@@ -1,0 +1,11 @@
+# One-time follow-on consequence for seabased survey network.
+events:
+  - name: STR_SF_SEABASED_RESUPPLY
+    description: STR_SF_SEABASED_RESUPPLY_TEXT
+    background: BACK01.SCR
+    funds: 15000
+    adhocMissionScriptTags: [sfRelayResurvey]
+eventScripts:
+  - type: STR_SF_SEABASED_RESUPPLY_TRIGGER
+    researchTriggers: {STR_SF_RELAY_RESEARCH: true}
+    oneTimeSequentialEvents: [STR_SF_SEABASED_RESUPPLY]

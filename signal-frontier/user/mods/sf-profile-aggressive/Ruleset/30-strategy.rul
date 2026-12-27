@@ -1,0 +1,11 @@
+# One-time follow-on consequence for aggressive surface response.
+events:
+  - name: STR_SF_AGGRESSIVE_RELAY_RESPONSE
+    description: STR_SF_AGGRESSIVE_RELAY_RESPONSE_TEXT
+    background: BACK01.SCR
+    funds: -25000
+    adhocMissionScriptTags: [sfRelayResurvey]
+eventScripts:
+  - type: STR_SF_AGGRESSIVE_RELAY_RESPONSE_TRIGGER
+    researchTriggers: {STR_SF_RELAY_RESEARCH: true}
+    oneTimeSequentialEvents: [STR_SF_AGGRESSIVE_RELAY_RESPONSE]

@@ -38,7 +38,7 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def production_source_inputs(repo, names, mod_input):
+def production_source_inputs(repo, names, mod_inputs):
     """Bind the current explicitly known local generator dependency set.
 
     Include shared native-format code after extracting it from sf-media.
@@ -46,15 +46,14 @@ def production_source_inputs(repo, names, mod_input):
     additional local packages, non-Go build inputs or embedded assets arrive.
     """
     shared = repo / "pkg" / "oxceasset"
-    profile_input = repo / "user/mods/sf-profile-research"
     required = {repo / "go.mod", shared / "pck.go", shared / "stock-visual-profiles.json",
-                repo / "tools/planet-layout/generate.mjs", repo / "tools/frontier-archive/generate.py"}
+                repo / "tools/planet-layout/generate.mjs", repo / "tools/frontier-archive/generate.py",
+                repo / "modstudio.project.json"}
     if not all(p.is_file() for p in required):
         raise RuntimeError("missing shared generator source or module declaration")
     inputs = ({p for name in names for p in (repo / "cmd" / name).glob("*.go")}
               | set(shared.glob("*.go")) | required
-              | {p for p in mod_input.rglob("*") if p.is_file()}
-              | {p for p in profile_input.rglob("*") if p.is_file()}
+              | {p for mod_input in mod_inputs for p in mod_input.rglob("*") if p.is_file()}
               | {repo / "scripts" / "qualify-signal-frontier-source.py"})
     for p in inputs:
         if not p.is_file() or p.is_symlink() or p.resolve() != p.absolute():
@@ -170,16 +169,18 @@ def main():
     run("generate-base", [exe["sf-base-loft"], "-out", base])
     run("assemble-room", [exe["room-fixture"], "assemble", base, room])
     run("generate-media", [exe["sf-media"], "-out", media])
-    mod = source / "user/mods/signal-frontier"
-    mod_input = repo / "user/mods/signal-frontier"
-    profile_input = repo / "user/mods/sf-profile-research"
-    if not profile_input.is_dir() or profile_input.is_symlink():
-        raise RuntimeError("missing or nonregular strategic profile overlay source")
-    for p in mod_input.rglob("*"):
-        if p.is_symlink():
-            raise RuntimeError("symlink in game source: " + str(p.relative_to(repo)))
-    shutil.copytree(mod_input, mod)
-    shutil.copytree(profile_input, source / "user/mods/sf-profile-research")
+    project = json.loads((repo / "modstudio.project.json").read_text(encoding="utf-8"))
+    mod_roots = project.get("source", {}).get("modRoots", [])
+    if not mod_roots or mod_roots[0] != "user/mods/signal-frontier" or len(set(mod_roots)) != len(mod_roots):
+        raise RuntimeError("invalid or duplicate project mod roots")
+    mod_inputs = [repo / root for root in mod_roots]
+    for mod_input in mod_inputs:
+        if not mod_input.is_dir() or mod_input.is_symlink():
+            raise RuntimeError("missing or nonregular game or profile source: " + str(mod_input.relative_to(repo)))
+        for p in mod_input.rglob("*"):
+            if p.is_symlink():
+                raise RuntimeError("symlink in game source: " + str(p.relative_to(repo)))
+        shutil.copytree(mod_input, source / mod_input.relative_to(repo))
     resources = source / "data/SF_ORIGINAL"
     shutil.copytree(media, resources)
     for group in ("MAPS", "ROUTES", "TERRAIN", "GEODATA"):
@@ -210,7 +211,7 @@ def main():
     art = run("generate-archive-art", [sys.executable, repo / "tools/frontier-archive/generate.py", source])
     report["frontierArchive"] = json.loads(art.stdout)
     save_report()
-    inputs = production_source_inputs(repo, names, mod_input)
+    inputs = production_source_inputs(repo, names, mod_inputs)
     provenance = [{"path": p.relative_to(repo).as_posix(), "sha256": sha(p.read_bytes())} for p in inputs]
     provenance_digest = sha(json.dumps(provenance, sort_keys=True, separators=(",", ":")).encode())
     (out / "source-provenance.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
