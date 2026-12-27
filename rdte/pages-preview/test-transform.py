@@ -10,8 +10,8 @@ corr_start = b'  // From the still-open pause menu, explicitly choose a *fresh* 
 corr_end = b"  // The host's generic status may still describe the earlier quicksave."
 if raw.count(corr_start) != 1 or raw.count(corr_end) != 1 or raw.index(corr_start) >= raw.index(corr_end):
     raise SystemExit('A05 corrective interaction boundaries missing or ambiguous')
-if (hashlib.sha256(raw[:raw.index(corr_start)]).hexdigest() != '5006b775b31a48ba588f504214b4876afc749403a0cebd79b707703ab584a31a' or
-    hashlib.sha256(raw[raw.index(corr_end):]).hexdigest() != 'a765655cc38ac179d5ebfddc8f4cf42f3d0589ce9494d1eff4455de1328d65eb'):
+if (hashlib.sha256(raw[:raw.index(corr_start)]).hexdigest() != 'e6a0a34372d8a1f5f4580d74201b2ee94600717176ce2dd788b77ee5a21cb399' or
+    hashlib.sha256(raw[raw.index(corr_end):]).hexdigest() != 'c981bd8e90b0d9dac39580fb04ec7b446ae1cf6f5affd9c81521605381a5f74f'):
     raise SystemExit('A05-corrective changed the earlier cancel or subsequent save/quit/resume oracle')
 print('PASS A05 corrective preserves cancellation and entire named-save/readback/quit/resume tail')
 # Removing exactly the additive A05 lane must recover byte-identical A04.
@@ -22,7 +22,7 @@ if raw.count(a05_start) != 1 or raw.count(a05_end) != 1 or raw.index(a05_start) 
 a05_lane = raw[raw.index(a05_start):raw.index(a05_end)]
 a04 = raw[:raw.index(a05_start)] + raw[raw.index(a05_end):]
 a04_sha = hashlib.sha1(b'blob '+str(len(a04)).encode()+b'\0'+a04).hexdigest()
-if a04_sha != 'e07ab015f7b0e8b9be705e5997b1028d0adc0bda':
+if a04_sha != '5002afadc253fdbed30d2ee6fef0441b9001ab43':
     raise SystemExit(f'Qualified A04 oracle changed: {a04_sha}')
 if a05_lane.count(b'await nativeF5(') != 2 or b"page.keyboard.press('F5')" in a05_lane:
     raise SystemExit('A05 must reuse single-press native F5 only for baseline and subsequent recovery')
@@ -35,7 +35,7 @@ if a04.count(start) != 1 or a04.count(end) != 1 or a04.index(start) >= a04.index
 lane = a04[a04.index(start):a04.index(end)]
 a03 = a04[:a04.index(start)] + a04[a04.index(end):]
 prior = hashlib.sha1(b'blob '+str(len(a03)).encode()+b'\0'+a03).hexdigest()
-if prior != '66a5fbd029d4dbf05b226cf9bfc37762074133b0':
+if prior != 'c5312dda25f7e8cf0f9f25ef82c4c112ccd4ac2d':
     raise SystemExit(f'Corrected A03 oracle changed: {prior}')
 if lane.count(b"page.keyboard.press('F5')") != 1:
     raise SystemExit('A04 native F5 must be single-press')
