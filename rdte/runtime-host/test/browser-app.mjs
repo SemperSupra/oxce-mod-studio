@@ -196,7 +196,10 @@ try {
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
   await prepare(); await clickNative(220, 256); await screenshot('10-offline-load-list'); await clickNative(200, 92);
-  await page.keyboard.press('F5'); await page.waitForTimeout(2500);
+  await expect(page.locator('#log')).toContainText('Loading last saved game', { timeout: 60000 });
+  await page.waitForTimeout(2500); // let the native save finish loading before sending F5
+  await page.locator('#canvas').focus(); await page.keyboard.press('F5');
+  await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
   const restored = await exportedSave('11-offline-restored-save');
   assert.deepEqual(restored.game.bases, first.game.bases); assert.deepEqual(restored.game.funds, first.game.funds);
   const offline = await diagnostics('12-offline-restored-run');
