@@ -11,6 +11,11 @@
 import { createCairnGlobe, attachInteractions } from './cairn-globe.mjs';
 
 const INTRO_ID = 'STR_SF_ARCHIVE_CAIRN';
+// This is the pre-campaign public guide, NOT the native research Archive.
+// Never infer eligibility from a lexical prefix or a collapsed drawer.
+export const PREGAME_GUIDE_IDS = Object.freeze([
+  INTRO_ID, 'STR_SF_ARCHIVE_SERVICE', 'STR_SF_ARCHIVE_INSTRUMENT',
+]);
 // The module's documented default view (see cairn-globe.md).
 const DEFAULT_VIEW = { lon: 100, tilt: 14, zoom: 1 };
 // Native stage size the globe renders at; layout math lives in it.
@@ -21,13 +26,74 @@ const BASE_R = 74;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-// Split the baked archive into the intro entry and the drawer entries.
-// The Cairn entry is the intro; everything else sits behind disclosure,
-// in the baked order.
+// Project only explicitly approved, research-free native guide articles.
+// The current rules are a narrow, line-oriented YAML subset. Any unfamiliar
+// syntax or field in an allowlisted guide stops the bake rather than guessing
+// at its knowledge gate. Do not silently include future ungated articles.
+export function projectPregameArchive(language, rules) {
+  const keys = new Map();
+  const wanted = new Set(PREGAME_GUIDE_IDS.flatMap(id => [id, id + '_TEXT']));
+  for (const line of language.split(/\r?\n/)) {
+    const m = line.match(/^\s+(STR_SF_[A-Z0-9_]+):\s*"(.*)"\s*$/);
+    if (!m || !wanted.has(m[1])) continue;
+    if (keys.has(m[1])) throw new Error('duplicate public guide string: ' + m[1]);
+    keys.set(m[1], m[2].replace(/\\"/g, '"').replace(/\\\\/g, '\\'));
+  }
+  const lines = rules.split(/\r?\n/);
+  const articles = new Map();
+  if (lines[0] !== 'ufopaedia:') throw new Error('unrecognized public guide source');
+  let active;
+  for (const line of lines.slice(1)) {
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    const id = line.match(/^  - id: ([A-Z0-9_]+)$/)?.[1];
+    if (id) {
+      if (articles.has(id)) throw new Error('duplicate native archive id: ' + id);
+      active = [];
+      articles.set(id, active);
+    } else {
+      if (!active || !line.startsWith('    ')) throw new Error('unrecognized native archive shape');
+      active.push(line);
+    }
+  }
+  return PREGAME_GUIDE_IDS.map(id => {
+    const fields = articles.get(id);
+    const allowed = /^(?:type_id|section|image_id|text_width|listOrder|text)$/;
+    const fieldMap = new Map();
+    if (!fields) throw new Error('missing native public guide: ' + id);
+    for (const line of fields) {
+      const field = line.match(/^    ([A-Za-z_]+): ([A-Za-z0-9_.-]+)$/);
+      if (!field || !allowed.test(field[1]) || fieldMap.has(field[1])) {
+        throw new Error('unrecognized or gated native public guide: ' + id);
+      }
+      fieldMap.set(field[1], field[2]);
+    }
+    if (fieldMap.size !== 6 || fieldMap.get('type_id') !== '7' ||
+        fieldMap.get('section') !== 'STR_SF_ARCHIVE_GUIDE' ||
+        fieldMap.get('text') !== id + '_TEXT') {
+      throw new Error('unexpected native public guide contract: ' + id);
+    }
+    const title = keys.get(id);
+    const body = keys.get(id + '_TEXT');
+    if (!title || !body) throw new Error('missing public guide string: ' + id);
+    const paragraphs = body.split('{NEWLINE}{NEWLINE}')
+      .map(p => p.replaceAll('{NEWLINE}', '\n').trim()).filter(Boolean);
+    if (!paragraphs.length) throw new Error('empty public guide text: ' + id);
+    return { id, title, paragraphs };
+  });
+}
+
+// Independent runtime defense: stale data, extra IDs and duplicates cannot
+// expose an article outside the public guide. No arbitrary intro fallback.
 export function archiveSections(data) {
   const archive = Array.isArray(data?.archive) ? data.archive : [];
-  const intro = archive.find(e => e.id === INTRO_ID) ?? archive[0] ?? null;
-  return { intro, entries: archive.filter(e => e !== intro) };
+  const byId = id => {
+    const hits = archive.filter(e => e?.id === id);
+    return hits.length === 1 ? hits[0] : null;
+  };
+  return {
+    intro: byId(INTRO_ID),
+    entries: PREGAME_GUIDE_IDS.slice(1).map(byId).filter(Boolean),
+  };
 }
 
 // Deterministic label declutter in native stage coordinates. Items are

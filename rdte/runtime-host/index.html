@@ -82,6 +82,10 @@
         </div>
         <div class="session-controls"><span id="save-status" class="subtle" role="status"></span><button id="view-runtime-log" class="text-button" type="button">View log</button></div>
         <div id="error" class="error" role="alert" hidden></div>
+        <div id="stale-shell-recovery" class="stale-shell-recovery" hidden>
+          <p>A newer version of this workshop is available. This page is still showing the previous version, and some of its files are no longer on the server.</p>
+          <button id="load-new-version" type="button">Load the new version</button>
+        </div>
         <details id="runtime-details" class="diagnostics"><summary>Run details and troubleshooting</summary><p id="session-detail" class="subtle">No engine has been started.</p><p id="host-summary" class="subtle"></p><div class="button-row"><button id="export-performance" class="text-button">Download loading timings</button><button id="export-diagnostics" class="text-button" disabled>Download diagnostics</button></div><pre id="log" aria-label="Engine output"></pre></details>
       </section>
     </div>

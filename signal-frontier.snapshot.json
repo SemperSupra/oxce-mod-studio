@@ -466,13 +466,13 @@
     },
     {
       "path": "tools/planet-layout/generate.mjs",
-      "size": 9872,
-      "sha256": "64028e0755d6e13b33d4198ffc5f52cba71f03e1592472742f24cbef1c6acda8"
+      "size": 10622,
+      "sha256": "d3828fa3d69af57d9de2ae358344dfa99082e166bf5db7533f70731f01273cb8"
     },
     {
       "path": "user/mods/signal-frontier/Language/en-US.yml",
-      "size": 48277,
-      "sha256": "29775d67e1bf5845757eea52bb90fe479d0c3d77f7621e1cafd41d3bbba8fb45"
+      "size": 48428,
+      "sha256": "7d35bf898a1f3f5b211f5d412ff5f5c8b71a7b14f83a049607793b38ab794920"
     },
     {
       "path": "user/mods/signal-frontier/Resources/BulletSprites/BulletSprites.png",
@@ -556,8 +556,8 @@
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/11-display.rul",
-      "size": 23901,
-      "sha256": "dbe6d431e98d189afc211409e0cbc2332907588557a2ddfcbeb41925bf2e3f92"
+      "size": 23992,
+      "sha256": "b86a842c814869731d08a3a20d9926d517dfac1540f5a8e2c9a08810635ea20f"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/12-interfaces.rul",
@@ -571,13 +571,13 @@
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/30-strategy.rul",
-      "size": 7400,
-      "sha256": "09c0e24cfdfd5c97f54200fe38ec28f3959ea8151a73593019cec0df2cbaeca8"
+      "size": 8676,
+      "sha256": "de28345b44726b7c9c6083c8139f8f43535802bdc566fd53ef4094e9893d7325"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/35-tactical.rul",
-      "size": 1520,
-      "sha256": "0a307a25cb18f28f642de1f108b38abe7b1aa3c717ef2772fe8c32bcdc02a874"
+      "size": 2583,
+      "sha256": "aff4a3aba02b8abab083c78e28fe5158a8f18577f38bab2d4d652e606359b093"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/40-archive.rul",
@@ -596,13 +596,13 @@
     }
   ],
   "fileCount": 118,
-  "bytes": 530649,
-  "treeSha256": "1c35f70ba1b7d7ee98ab1ff307a7d3222ecc6003c78ef1389ed188eaff2ffb8d",
+  "bytes": 533980,
+  "treeSha256": "8b2b18d49c2eb35941d85d4d1e0fb2d9989d995e57c1a1be9add93f4c90e53a4",
   "expectedBuild": {
     "buildFiles": 135,
-    "archiveSha256": "503dbb4e0fb10c649998de18a64dc062b47ef676a89a9fa1bc072bde593dcd76",
-    "archiveSize": 12338790,
-    "contentTreeSha256": "4171531a70b2cb22cf89620af4d2778eccc989e84b0a0c14d52ac37f103ea8cf",
+    "archiveSha256": "164e0f1a22df57b39e4e6163629887dbbdf2fdc109ada91d7e0d4abca6110187",
+    "archiveSize": 12341465,
+    "contentTreeSha256": "6f0ab6309d6dcaff7d432eea51d9741b54529499fa0fdd8875452195d35a3c61",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },

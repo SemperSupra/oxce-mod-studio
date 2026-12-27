@@ -10,6 +10,7 @@ import { mountCairnIntro } from './cairn-intro.mjs';
 import { createPerformanceTrace } from './performance-trace.mjs';
 import { bindTouchTextInput } from './touch-text-input.mjs';
 import { observeBrowserHost, createLoadFeedback, createToasts, classifyRuntimeMessage, probeWebGL, describeSessionEnd, bindGameViewport } from './host-feedback.mjs';
+import { releaseFileLoadError, isStaleShellCandidate, checkForNewerRelease, loadNewVersion, bindStaleShellRecovery } from './stale-shell.mjs';
 
 const $ = id => document.getElementById(id);
 const trace = createPerformanceTrace();
@@ -67,13 +68,28 @@ let pendingSync = Promise.resolve();
 let preferenceNamespace, preferenceHash = null, preferenceConflict = false;
 const output = [];
 
+const staleRecovery = bindStaleShellRecovery(document, { onRecover: () => loadNewVersion({
+  serviceWorker: navigator.serviceWorker, cacheStorage: globalThis.caches,
+  reload: () => location.reload() }) });
+let staleCheckGeneration = 0;
+// A release-file 404 earns a recovery offer only when a cache-bypassing
+// probe confirms the server now serves a different release (see
+// stale-shell.mjs). Every other failure keeps the plain error below.
+async function offerStaleRecovery(error, generation) {
+  if (!isStaleShellCandidate(error)) return;
+  const verdict = await checkForNewerRelease({ currentRelease: release, base });
+  if (verdict === 'stale' && generation === staleCheckGeneration) staleRecovery.offer();
+}
 function showError(error) {
+  const generation = ++staleCheckGeneration;
+  staleRecovery.hide();
   const message = error?.message ?? String(error);
   $('error').textContent = /shaderSource|WebGLShader|WebGL.*context/i.test(message)
     ? message + ' · Browser graphics could not start. Try another browser or an available native download.' : message;
   $('error').hidden = false;
+  void offerStaleRecovery(error, generation);
 }
-function clearError() { $('error').hidden = true; $('error').textContent = ''; }
+function clearError() { ++staleCheckGeneration; staleRecovery.hide(); $('error').hidden = true; $('error').textContent = ''; }
 function status(text) { $('status').textContent = text; }
 function showSessionEnd(presentation, pending = false) {
   document.body.dataset.gameActive = 'false';
@@ -106,7 +122,7 @@ function localURL(path, parent = base) {
 async function fetchChecked(entry, parent = base) {
   if (!entry || !/^[a-f0-9]{64}$/.test(entry.sha256) || !Number.isSafeInteger(entry.size) || entry.size < 0 || entry.size > 512 * 1024 * 1024) throw new Error('Invalid release file identity');
   const response = await fetch(localURL(entry.url, parent), { credentials: 'omit', redirect: 'error' });
-  if (!response.ok) throw new Error(`Could not load a required release file (${response.status})`);
+  if (!response.ok) throw releaseFileLoadError({ status: response.status, url: entry.url });
   const bytes = new Uint8Array(await response.arrayBuffer());
   const measured = await sha256(bytes);
   if (bytes.length !== entry.size || measured !== entry.sha256) {
@@ -572,7 +588,7 @@ async function offlineSetup() {
 try {
   launchIntent = readLaunchIntent(location.hash);
   const response = await fetch('./release.json', { credentials: 'omit', redirect: 'error', cache: 'no-cache' });
-  if (!response.ok) throw new Error('This app has no complete runtime release yet.');
+  if (!response.ok) throw releaseFileLoadError({ status: response.status, url: 'release.json' });
   release = await response.json();
   if (release.format !== 'oxce-workshop/release/v1' || !Array.isArray(release.engines)) throw new Error('Unsupported workshop release');
   sourceManifest = await checkedJSON(release.sourceSnapshot);

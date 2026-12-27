@@ -14,10 +14,10 @@ from pathlib import Path
 
 GAME_SOURCE_FILES = 118
 GAME_BUILD_FILES = 135
-GAME_ARCHIVE_SHA256 = "503dbb4e0fb10c649998de18a64dc062b47ef676a89a9fa1bc072bde593dcd76"
-GAME_ARCHIVE_SIZE = 12338790
-GAME_SOURCE_TREE_SHA256 = "1c35f70ba1b7d7ee98ab1ff307a7d3222ecc6003c78ef1389ed188eaff2ffb8d"
-GAME_CONTENT_TREE_SHA256 = "4171531a70b2cb22cf89620af4d2778eccc989e84b0a0c14d52ac37f103ea8cf"
+GAME_ARCHIVE_SHA256 = "164e0f1a22df57b39e4e6163629887dbbdf2fdc109ada91d7e0d4abca6110187"
+GAME_ARCHIVE_SIZE = 12341465
+GAME_SOURCE_TREE_SHA256 = "8b2b18d49c2eb35941d85d4d1e0fb2d9989d995e57c1a1be9add93f4c90e53a4"
+GAME_CONTENT_TREE_SHA256 = "6f0ab6309d6dcaff7d432eea51d9741b54529499fa0fdd8875452195d35a3c61"
 GAME_GATE = "PASS_RUNTIME_UNVERIFIED"
 STOCK_COMMIT = "668880bb756852f0734cfe92e438e400080a2f4d"
 MODLAB_COMMIT = "e9b79d6ebb76f1a14425f841736ffc874bd13baa"
@@ -51,6 +51,17 @@ def check_snapshot(root, manifest_path, source_list):
     require(len(records) == len(manifest["files"]) == GAME_SOURCE_FILES,
             "snapshot manifest is not exactly the pinned file count")
     require(manifest["treeSha256"] == GAME_SOURCE_TREE_SHA256, "snapshot tree pin changed")
+    require(manifest["fileCount"] == GAME_SOURCE_FILES, "snapshot manifest fileCount differs")
+    require(manifest["bytes"] == sum(record["size"] for record in records.values()),
+            "snapshot manifest byte total differs")
+    require(manifest["expectedBuild"] == {
+        "buildFiles": GAME_BUILD_FILES,
+        "archiveSha256": GAME_ARCHIVE_SHA256,
+        "archiveSize": GAME_ARCHIVE_SIZE,
+        "contentTreeSha256": GAME_CONTENT_TREE_SHA256,
+        "pipelineExitCode": 0,
+        "missionSourceGate": GAME_GATE,
+    }, "snapshot expectedBuild differs from pinned release contract")
     actual = {}
     for path in sorted(root.rglob("*")):
         require(not path.is_symlink(), f"symlink in snapshot: {path}")
