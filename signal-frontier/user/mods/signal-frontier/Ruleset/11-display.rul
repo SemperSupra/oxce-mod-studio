@@ -1157,3 +1157,6 @@ cutscenes:
           captionColor: 16
           captionAlign: 1
           captionVerticalAlign: 1
+
+  # Original standalone master intentionally starts directly at the menu.
+  - type: intro
