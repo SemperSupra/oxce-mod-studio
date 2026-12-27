@@ -97,6 +97,19 @@ async function exportedSave(name) {
   const path = `${evidence}/${name}.asav`; await download.saveAs(path);
   const bytes = await readFile(path); return { bytes, sha256: createHash('sha256').update(bytes).digest('hex'), game: campaign(bytes) };
 }
+async function openSavedGames() {
+  const libraryTools = page.locator('#library-tools');
+  if (!await libraryTools.evaluate(element => element.open)) await page.locator('#library-tools > summary').click();
+  await expect(libraryTools).toHaveAttribute('open', '');
+}
+async function selectSavedCampaign(id) {
+  await openSavedGames();
+  await page.locator('#saved-campaign').selectOption(id);
+}
+async function selectSavedSlot(id) {
+  await openSavedGames();
+  await page.locator('#saved-slot').selectOption(id);
+}
 async function diagnostics(name) {
   await page.locator('.diagnostics').evaluate(element => { element.open = true; });
   const wait = page.waitForEvent('download'); await page.locator('#export-diagnostics').click();
@@ -248,7 +261,7 @@ try {
   const resumedEnd = await diagnostics('13e-host-resume-normal-exit');
   assert.equal(resumedEnd.exitCode, 0); assert.equal(resumedEnd.error, null);
   assert.equal(resumedEnd.receipt.saveId, continuationId);
-  await page.locator('#saved-campaign').selectOption('campaign-1');
+  await selectSavedCampaign('campaign-1');
   await expect(page.locator('#save-id')).toHaveValue('campaign-1');
   await expect(page.locator('#saved-slot')).toHaveValue('_quick_.asav');
   const original = await exportedSave('13d-original-preserved');
@@ -396,7 +409,7 @@ try {
   const sourceKeys = await projectNativeKeys();
   const rejected = [];
   for (const [label, declaredDigest] of [['stale', alternate.sha256], ['corrupt', first.sha256]]) {
-    await page.locator('#saved-slot').selectOption(olderSlot);
+    await selectSavedSlot(olderSlot);
     await expect(page.locator('#resume-copy')).toBeEnabled();
     await replaceFixtureSlot(selectedKey, first.sha256, alternate.bytes, declaredDigest);
     const altered = await savedRows(fixtureId), alteredSlot = altered.find(row => row.name === olderSlot);
@@ -417,7 +430,7 @@ try {
     assert.deepEqual(await savedRows(fixtureId), altered, `${label} selection modified source`);
     assert.deepEqual(await inMemoryDiagnostics(), alternateExit, `${label} selection changed last run evidence`);
     await replaceFixtureSlot(selectedKey, declaredDigest, first.bytes, first.sha256);
-    await page.locator('#saved-campaign').dispatchEvent('change');
+  await openSavedGames(); await page.locator('#saved-campaign').dispatchEvent('change');
     await expect(page.locator('#save-library-status')).toContainText('2 saved game(s)');
     await expect(page.locator('#resume-copy')).toBeEnabled();
     rejected.push({ case: label, engineRequests: requested.length, newNativeKeys: 0, priorRunUnchanged: true });
@@ -425,9 +438,9 @@ try {
   const restoredSlots = await savedRows(fixtureId); verifyRows(restoredSlots);
   assert.deepEqual(restoredSlots.map(({ version, ...row }) => row), originalSlots.map(({ version, ...row }) => row));
   // Explicitly select a nondefault, older native slot, not the current F5.
-  await page.locator('#saved-slot').selectOption(quickSlot);
+  await selectSavedSlot(quickSlot);
   await expect(page.locator('#saved-slot')).toHaveValue(quickSlot);
-  await page.locator('#saved-slot').selectOption(olderSlot);
+  await selectSavedSlot(olderSlot);
   await expect(page.locator('#saved-slot')).toHaveValue(olderSlot);
   await page.locator('#resume-copy').click();
   await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
@@ -620,9 +633,9 @@ try {
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
   assert.equal(await page.evaluate(() => navigator.onLine), false);
   assert.deepEqual(await savedRows(a05Id), a05SavedRows, 'Offline page did not recover exact committed rows');
-  await page.locator('#saved-campaign').selectOption(a05Id);
+  await selectSavedCampaign(a05Id);
   await expect(page.locator('#save-id')).toHaveValue(a05Id);
-  await page.locator('#saved-slot').selectOption(a05Path);
+  await selectSavedSlot(a05Path);
   await expect(page.locator('#saved-slot')).toHaveValue(a05Path);
   await page.locator('#resume-copy').click();
   await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
@@ -656,7 +669,7 @@ try {
     freshNativeQuickDigest: a05Recovered.sha256, originalSlotsUnchanged: true, nativeExit: 0 };
   a05.qualification = 'PASS';
   // Return to the original campaign for the unchanged ModLab qualification.
-  await page.locator('#saved-campaign').selectOption('campaign-1');
+  await selectSavedCampaign('campaign-1');
   await expect(page.locator('#save-id')).toHaveValue('campaign-1');
   await expect(page.locator('#saved-slot')).toHaveValue(quickSlot);
 
