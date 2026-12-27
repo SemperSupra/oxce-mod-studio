@@ -13,7 +13,7 @@ with zipfile.ZipFile(archive) as z:
  assert z.testzip() is None
  for info in z.infolist():
   p=(game/info.filename).resolve();assert p.is_relative_to(game)
-  assert info.filename.startswith(('data/SF_ORIGINAL/','user/mods/signal-frontier/')),info.filename
+  assert info.filename.startswith(('data/SF_ORIGINAL/','user/mods/signal-frontier/','user/mods/sf-profile-research/')),info.filename
   z.extract(info,game)
 entries=[]
 for base,prefix in [(dist/'stock/data','data'),(game,'')]:

@@ -1,7 +1,8 @@
 # Signal Frontier strategic profiles (prototype)
 
-Status: isolated design and implementation work. The current game does not yet
-have these profiles, and this document does not claim that they are playable.
+Status: isolated prototype work. The current game release does not yet have
+these profiles, and this local prototype has not been run through OXCE rule
+loading or campaign acceptance.
 
 ## Product decision
 
@@ -34,9 +35,9 @@ second-base and inter-base logistics against that baseline. Profile variants
 should be opt-in overlays and must not silently change existing saves or the
 default campaign.
 
-## Proposed implementation
+## Prototype implementation
 
-1. Define five versioned profile records with a stable ID, display name,
+1. Define versioned profile records with a stable ID, display name,
    concise opening summary, explicit start delta, progression hooks, and
    explicit trade-offs.
 2. Package each profile as one OXCE overlay mod that requires the Signal
@@ -49,6 +50,28 @@ default campaign.
 5. First verify one overlay's merge semantics and exact native-save contents.
    Then implement and qualify the other four variants against the same
    acceptance checks.
+
+## Current vertical slice
+
+The isolated branch now contains an opt-in `research-subsurface` overlay. It
+keeps the existing Aster site and facilities, starts with two surveyors, six
+scientists, and two extra survey shells, then triggers a subsurface methods
+review and adds a scientist after relay research completes. Its smaller field
+team is the explicit trade-off. The default profile retains the existing
+`startingBase` and existing campaign rules.
+
+The source packager and browser staging allowlist include this overlay. The
+runtime host can activate one configured overlay, records its profile ID and
+profile-specific save namespace, and the workshop exposes the profile choice
+with collapsed details for starting assets, later effects, and trade-offs.
+Switching profile uses a separate campaign namespace and separate native game
+settings.
+
+This is not yet a playable claim: overlay merge behavior, exact native starting
+assets, event delivery, save/reload behavior, and mobile/desktop selector
+accessibility still need an OXCE run and acceptance evidence. The other four
+profiles remain design-only. Do not ship this branch or merge it into the
+frozen operational candidate.
 
 ## Acceptance checks
 

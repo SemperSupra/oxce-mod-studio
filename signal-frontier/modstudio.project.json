@@ -9,7 +9,7 @@
   },
   "source": {
     "metadata": "user/mods/signal-frontier/metadata.yml",
-    "modRoots": ["user/mods/signal-frontier"],
+    "modRoots": ["user/mods/signal-frontier", "user/mods/sf-profile-research"],
     "generatorRoots": ["cmd", "pkg/oxceasset", "tools/planet-layout", "tools/frontier-archive"]
   },
   "build": {
@@ -31,11 +31,32 @@
       "artifact": "standalone",
       "mappings": [
         {"from": "data/SF_ORIGINAL", "to": "data/SF_ORIGINAL"},
-        {"from": "user/mods/signal-frontier", "to": "user/mods/signal-frontier"}
+        {"from": "user/mods/signal-frontier", "to": "user/mods/signal-frontier"},
+        {"from": "user/mods/sf-profile-research", "to": "user/mods/sf-profile-research"}
       ]
     },
     "engineResourceRoots": ["data/common", "data/standard"],
-    "activeMaster": "signal-frontier"
+    "activeMaster": "signal-frontier",
+    "strategicProfiles": [
+      {
+        "id": "baseline",
+        "name": "Standard expedition",
+        "summary": "The current balanced opening at the Aster outpost.",
+        "startingAssets": "Four surveyors, four scientists, a responder craft, and the existing supply kit.",
+        "followOn": "The existing relay and Cairn research path.",
+        "tradeoff": "No profile-specific research or staffing advantage.",
+        "overlayMod": null
+      },
+      {
+        "id": "research-subsurface",
+        "name": "Subsurface research",
+        "summary": "Move capacity from field response into analysis and sample work.",
+        "startingAssets": "Two surveyors, six scientists, and two additional survey shells at the same Aster outpost.",
+        "followOn": "Completing the relay research triggers a subsurface methods review and adds a scientist.",
+        "tradeoff": "Two fewer opening field specialists; resurvey missions have less immediate crew depth.",
+        "overlayMod": "sf-profile-research"
+      }
+    ]
   },
   "state": {
     "saveNamespace": "signal-frontier",

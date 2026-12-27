@@ -1,0 +1,13 @@
+# A one-time follow-on consequence after the existing relay research completes.
+# This grants research capacity; the smaller opening field team remains the
+# profile's explicit operational trade-off.
+events:
+  - name: STR_SF_SUBSURFACE_REVIEW
+    description: STR_SF_SUBSURFACE_REVIEW_TEXT
+    background: BACK01.SCR
+    spawnedPersons: 1
+    spawnedPersonType: STR_SCIENTIST
+eventScripts:
+  - type: STR_SF_SUBSURFACE_REVIEW_TRIGGER
+    researchTriggers: {STR_SF_RELAY_RESEARCH: true}
+    oneTimeSequentialEvents: [STR_SF_SUBSURFACE_REVIEW]

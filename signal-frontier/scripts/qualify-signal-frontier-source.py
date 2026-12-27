@@ -46,6 +46,7 @@ def production_source_inputs(repo, names, mod_input):
     additional local packages, non-Go build inputs or embedded assets arrive.
     """
     shared = repo / "pkg" / "oxceasset"
+    profile_input = repo / "user/mods/sf-profile-research"
     required = {repo / "go.mod", shared / "pck.go", shared / "stock-visual-profiles.json",
                 repo / "tools/planet-layout/generate.mjs", repo / "tools/frontier-archive/generate.py"}
     if not all(p.is_file() for p in required):
@@ -53,6 +54,7 @@ def production_source_inputs(repo, names, mod_input):
     inputs = ({p for name in names for p in (repo / "cmd" / name).glob("*.go")}
               | set(shared.glob("*.go")) | required
               | {p for p in mod_input.rglob("*") if p.is_file()}
+              | {p for p in profile_input.rglob("*") if p.is_file()}
               | {repo / "scripts" / "qualify-signal-frontier-source.py"})
     for p in inputs:
         if not p.is_file() or p.is_symlink() or p.resolve() != p.absolute():
@@ -170,10 +172,14 @@ def main():
     run("generate-media", [exe["sf-media"], "-out", media])
     mod = source / "user/mods/signal-frontier"
     mod_input = repo / "user/mods/signal-frontier"
+    profile_input = repo / "user/mods/sf-profile-research"
+    if not profile_input.is_dir() or profile_input.is_symlink():
+        raise RuntimeError("missing or nonregular strategic profile overlay source")
     for p in mod_input.rglob("*"):
         if p.is_symlink():
             raise RuntimeError("symlink in game source: " + str(p.relative_to(repo)))
     shutil.copytree(mod_input, mod)
+    shutil.copytree(profile_input, source / "user/mods/sf-profile-research")
     resources = source / "data/SF_ORIGINAL"
     shutil.copytree(media, resources)
     for group in ("MAPS", "ROUTES", "TERRAIN", "GEODATA"):

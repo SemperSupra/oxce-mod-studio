@@ -164,6 +164,22 @@ export function readProject(bytes) {
   return project;
 }
 
+function strategicProfile(project, profileId = 'baseline') {
+  const profiles = project.runtime.strategicProfiles ?? [{ id: 'baseline', overlayMod: null }];
+  requireValue(Array.isArray(profiles) && profiles.length > 0, 'PROFILE', 'Strategic profile catalog is empty');
+  const ids = new Set();
+  for (const profile of profiles) {
+    requireValue(profile && typeof profile.id === 'string' && ID.test(profile.id) && !ids.has(profile.id),
+      'PROFILE', 'Strategic profile IDs must be unique identifiers');
+    ids.add(profile.id);
+    requireValue(profile.overlayMod === null || typeof profile.overlayMod === 'string' && ID.test(profile.overlayMod),
+      'PROFILE', 'Strategic profile overlay ID is invalid');
+  }
+  const selected = profiles.find(profile => profile.id === profileId);
+  requireValue(!!selected, 'PROFILE', 'Choose a supported strategic profile before starting this campaign');
+  return selected;
+}
+
 /** Cheap identity preflight. This does not authenticate bytes or admit a
  * runtime: prepareRuntime still verifies source, content, receipt and engine. */
 export function requireCurrentBuild(snapshot, build) {
@@ -219,7 +235,8 @@ export async function copySaveForResume(workspace, { sourceNamespace, targetName
 
 /** Prepare and verify an immutable launch input before creating any runtime. */
 export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedFiles, engine, engineFiles,
-  saveFiles = [], preferencesFile = null, saveId, runId, mode = 'play', allowDiagnostic = false, resumeSelection = null }) {
+  saveFiles = [], preferencesFile = null, saveId, runId, mode = 'play', allowDiagnostic = false, resumeSelection = null,
+  profileId = 'baseline' }) {
   requireValue(snapshot && COMMIT.test(snapshot.commit) && Number.isSafeInteger(snapshot.generation) && snapshot.generation >= 0,
     'IDENTITY', 'An exact checkout and working-copy generation are required');
   const sourceRepository = repository(snapshot.repository);
@@ -229,6 +246,7 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
   const descriptor = sourceFiles.find(file => file.path === 'modstudio.project.json');
   requireValue(!!descriptor, 'PROJECT', 'Open the directory containing modstudio.project.json');
   const project = readProject(descriptor.bytes);
+  const profile = strategicProfile(project, profileId);
   requireValue(snapshot.projectId === project.id, 'PROJECT', 'Snapshot project identity differs from its descriptor');
   identifier(saveId); identifier(runId);
   requireValue(['play', 'debug', 'validate'].includes(mode), 'MODE', 'Unknown runtime mode');
@@ -278,13 +296,17 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
   }
   requireValue(mounted.some(file => file.path === `user/mods/${project.runtime.activeMaster}/metadata.yml`),
     'PROJECT', 'The staged active master metadata is missing');
+  if (profile.overlayMod) requireValue(mounted.some(file => file.path === `user/mods/${profile.overlayMod}/metadata.yml`),
+    'PROFILE', 'The selected strategic profile overlay is missing from this build');
   const environment = { LANG: 'en_US.UTF-8' };
   if (mode !== 'play') {
     environment.OXCE_COMPILE_TRACE = '/runtime/diagnostics/compile.jsonl';
     environment.OXCE_CORRELATION_ID = runId;
     if (mode === 'validate') environment.OXCE_VALIDATE_RULESETS = '1';
   }
-  const defaultOptions = ['mods:', `  - id: ${project.runtime.activeMaster}`, '    active: true', 'options:',
+  const modOptions = [`  - id: ${project.runtime.activeMaster}`, '    active: true'];
+  if (profile.overlayMod) modOptions.push(`  - id: ${profile.overlayMod}`, '    active: true');
+  const defaultOptions = ['mods:', ...modOptions, 'options:',
     '  playIntro: false', '  lazyLoadResources: true', '  displayWidth: 640', '  displayHeight: 400',
     '  fullscreen: false', '  geoscapeScale: 0', '  customInitialBase: false', '  mute: false', ''].join('\n');
   let options = encoder.encode(defaultOptions);
@@ -301,7 +323,8 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
     receipt: { format: 'oxce-mod-studio/runtime-session/v0.1', runId, mode, projectId: project.id,
       source: { repository: sourceRepository, commit: snapshot.commit, generation: snapshot.generation, treeSha256 },
       archiveSha256: build.archive.sha256, pipelineReceiptSha256: build.pipeline.receiptSha256,
-      engine: structuredClone(engine), saveId, saveNamespace: project.state.saveNamespace,
+      engine: structuredClone(engine), saveId, profileId,
+      saveNamespace: profile.overlayMod ? `${project.state.saveNamespace}.${profile.id}` : project.state.saveNamespace,
       ...(resumeSelection ? { resumeSelection: { path: saves[0].path, sha256: saves[0].sha256 } } : {}),
       preferences: { origin: preferencesFile ? 'stored-native-options' : 'defaults', sha256: await sha256(options), variant: engine.variant },
       diagnostic, sourceGate: receipt.missionSourceGate, nativeGameplay: 'NOT_QUALIFIED_BY_LAUNCHER' },
