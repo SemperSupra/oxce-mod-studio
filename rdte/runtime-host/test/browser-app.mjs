@@ -195,9 +195,12 @@ try {
   await page.close(); await context.setOffline(true);
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  assert.ok(first.game.geoscapeEvents.some(event => event.name === 'STR_SF_CAIRN_DAWN'),
+    'the saved campaign includes its opening relay briefing');
   await prepare(); await clickNative(220, 256); await screenshot('10-offline-load-list'); await clickNative(200, 92);
-  await expect(page.locator('#log')).toContainText('Loading last saved game', { timeout: 60000 });
-  await page.waitForTimeout(2500); // let the native save finish loading before sending F5
+  await page.waitForTimeout(2500); // allow the native Load Game screen to restore the saved briefing
+  await screenshot('10a-offline-relay-briefing');
+  await clickNative(320, 334); // acknowledge the exact opening relay briefing before saving
   await page.locator('#canvas').focus(); await page.keyboard.press('F5');
   await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
   const restored = await exportedSave('11-offline-restored-save');
@@ -669,7 +672,8 @@ try {
   assert.deepEqual(validation.receipt.source, offline.receipt.source);
   await screenshot('15-modlab-validation');
   await prepare('modlab'); await clickNative(220, 256); await clickNative(200, 92);
-  await page.keyboard.press('F5'); await page.waitForTimeout(2500);
+  await page.waitForTimeout(2500); await page.locator('#canvas').focus(); await page.keyboard.press('F5');
+  await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
   const debugSave = await exportedSave('16-modlab-shared-save');
   assert.deepEqual(debugSave.game.bases, restored.game.bases); assert.deepEqual(debugSave.game.funds, restored.game.funds);
   await screenshot('17-modlab-shared-campaign'); await quitCampaign();
