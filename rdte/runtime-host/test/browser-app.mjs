@@ -83,6 +83,13 @@ async function prepare(engine = 'stock') {
   }
 }
 async function exportedSave(name) {
+  const libraryTools = page.locator('#library-tools');
+  if (!await libraryTools.evaluate(element => element.open)) {
+    await page.locator('#library-tools > summary').click();
+  }
+  await expect(libraryTools).toHaveAttribute('open', '');
+  await expect(page.locator('#export-saves')).toBeVisible();
+  await expect(page.locator('#export-saves')).toBeEnabled();
   const downloadWait = page.waitForEvent('download');
   await page.locator('#export-saves').click();
   const download = await downloadWait;
@@ -199,8 +206,7 @@ try {
     'the saved campaign includes its opening relay briefing');
   await prepare(); await clickNative(220, 256); await screenshot('10-offline-load-list'); await clickNative(200, 92);
   await page.waitForTimeout(2500); // allow the native Load Game screen to restore the saved briefing
-  await screenshot('10a-offline-relay-briefing');
-  await clickNative(320, 334); // acknowledge the exact opening relay briefing before saving
+  await screenshot('10a-offline-restored-geoscape');
   await page.locator('#canvas').focus(); await page.keyboard.press('F5');
   await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
   const restored = await exportedSave('11-offline-restored-save');
