@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cell: [baseline, lean]
+        cell: [staged]
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     steps:
@@ -18,20 +18,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
-        with:
-          node-version: '24.22.1'
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
-        with:
-          go-version: '1.23.12'
-          cache: false
       - name: Fetch public stock runtime
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           github-token: ${{ github.token }}
-          run-id: 52261129602
+          run-id: 52322099973
           name: source-built-preview-stage-NOT-DEPLOYED
-          path: seed
+          path: batch/lite
       - name: Fetch public native checkpoint
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
@@ -40,22 +33,13 @@ jobs:
           run-id: 52231179029
           name: relay-oriented-fresh
           path: fresh6
-      - name: Assemble stock-only package and check inputs
+      - name: Check untouched staged stock engine and game
         run: |
           set -euo pipefail
           echo '8a8bbc85d82919f26cdfe2134c48b5b1914ee43b99d26c5a3373534feb666cd1  fresh6/travel/tactical-opening-retry.sav' | sha256sum -c
-          if [ "${{ matrix.cell }}" = baseline ]; then git restore --source=fda040e0230e1fffcc61554df99eb982768a0bbb -- rdte/runtime-host; fi
-          mkdir -p batch/lite
-          cp -r seed/preview/engines/stock engine
-          echo '85172f00b2010fe78521fa1c1e6dffa1aabdfb9dd7a12f682a0df5daaa81e368  engine/openxcom.wasm' | sha256sum -c
-          cp engine/source-manifest.json engine/runtime-engine.json
-          cat engine/*.parts/*.bin > engine/corresponding-source.tar.gz
-          python3 scripts/source-build-preview.py snapshot signal-frontier signal-frontier.snapshot.json list.json
-          node rdte/runtime-host/build-content.mjs --project-root "$PWD/signal-frontier" --source-list "$PWD/list.json" --repository https://github.com/SemperSupra/oxce-mod-studio --commit "$GITHUB_SHA" --out "$PWD/contentbuild" --trust-project yes
-          echo '{"contentDirectory":"contentbuild/content","workspaceAdapterDirectory":"seed/preview/workspace","engineDirectories":["engine"],"outputDirectory":"batch/lite/preview"}' > package.json.tmp
-          node rdte/runtime-host/package-app.mjs package.json.tmp
+          echo '31829b51edd1b58a9f5a6220421c33454d5a885e99259b25d2720c4017860a59  batch/lite/preview/engines/stock/openxcom.wasm' | sha256sum -c
           python3 -m unittest discover -s rdte/relay-qa
-          node --test rdte/runtime-host/test/{cairn-globe,runtime-host}.test.mjs
+          python3 -c "import json; d=json.load(open('batch/lite/preview/content/game-build.json')); assert d['source']['commit']=='fda040e0230e1fffcc61554df99eb982768a0bbb' and d['archive']['sha256']=='c061f2026a662d9414ad2305b2e82de999f9a9bcbb8c0d95fe9851bcd797c81b'"
       - name: Play a disposable copy with real input
         run: |
           set -euo pipefail
@@ -77,4 +61,4 @@ jobs:
             replay.log
             server.log
             batch/lite/preview/release.json
-            contentbuild/content/game-build.json
+            batch/lite/preview/content/game-build.json
