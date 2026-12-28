@@ -3,13 +3,15 @@ package main
 // X0 probe tests. Fixtures are the censused staged files themselves:
 // the PAL_BATTLESCAPE chunk of the staged PALETTES.DAT (full file
 // sha256 1908eefa095283e1845625a99943da90eeacc4b3c163f633fd9348e9496e4c5c,
-// chunk sha256 f3dbdc6d4323d8f2e2900b73920a1e97e8929a3d7fc2ba62264cd694f0068dc9)
+// chunk sha256 bbfd32dcab9c60d547adb1647b971db7796edb070f716a4eed07f283aea327e6)
 // and the staged SCANG.DAT (sha256 374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb).
 // Refreshing a fixture without updating the pins in xeno_probes.go fails
 // these tests loudly -- that is the drift alarm working, not a nuisance.
 
 import (
  "encoding/base64"
+ "os"
+ "path/filepath"
  "testing"
 )
 
@@ -179,4 +181,57 @@ func TestXenoScanGByteEncoding(t *testing.T) {
  if record[20] != 0x23 || record[21] != 0x01 {
   t.Fatalf("ScanG is not little-endian: bytes %d,%d", record[20], record[21])
  }
+}
+
+func runProbeCLIWithFiles(t *testing.T, chunk, scang []byte) error {
+ t.Helper()
+ dir := t.TempDir()
+ palettes := make([]byte, paletteChunkCount*paletteChunkStride)
+ copy(palettes[battlescapeChunkID*paletteChunkStride:], chunk)
+ palettesPath := filepath.Join(dir, "PALETTES.DAT")
+ scangPath := filepath.Join(dir, "SCANG.DAT")
+ if err := os.WriteFile(palettesPath, palettes, 0600); err != nil {
+  t.Fatal(err)
+ }
+ if err := os.WriteFile(scangPath, scang, 0600); err != nil {
+  t.Fatal(err)
+ }
+ return runXenoProbeCLI([]string{palettesPath, scangPath})
+}
+
+func TestXenoProbeCLIEnforcesPinnedPaletteAndBlankSCANG(t *testing.T) {
+ t.Run("accepts exact staged probe inputs", func(t *testing.T) {
+  if err := runProbeCLIWithFiles(t, stagedBattlescapeChunk(t), stagedSCANG(t)); err != nil {
+   t.Fatalf("exact staged inputs rejected: %v", err)
+  }
+ })
+
+ t.Run("rejects representative shade drift", func(t *testing.T) {
+  chunk := append([]byte(nil), stagedBattlescapeChunk(t)...)
+  at := (xenoVioletGroup*16 + 3) * 3
+  if chunk[at] != 34 {
+   t.Fatalf("representative red input changed: got %d, want 34", chunk[at])
+  }
+  chunk[at]++ // 34 -> 35 changes display RGB red 136 -> 140.
+  if err := runProbeCLIWithFiles(t, chunk, stagedSCANG(t)); err == nil {
+   t.Fatal("CLI accepted a changed representative within the broad tolerance")
+  }
+ })
+
+ t.Run("rejects mid-tone drift", func(t *testing.T) {
+  chunk := append([]byte(nil), stagedBattlescapeChunk(t)...)
+  at := (xenoVioletGroup*16 + 8) * 3
+  chunk[at]++
+  if err := runProbeCLIWithFiles(t, chunk, stagedSCANG(t)); err == nil {
+   t.Fatal("CLI accepted a changed pinned mid-tone")
+  }
+ })
+
+ t.Run("rejects nonblank one-frame SCANG", func(t *testing.T) {
+  scang := stagedSCANG(t)
+  scang[0] = 1
+  if err := runProbeCLIWithFiles(t, stagedBattlescapeChunk(t), scang); err == nil {
+   t.Fatal("CLI accepted nonblank SCANG while frame count stayed at one")
+  }
+ })
 }

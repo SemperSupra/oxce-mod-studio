@@ -181,7 +181,7 @@ func writeScanG(record []byte, index int) { binary.LittleEndian.PutUint16(record
 func readScanG(record []byte) int         { return int(binary.LittleEndian.Uint16(record[20:22])) }
 
 // runXenoProbeCLI measures real staged files and fails closed if the
-// measured violet group or distance disagrees with the pins above.
+// representative color/ramp or blank SCANG stub disagrees with the pins above.
 func runXenoProbeCLI(args []string) error {
  if len(args) != 2 || args[0] == "" || args[1] == "" {
   return errors.New("usage: room-fixture probe-xeno <PALETTES.DAT> <SCANG.DAT>")
@@ -206,6 +206,16 @@ func runXenoProbeCLI(args []string) error {
  if result.Group != xenoVioletGroup {
   return fmt.Errorf("measured violet group 0x%X disagrees with pin 0x%X", result.Group, xenoVioletGroup)
  }
+ if result.RepresentativeShade != 3 || result.Representative != xenoVioletRepresentative {
+  return fmt.Errorf("measured violet representative rgb(%d,%d,%d) shade %d disagrees with pin rgb(%d,%d,%d) shade 3",
+   result.Representative[0], result.Representative[1], result.Representative[2], result.RepresentativeShade,
+   xenoVioletRepresentative[0], xenoVioletRepresentative[1], xenoVioletRepresentative[2])
+ }
+ if result.MidTone != xenoVioletMidTone {
+  return fmt.Errorf("measured violet mid-tone rgb(%d,%d,%d) disagrees with pin rgb(%d,%d,%d)",
+   result.MidTone[0], result.MidTone[1], result.MidTone[2],
+   xenoVioletMidTone[0], xenoVioletMidTone[1], xenoVioletMidTone[2])
+ }
  if result.BestDistance > xenoVioletTolerance {
   return fmt.Errorf("measured violet distance %.2f exceeds tolerance %.0f", result.BestDistance, xenoVioletTolerance)
  }
@@ -222,6 +232,11 @@ func runXenoProbeCLI(args []string) error {
   xenoScanGPool, xenoScanGStructure, xenoScanGInterest, scanGFrameBacked(xenoScanGInterest, frames))
  if frames != xenoScanGCensusFrames {
   return fmt.Errorf("measured SCANG census %d frames disagrees with pin %d", frames, xenoScanGCensusFrames)
+ }
+ for i, value := range scang {
+  if value != 0 {
+   return fmt.Errorf("measured SCANG stub is not blank: byte %d is %d", i, value)
+  }
  }
  return nil
 }
