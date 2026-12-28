@@ -352,7 +352,10 @@ export function attachInteractions(canvas, globe, { motionOK = true, autoRotateD
     if (destroyed) return;
     const dt = lastStamp ? Math.min(0.1, (stamp - lastStamp) / 1000) : 0;
     lastStamp = stamp;
-    const hidden = typeof document !== 'undefined' && document.hidden === true;
+    // The intro remains mounted for return visits. Avoid software rasterization
+    // while the game or result screen covers the monitor.
+    const hidden = (typeof document !== 'undefined' && document.hidden === true) ||
+      Boolean(canvas.closest?.('[hidden]'));
     let painted = false;
     if (!hidden && cycleActive && dt > 0) {
       cycleElapsed += dt * 1000;

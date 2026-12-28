@@ -295,7 +295,9 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
       'HASH', 'Stored game settings digest mismatch');
   }
   return {
-    project, files: mounted.map(file => ({ ...file, bytes: file.bytes.slice() })), saves,
+    // verifyFiles already copied each byte array before measuring it.
+    // The mounted records belong to this launch and need no second copy.
+    project, files: mounted, saves,
     options, environment,
     args: ['-data', '/runtime/data/', '-user', '/runtime/user/', '-config', '/runtime/config/', '-master', project.runtime.activeMaster, ...(resumeSelection ? ['-continue'] : [])],
     receipt: { format: 'oxce-mod-studio/runtime-session/v0.1', runId, mode, projectId: project.id,
