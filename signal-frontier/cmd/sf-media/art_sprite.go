@@ -490,6 +490,20 @@ func artFrame(kind string, frame int) [spritePixels]byte {
 				}
 			}
 		}
+		// Side reflectors distinguish the helmet from deck shadows while
+		// leaving the dark central crown available to the stock selector.
+		neck := 16 + facingX[dir]/2
+		for _, sign := range []int{-1, 1} {
+			for y := 6; y <= 10; y++ {
+				for offset := 4; offset >= 3; offset-- {
+					i := y*spriteWidth + neck + sign*offset
+					if pixels[i] == 0x49 || pixels[i] == 0x45 {
+						pixels[i] = 0x40
+						break
+					}
+				}
+			}
+		}
 		// Alternate broad and split reflective tape on existing torso banks.
 		tape := []int{15, 16, 17}
 		if frame >= 267 {

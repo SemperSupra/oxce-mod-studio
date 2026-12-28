@@ -43,3 +43,30 @@ func TestRelaySelectionAndCollapse(t *testing.T) {
 		}
 	}
 }
+
+func TestRelayRimPreservesSelectorLane(t *testing.T) {
+	for _, bank := range []int{32, 267} {
+		for d := 0; d < 8; d++ {
+			f := artFrame("surveyor", bank+d)
+			neck := 16 + facingX[d]/2
+			sides := [2]int{}
+			for i, ink := range f {
+				if ink != 0x40 {
+					continue
+				}
+				x, y := i%spriteWidth-neck, i/spriteWidth
+				if abs(x) < 3 || abs(x) > 4 || y < 6 || y > 10 {
+					t.Fatalf("reflector outside guard at %d/%d", bank+d, i)
+				}
+				if x < 0 {
+					sides[0]++
+				} else {
+					sides[1]++
+				}
+			}
+			if sides[0] < 2 || sides[1] < 2 {
+				t.Fatalf("rim missing %d %v", bank+d, sides)
+			}
+		}
+	}
+}
