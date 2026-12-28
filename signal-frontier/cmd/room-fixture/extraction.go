@@ -4,14 +4,14 @@ package main
 // SFROOM 0..6. In particular, record 1 remains the original return floor even
 // in legacy rooms. New field tiles reuse its art, without its START_POINT.
 const (
-	fieldFloor    = 7
-	deckFloor     = 8
-	deckVariants  = 9
-	northPanel    = deckFloor + deckVariants
-	westPanel     = northPanel + 1
-	accessPanel   = westPanel + 1
-	startPad    = accessPanel + 1
-	roomRecords = startPad + 1
+	fieldFloor   = 7
+	deckFloor    = 8
+	deckVariants = 9
+	northPanel   = deckFloor + deckVariants
+	westPanel    = northPanel + 1
+	accessPanel  = westPanel + 1
+	startPad     = accessPanel + 1
+	roomRecords  = startPad + 1
 	// The access panel animates through four brightness steps. Step 2 is
 	// the panel's original sprite; the other steps are appended after
 	// every pre-existing frame so no existing sprite index ever moves.
@@ -131,6 +131,14 @@ func deckArt(t *roomTile, variant int) {
 			t.dot(x, y, c)
 		}
 	}
+	// Paired recessed studs clear of boots, amber pads and perimeter rails.
+	for _, point := range [][2]int{{10, 21}, {22, 25}} {
+		i := point[1]*roomW + point[0]
+		switch t[i] {
+		case 0xD7, 0xD8, 0x45:
+			t[i] = 0x25
+		}
+	}
 }
 
 // Stock projects a craft over the existing walls. The old sprites paint a
@@ -186,6 +194,13 @@ func relayPanelStep(t *roomTile, id int, step int) {
 				}
 			case h == 3:
 				ink = face + 1
+			}
+			// One interrupted status strip remains fixed as the window pulses.
+			if id == accessPanel && h == 7 && s >= 8 && s <= 12 && ink == 0xDB {
+				ink = 0xBD
+				if s == 8 || s == 9 || s == 12 {
+					ink = 0x34
+				}
 			}
 			t.dot(x, foot-h, ink)
 		}
