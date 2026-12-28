@@ -76,13 +76,12 @@ This is a **chapters I–IV development preview**, not a finished game.
   assistive-technology/human acceptance. The release record
   (`preview/release.json`) states the exact qualification; trust it over any
   summary, including this one. That record is written at packaging time, so
-  its `browserExecution: NOT_RUN` predates the workflow's Chromium replay,
-  whose evidence is the run's `source-build-evidence` artifact.
-
-  The replay evidence for the current release is the [workflow run linked
-  here](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/51264582720);
-  release.json predates the replay step and its browserExecution field is
-  superseded by that run.
+  its packaging-time `browserExecution` value can predate the workflow's
+  Chromium replay, whose evidence is the run's `source-build-evidence`
+  artifact. The current exact-main source build and replay are recorded in
+  [run 52337968619](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52337968619).
+  Its Pages promotion and live-byte readback are recorded in
+  [run 52344554851](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52344554851).
 
 <details>
 <summary>Exact build pins</summary>
@@ -91,7 +90,7 @@ This is a **chapters I–IV development preview**, not a finished game.
 |---|---|
 | Stock OXCE 8.6.5 | `668880bb756852f0734cfe92e438e400080a2f4d` (MeridianOXC/OpenXcom) |
 | ModLab overlay | `e9b79d6ebb76f1a14425f841736ffc874bd13baa` (SemperSupra/OpenXcom, six files) |
-| Signal Frontier snapshot | `signal-frontier/` in this repository (116 files, hash-pinned in `signal-frontier.snapshot.json`); staged ZIP SHA-256 `460434c7914e406dbae9e47d94b85233fd668b242e347f559abb9714239cecc2`, 135 files |
+| Signal Frontier snapshot | `signal-frontier/` in this repository, hash-pinned in `signal-frontier.snapshot.json`; the deployed snapshot and archive pins are recorded in the [live release metadata](https://sempersupra.github.io/oxce-mod-studio/preview/release.json) |
 | WASM adapter / runtime host | in this repository at `rdte/browser-runtime/` and `rdte/runtime-host/`; SDL and Emscripten inputs pinned by SHA in the build scripts |
 
 </details>
@@ -106,10 +105,11 @@ snapshot staged by its own generators
 (`scripts/qualify-signal-frontier-source.py` in the snapshot — needs Go,
 Python 3, Node; no network for the game build itself), and the runtime host
 packaging, with fail-closed hash verification at each step. Deleting every
-Actions artifact loses nothing needed to rebuild. Deployment is a manual
-dispatch of that workflow from `main` with `deploy=true`, followed by live
-readback probes against the exact deployed bytes; pull-request and push runs
-cannot deploy.
+Actions artifact loses nothing needed to rebuild. A successful `main` push
+build triggers the separate **Promote verified OXCE preview** workflow, which
+checks the exact staged bytes, deploys to Pages, and verifies the live bytes.
+A manual dispatch from `main` with `deploy=true` is also supported. Pull
+request builds cannot deploy.
 
 </details>
 
