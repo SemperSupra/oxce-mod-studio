@@ -175,7 +175,7 @@ jobs:
         run: |
           set -euo pipefail
           export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOWORK=off GOENV=off GOFLAGS=''
-          mkdir -p "$RUNNER_TEMP/native-game-stage" "$RUNNER_TEMP/wasm/evidence"
+          mkdir -p "$RUNNER_TEMP/wasm/evidence"
           set +e
           python3 signal-frontier/scripts/qualify-signal-frontier-source.py \
             --out "$RUNNER_TEMP/native-game-stage" \
