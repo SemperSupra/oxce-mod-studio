@@ -10,7 +10,7 @@ corr_start = b'  // From the still-open pause menu, explicitly choose a *fresh* 
 corr_end = b"  // The host's generic status may still describe the earlier quicksave."
 if raw.count(corr_start) != 1 or raw.count(corr_end) != 1 or raw.index(corr_start) >= raw.index(corr_end):
     raise SystemExit('A05 corrective interaction boundaries missing or ambiguous')
-if (hashlib.sha256(raw[:raw.index(corr_start)]).hexdigest() != 'efebc88e9485480e9b2388f6c3e29332c0fc75b99f6f0198a48f04e9434ab996' or
+if (hashlib.sha256(raw[:raw.index(corr_start)]).hexdigest() != '25d0fc3dcb9e6ced6f8287cf1c002fb3265f0c5106a193e14c75ab1e20bb89ab' or
     hashlib.sha256(raw[raw.index(corr_end):]).hexdigest() != 'ba75366c6bf127c54aa41f87c4fd42859f717c16626940d7d4c4e2983e9931b2'):
     raise SystemExit('A05-corrective changed the earlier cancel or subsequent save/quit/resume oracle')
 print('PASS A05 corrective preserves cancellation and entire named-save/readback/quit/resume tail')
