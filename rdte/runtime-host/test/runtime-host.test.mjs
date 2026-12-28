@@ -40,6 +40,27 @@ async function fixture() {
   return { snapshot, build, pipelineReceipt, stagedFiles, engine, engineFiles,
     saveId: 'campaign-one', runId: 'run-one', mode: 'play', allowDiagnostic: true, wasmBinary };
 }
+async function profileFixture() {
+  const input = await fixture();
+  const profileProject = structuredClone(project);
+  profileProject.runtime.content.mappings.push({ from: 'user/mods/sf-profile-research', to: 'user/mods/sf-profile-research' });
+  profileProject.runtime.strategicProfiles = [
+    { id: 'baseline', overlayMod: null },
+    { id: 'research-subsurface', overlayMod: 'sf-profile-research' },
+    { id: 'orbital', overlayMod: 'sf-profile-orbital' },
+  ];
+  const descriptor = await file('modstudio.project.json', profileProject);
+  input.snapshot.files[0] = descriptor;
+  input.snapshot.treeSha256 = await fileTreeHash(input.snapshot.files);
+  input.build.source.treeSha256 = input.snapshot.treeSha256;
+  input.build.projectSha256 = descriptor.sha256;
+  input.stagedFiles.push(
+    await file('user/mods/sf-profile-research/metadata.yml', 'id: sf-profile-research'),
+    await file('user/mods/sf-profile-research/Ruleset/30-strategy.rul', 'events: []'),
+  );
+  input.build.contentTreeSha256 = await fileTreeHash(input.stagedFiles);
+  return input;
+}
 const hasCode = code => error => error.code === code;
 
 test('a staged artifact is bound to the exact source and generated content is retained', async () => {
@@ -50,6 +71,35 @@ test('a staged artifact is bound to the exact source and generated content is re
   assert.equal(prepared.receipt.nativeGameplay, 'NOT_QUALIFIED_BY_LAUNCHER');
   input.stagedFiles[0].bytes.fill(0);
   assert.equal(new TextDecoder().decode(prepared.files.find(f => f.path.endsWith('palette.dat')).bytes), 'authored');
+});
+
+test('strategic profile selection binds exactly one overlay and an isolated campaign namespace', async () => {
+  const baseline = await prepareRuntime(await profileFixture());
+  assert.equal(baseline.receipt.profileId, 'baseline');
+  assert.equal(baseline.receipt.profileOverlaySha256, null);
+  assert.equal(baseline.receipt.saveNamespace, 'fixture');
+  assert.doesNotMatch(new TextDecoder().decode(baseline.options), /sf-profile-(?:research|orbital)/);
+
+  const researchInput = await profileFixture();
+  const research = await prepareRuntime({ ...researchInput, profileId: 'research-subsurface' });
+  const options = new TextDecoder().decode(research.options);
+  assert.match(options, /- id: fixture\n    active: true/);
+  assert.match(options, /- id: sf-profile-research\n    active: true/);
+  assert.doesNotMatch(options, /sf-profile-orbital/);
+  assert.equal(research.receipt.profileId, 'research-subsurface');
+  assert.equal(research.receipt.saveNamespace, 'fixture.research-subsurface');
+  const overlay = research.files.filter(entry => entry.path.startsWith('user/mods/sf-profile-research/'));
+  assert.equal(research.receipt.profileOverlaySha256, await fileTreeHash(overlay));
+});
+
+test('strategic profiles reject an unknown selection and an incomplete selected overlay', async () => {
+  const unknown = await profileFixture();
+  await assert.rejects(prepareRuntime({ ...unknown, profileId: 'unlisted' }), hasCode('PROFILE'));
+
+  const missing = await profileFixture();
+  missing.stagedFiles = missing.stagedFiles.filter(entry => entry.path !== 'user/mods/sf-profile-research/metadata.yml');
+  missing.build.contentTreeSha256 = await fileTreeHash(missing.stagedFiles);
+  await assert.rejects(prepareRuntime({ ...missing, profileId: 'research-subsurface' }), hasCode('PROFILE'));
 });
 
 test('unbuilt edits cannot launch an old generated artifact', async () => {
