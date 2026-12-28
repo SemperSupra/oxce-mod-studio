@@ -732,6 +732,7 @@ try {
   assert.deepEqual(errors, []); observations.result = 'PASS';
 } catch (error) {
   observations.result = 'FAIL'; observations.error = String(error); process.exitCode = 1;
+  console.error('Rebuilt-stage Chromium replay failed:', error?.stack ?? String(error));
 } finally {
   observations.pageErrors = errors;
   if (page && !page.isClosed()) {
