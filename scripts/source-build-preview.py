@@ -2,8 +2,8 @@
 """Fail-closed checks, receipt and readback plan for the source-built preview.
 
 This script never deploys and grants no authority. The content pins below are
-the owner-approved 116-file Signal Frontier chapters I-IV snapshot in
-signal-frontier/ (license pending; see signal-frontier.snapshot.json). A newer
+the isolated 136-file Signal Frontier source and profile prototype in
+signal-frontier/ (license boundary documented in signal-frontier.snapshot.json). A newer
 game snapshot is an owner-gated promotion that must update these pins in the
 same reviewed change, not slip past them.
 """
@@ -12,12 +12,12 @@ import json
 import sys
 from pathlib import Path
 
-GAME_SOURCE_FILES = 116
-GAME_BUILD_FILES = 135
-GAME_ARCHIVE_SHA256 = "164e0f1a22df57b39e4e6163629887dbbdf2fdc109ada91d7e0d4abca6110187"
-GAME_ARCHIVE_SIZE = 12341465
-GAME_SOURCE_TREE_SHA256 = "5a58fd50d0c822892d5f90245ee2eac3fc3f0531b5fe6475d49959c1edaad905"
-GAME_CONTENT_TREE_SHA256 = "6f0ab6309d6dcaff7d432eea51d9741b54529499fa0fdd8875452195d35a3c61"
+GAME_SOURCE_FILES = 136
+GAME_BUILD_FILES = 155
+GAME_ARCHIVE_SHA256 = "383d62d118c0e367d09772443fa4ee907321a56765f5222f9b7ef7ecc2377e1c"
+GAME_ARCHIVE_SIZE = 12354271
+GAME_SOURCE_TREE_SHA256 = "0d7a6023d1570558deb64f6c749f503241061432a250786c1df55a708ac5274e"
+GAME_CONTENT_TREE_SHA256 = "07bf30b6db377b486a8e487c5072bcf6ab86c3d23b23e03797427d3f7065cbfe"
 GAME_GATE = "PASS_RUNTIME_UNVERIFIED"
 STOCK_COMMIT = "668880bb756852f0734cfe92e438e400080a2f4d"
 MODLAB_COMMIT = "e9b79d6ebb76f1a14425f841736ffc874bd13baa"
@@ -155,7 +155,7 @@ def receipt(content, dist, stage, output, expected_commit):
             "modlab": {"repository": "SemperSupra/OpenXcom", "commit": MODLAB_COMMIT},
             "game": {"repository": "SemperSupra/oxce-mod-studio", "commit": expected_commit,
                      "path": "signal-frontier", "treeSha256": GAME_SOURCE_TREE_SHA256,
-                     "note": "chapters I-IV development preview snapshot; license pending"},
+                     "note": "chapters I-IV and strategic-profile development prototype; see snapshot licenseNotice"},
         },
         "content": {
             "sourceFiles": len(snapshot["files"]),
