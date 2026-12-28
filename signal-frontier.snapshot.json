@@ -556,8 +556,8 @@
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/12-interfaces.rul",
-      "size": 29729,
-      "sha256": "7e12509e84a907facbfb323c6d8c8dc9c8eaa9306d03ccba43406efc213ee005"
+      "size": 29724,
+      "sha256": "fe7f660dc7901bf67727230493b7d96d96a237149d44c9c8c1319be7580e3e49"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/20-personnel.rul",
@@ -591,16 +591,16 @@
     }
   ],
   "fileCount": 117,
-  "bytes": 519362,
-  "treeSha256": "ae1911072c87cc53960f614b2670354abadf937f89954446d3d4dd3aa5156044",
+  "bytes": 519357,
+  "treeSha256": "2288cca64ba4ae8aa7dcef33e0ad3608cd99f67372df0f72be3e88aa61fe5f5d",
   "expectedBuild": {
     "buildFiles": 135,
-    "archiveSha256": "c061f2026a662d9414ad2305b2e82de999f9a9bcbb8c0d95fe9851bcd797c81b",
-    "archiveSize": 12341447,
-    "contentTreeSha256": "7ac80be0ffc68dc84a82646cf61d7e7fb35de9833539ae4dc54b0fc8762ab0a6",
+    "archiveSha256": "fcc01e5131a85697ae42f97e00734450d8342a42c554f72ed28b033099063e91",
+    "archiveSize": 12341442,
+    "contentTreeSha256": "984e61ff7083a901a492b747aaa6cab421a4f9c1868a1203385faf110e16bd51",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },
-  "rewriteNote": "Studio #207 over 433b3a0b. Two visual generators, English labels and one additional readability test. Existing map and campaign bindings retained.",
+  "rewriteNote": "Isolated stock debrief contrast study over #207 fda040e0. Only heading, text and list indices differ from the parent. Existing map and campaign bindings retained.",
   "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 117-file snapshot; the build ignores $schema."
 }
