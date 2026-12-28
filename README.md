@@ -91,7 +91,7 @@ This is a **chapters I–IV development preview**, not a finished game.
 |---|---|
 | Stock OXCE 8.6.5 | `668880bb756852f0734cfe92e438e400080a2f4d` (MeridianOXC/OpenXcom) |
 | ModLab overlay | `e9b79d6ebb76f1a14425f841736ffc874bd13baa` (SemperSupra/OpenXcom, six files) |
-| Signal Frontier snapshot | `signal-frontier/` in this repository (116 files, hash-pinned in `signal-frontier.snapshot.json`); staged ZIP SHA-256 `93b4d881c88a80796768895a65a92b8930fe1b67049fa7f7da0a7f8d5e984dae`, 135 files |
+| Signal Frontier snapshot | `signal-frontier/` in this repository (116 files, hash-pinned in `signal-frontier.snapshot.json`); staged ZIP SHA-256 `460434c7914e406dbae9e47d94b85233fd668b242e347f559abb9714239cecc2`, 135 files |
 | WASM adapter / runtime host | in this repository at `rdte/browser-runtime/` and `rdte/runtime-host/`; SDL and Emscripten inputs pinned by SHA in the build scripts |
 
 </details>

@@ -18,7 +18,7 @@ a separate owner-gated step.
 | ModLab overlay | SemperSupra/OpenXcom `e9b79d6ebb76f1a14425f841736ffc874bd13baa`, exactly six files, each Git-blob asserted by `overlay-modlab.py` |
 | Runtime host + staging | `rdte/runtime-host/`, `rdte/pages-preview/{stage,probe,transform}.py` in this repo (from `71d5d207aa9e3486e62dc98fba3d8e23b27a1bbe`) |
 | Workspace adapter | `rdte/studio-git-transport/src/{index,indexeddb}.mjs` (blobs `6ad61a5d…`, `17210edb…`, from `0c83a0d199aeb46c89c832f983ee1c57a054e15a`) |
-| Game content | `signal-frontier/` in this repo — the owner-approved 116-file chapters I–IV snapshot (see its recorded code/content licensing notice), hash-pinned in `signal-frontier.snapshot.json` (tree `794ed622...92e8d`) and verified file-for-file before building. No token enters the build. |
+| Game content | `signal-frontier/` in this repo — the owner-approved 116-file chapters I–IV snapshot (see its recorded code/content licensing notice), hash-pinned in `signal-frontier.snapshot.json` (tree `e6a6fd84...32369`) and verified file-for-file before building. No token enters the build. |
 
 The ModLab re-pin is the one deliberate change from the shipped R8 bytes: the
 R8 overlay came from a studio snapshot whose `src/main.cpp` differs from the
@@ -30,8 +30,8 @@ therefore rebuilt, not copied.
 
 1. Runtime-host/service-worker unit contracts and staging boundary controls.
 2. The game snapshot rebuilds to the pinned candidate exactly: 116 source
-   files, 135 build files, archive SHA-256 `93b4d881...4dae` (12,338,951 B),
-   content tree `5dbf475b...c634`, pipeline exit 0, mission source gate
+   files, 135 build files, archive SHA-256 `460434c7...cecc2` (12,338,906 B),
+   content tree `b64f1f92...60c1d`, pipeline exit 0, mission source gate
    `PASS_RUNTIME_UNVERIFIED`, packaged without diagnostic opt-in. The receipt
    also cross-joins content and engine identities into the staged inventory.
 3. Both engines compile from source (stock + canonical ModLab), each with a
