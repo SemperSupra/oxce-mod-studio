@@ -1,5 +1,6 @@
 // Public, non-deploying browser qualification against the real compiled engine.
 import { createServer } from 'node:http';
+import { localDriverRequest } from './local-driver-http.mjs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
@@ -205,6 +206,13 @@ async function iosDriver(url) {
   simctl('getenv', sim, 'HOME');
   simctl('spawn', sim, '/usr/bin/true');
   console.log('Simulator guest process verified');
+  // Build outside the WebDriver session request. Cold hosted runners can take
+  // several minutes to compile WebDriverAgent.
+  const wdaProject = resolve(process.env.APPIUM_HOME, 'node_modules/appium-xcuitest-driver/node_modules/appium-webdriveragent/WebDriverAgent.xcodeproj');
+  const derivedData = resolve(process.env.APPIUM_HOME, 'wda-derived-data');
+  execFileSync('xcodebuild', ['-project', wdaProject, '-scheme', 'WebDriverAgentRunner',
+    '-sdk', 'iphonesimulator', '-destination', 'id=' + sim, '-derivedDataPath', derivedData,
+    'CODE_SIGNING_ALLOWED=NO', 'build-for-testing'], { stdio: 'inherit', timeout: 1200000 });
   appium = spawn(process.env.APPIUM_BIN, ['--address','127.0.0.1','--port','4723','--log-level','info'], { stdio:['ignore','pipe','pipe'] });
   for (const stream of [appium.stdout, appium.stderr]) stream.on('data', data => {
     const line = data.toString(); appiumLog = (appiumLog + line).slice(-16000);
@@ -213,19 +221,7 @@ async function iosDriver(url) {
   appium.on('error', error => { appiumLog += ' Spawn error: ' + error.message; });
   appium.on('exit', (code, signal) => { appiumLog += ' Exit: ' + code + ' ' + signal; });
   const endpoint = 'http://127.0.0.1:4723';
-  async function request(method, path, body) {
-    let response;
-    try {
-      response = await fetch(endpoint + path, { method, headers: { 'Content-Type':'application/json' },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(900000) });
-    } catch (error) {
-      throw Error('Appium ' + method + ' ' + path.split('/').slice(0, 2).join('/') + ': ' +
-        error.message + (error.cause ? ' · ' + String(error.cause.message ?? error.cause).slice(0, 300) : ''));
-    }
-    const data = await response.json();
-    if (!response.ok || data.value?.error) throw Error(data.value?.message?.slice(0, 800) ?? 'WebDriver HTTP ' + response.status);
-    return data.value;
-  }
+  const request = (method, path, body) => localDriverRequest(4723, method, path, body);
   await until(async () => { const r = await fetch(endpoint + '/status'); return r.ok; }, 'Appium startup', 180000);
   const session = await request('POST','/session',{ capabilities: { alwaysMatch: {
     platformName:'iOS', browserName:'Safari', 'appium:automationName':'XCUITest',
