@@ -17,7 +17,7 @@ game=json.loads((stage/"content/game-build.json").read_text())
 assert game["archive"]["sha256"]=="c061f2026a662d9414ad2305b2e82de999f9a9bcbb8c0d95fe9851bcd797c81b"
 assert game["source"]["commit"]==os.environ["EXPECTED_SOURCE"]
 wasm=sha((stage/"engines/stock/openxcom.wasm").read_bytes())
-if os.environ["EXPECTED_SOURCE"].startswith("fda040e0"):assert wasm=="31829b51edd1b58a9f5a6220421c33454d5a885e99259b25d2720c4017860a59"
+assert wasm=={"fda040e0230e1fffcc61554df99eb982768a0bbb":"31829b51edd1b58a9f5a6220421c33454d5a885e99259b25d2720c4017860a59","b49a9bee8640bdbc7baca4de70cbf72758f04c9a":"b8430b447a80a964d11527f86a0141b50d50bfea4a57882ced0b893db0441685"}[os.environ["EXPECTED_SOURCE"]]
 out=Path("evidence");out.mkdir()
 server=ThreadingHTTPServer(("127.0.0.1",18841),partial(SimpleHTTPRequestHandler,directory="stage"))
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -56,6 +56,8 @@ try:
     if craft["status"]=="STR_READY" and craft["speed"]==0 and all(dest[k]==craft[k] for k in ("lat","lon")):break
     p.wait_for_timeout(2500)
    else:raise AssertionError("Craft not ready at recorded destination")
+   for soldier in y["soldiers"]:
+    if "craft" in soldier:assert all(soldier["craft"][k]==craft[k] for k in ("type","id","lat","lon"))
    (out/"new.sav").write_bytes(q)
    (out/"receipt.json").write_text(json.dumps({"source":game["source"],"archive":game["archive"],"wasm":wasm,"input":sha(raw),"output":sha(q),"score":z["missionStatistics"][0]["score"],"roster":roster(y),"samples":3,"craft":craft["status"],"rows":[[k,h] for k,h,v in rows],"browser":b.version},indent=2))
    p.locator("#canvas").screenshot(path=str(out/"return.png"))
