@@ -266,8 +266,8 @@
     },
     {
       "path": "cmd/sf-media/art_sprite.go",
-      "size": 13996,
-      "sha256": "02c036c782e086af37fc8d113ae5a0fe257ec4b4ef09dc6573e7b35733fa499b"
+      "size": 14427,
+      "sha256": "1ebf610a987b171ff2821fdc6d80d1a63a0d5fd00acda469df7c8097390946e8"
     },
     {
       "path": "cmd/sf-media/equipment_panel_test.go",
@@ -376,8 +376,8 @@
     },
     {
       "path": "cmd/sf-media/relay_readability_test.go",
-      "size": 1013,
-      "sha256": "f43223aa3e75ab43df8f9d1d66887012ed593aab4261bc11fd04cd6869e5ffe4"
+      "size": 1627,
+      "sha256": "c9072defb9516aa2831fbd7d7e4ba6565b065afe62da575711fc5ec9b02fd547"
     },
     {
       "path": "cmd/sf-media/shared_encoder_test.go",
@@ -556,8 +556,8 @@
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/12-interfaces.rul",
-      "size": 29729,
-      "sha256": "7e12509e84a907facbfb323c6d8c8dc9c8eaa9306d03ccba43406efc213ee005"
+      "size": 29718,
+      "sha256": "43ae444039ec31477b00514b80996ee079a1da47227c0237778e8d5b8d87160a"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/20-personnel.rul",
@@ -591,16 +591,16 @@
     }
   ],
   "fileCount": 117,
-  "bytes": 519362,
-  "treeSha256": "ae1911072c87cc53960f614b2670354abadf937f89954446d3d4dd3aa5156044",
+  "bytes": 520396,
+  "treeSha256": "99f27fcdcb70937b9413858d9a6cf4552f10e93d1d35937299e37a1a25c3d566",
   "expectedBuild": {
     "buildFiles": 135,
-    "archiveSha256": "c061f2026a662d9414ad2305b2e82de999f9a9bcbb8c0d95fe9851bcd797c81b",
-    "archiveSize": 12341447,
-    "contentTreeSha256": "7ac80be0ffc68dc84a82646cf61d7e7fb35de9833539ae4dc54b0fc8762ab0a6",
+    "archiveSha256": "da7fce2d2c0d51c3b06a9caad1848a344055b44d97da67e26d2fac0402c8f49e",
+    "archiveSize": 12341436,
+    "contentTreeSha256": "df32dc05d9be99aff3673de34a05fc8e5de6f78e93f99ba3397b71d63c7a17e0",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },
-  "rewriteNote": "Studio #207 over 433b3a0b. Two visual generators, English labels and one additional readability test. Existing map and campaign bindings retained.",
+  "rewriteNote": "Combined independent stock visual studies over published #207. No engine, save schema, mission, economy, or item binding change. Candidate only pending exact rebuild and independent review.",
   "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 117-file snapshot; the build ignores $schema."
 }

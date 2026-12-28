@@ -300,11 +300,11 @@ interfaces:
   - id: window
     color: 133
   - id: text
-    color: 15
-    color2: 138
+    color: 1
+    color2: 7
   - id: button
     color: 133
-    color2: 15
+    color2: 1
 - type: UFOInfo
   backgroundImage: BACK15.SCR
   elements:
@@ -700,12 +700,12 @@ interfaces:
   - id: window
     color: 239
   - id: heading
-    color: 48
+    color: 7
   - id: text
-    color: 15
+    color: 1
   - id: list
-    color: 239
-    color2: 48
+    color: 1
+    color2: 7
     custom: 254
   - id: totals
     color: 133
@@ -1291,9 +1291,9 @@ interfaces:
     color: 239
   - id: button
     color: 133
-    color2: 15
+    color2: 1
   - id: text
-    color: 15
+    color: 1
 - type: stats
   elements:
   - id: numMaxHealth
