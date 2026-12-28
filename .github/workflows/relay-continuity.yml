@@ -1,0 +1,81 @@
+name: Relay stock continuity experiment
+on:
+  push:
+    branches: ['rdte/relay-combined-browser-1229']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  continuity:
+    strategy:
+      fail-fast: false
+      matrix:
+        cell: [combined]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24.22.1'
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Fetch public stock runtime
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52322099973
+          name: source-built-preview-stage-NOT-DEPLOYED
+          path: seed
+      - name: Fetch public native checkpoint
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          repository: SemperSupra/oxce-mods
+          run-id: 52231179029
+          name: relay-oriented-fresh
+          path: fresh6
+      - name: Assemble stock-only package and check inputs
+        run: |
+          set -euo pipefail
+          echo '8a8bbc85d82919f26cdfe2134c48b5b1914ee43b99d26c5a3373534feb666cd1  fresh6/travel/tactical-opening-retry.sav' | sha256sum -c
+          mkdir -p batch/lite
+          cp -r seed/preview/engines/stock engine
+          echo '31829b51edd1b58a9f5a6220421c33454d5a885e99259b25d2720c4017860a59  engine/openxcom.wasm' | sha256sum -c
+          cp engine/source-manifest.json engine/runtime-engine.json
+          cat engine/*.parts/*.bin > engine/corresponding-source.tar.gz
+          python3 scripts/source-build-preview.py snapshot signal-frontier signal-frontier.snapshot.json list.json
+          node rdte/runtime-host/build-content.mjs --project-root "$PWD/signal-frontier" --source-list "$PWD/list.json" --repository https://github.com/SemperSupra/oxce-mod-studio --commit "$GITHUB_SHA" --out "$PWD/contentbuild" --trust-project yes
+          echo '{"contentDirectory":"contentbuild/content","workspaceAdapterDirectory":"seed/preview/workspace","engineDirectories":["engine"],"outputDirectory":"batch/lite/preview"}' > package.json.tmp
+          python3 -c "import json; d=json.load(open('contentbuild/content/game-build.json')); assert d['archive']['sha256']=='da7fce2d2c0d51c3b06a9caad1848a344055b44d97da67e26d2fac0402c8f49e'"
+          node rdte/runtime-host/package-app.mjs package.json.tmp
+          python3 -m unittest discover -s rdte/relay-qa
+          node --test rdte/runtime-host/test/{cairn-globe,runtime-host}.test.mjs
+      - name: Play a disposable copy with real input
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr
+          python3 -m venv "$RUNNER_TEMP/relay"
+          source "$RUNNER_TEMP/relay/bin/activate"
+          pip install playwright==1.56.0 PyYAML==6.0.3
+          python -m playwright install --with-deps chromium
+          python -u rdte/relay-qa/play.py > replay.log 2> server.log
+          python rdte/relay-qa/compare.py
+          echo '828882590ba70851c65e004bba3e395b0a3c0c89c93c9cb80d5fe6dd523675f1  rdte/relay-qa/Landing/new.sav' | sha256sum -c
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: continuity-${{ matrix.cell }}
+          retention-days: 7
+          path: |
+            rdte/relay-qa/Landing/
+            replay.log
+            server.log
+            batch/lite/preview/release.json
+            contentbuild/content/game-build.json
