@@ -110,6 +110,14 @@ test('stored settings must activate the selected profile overlay only', async ()
   assert.deepEqual(prepared.options, input.preferencesFile.bytes);
   assert.equal(prepared.receipt.profileId, 'research-subsurface');
 
+  const nativeOrder = await profileFixture();
+  nativeOrder.preferencesFile = await file('options.cfg',
+    'mods:\n  - active: true\n    id: fixture\n  - active: false\n    id: sf-profile-orbital\n' +
+    '  - active: true\n    id: sf-profile-research\noptions:\n  soundVolume: 17\n');
+  const nativeOrderPrepared = await prepareRuntime({ ...nativeOrder, profileId: 'research-subsurface' });
+  assert.deepEqual(nativeOrderPrepared.options, nativeOrder.preferencesFile.bytes);
+  assert.equal(nativeOrderPrepared.receipt.profileId, 'research-subsurface');
+
   const mismatched = await profileFixture();
   mismatched.preferencesFile = await file('options.cfg',
     'mods:\n  - id: fixture\n    active: true\n  - id: sf-profile-orbital\n    active: true\noptions:\n  soundVolume: 17\n');

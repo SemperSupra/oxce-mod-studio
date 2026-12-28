@@ -72,16 +72,22 @@ function activeModIdsFromOptions(bytes) {
     requireValue(!mods.has(current.id), 'PROFILE', 'Stored settings repeat a mod selection');
     mods.set(current.id, current.active); current = null;
   };
+  const assign = (name, value) => {
+    if (name === 'id') {
+      requireValue(current.id === undefined, 'PROFILE', 'Stored settings repeat a mod id');
+      current.id = yamlScalar(value, 'PROFILE', 'Stored mod id');
+    } else if (name === 'active') {
+      requireValue(current.active === undefined, 'PROFILE', 'Stored settings repeat a mod activation field');
+      requireValue(value === 'true' || value === 'false', 'PROFILE', 'Stored mod activation is invalid');
+      current.active = value === 'true';
+    }
+  };
   for (const line of rows) {
-    const item = /^  - id:\s*(.+)$/u.exec(line);
-    if (item) { finish(); current = { id: yamlScalar(item[1], 'PROFILE', 'Stored mod id') }; continue; }
+    const item = /^  - ([a-zA-Z][a-zA-Z0-9_-]*):\s*(.*?)\s*$/u.exec(line);
+    if (item) { finish(); current = {}; assign(item[1], item[2]); continue; }
     const field = /^    ([a-zA-Z][a-zA-Z0-9_-]*):\s*(.*?)\s*$/u.exec(line);
     requireValue(!!field && current, 'PROFILE', 'Stored settings contain an unsupported mod list');
-    if (field[1] === 'active') {
-      requireValue(current.active === undefined, 'PROFILE', 'Stored settings repeat a mod activation field');
-      requireValue(field[2] === 'true' || field[2] === 'false', 'PROFILE', 'Stored mod activation is invalid');
-      current.active = field[2] === 'true';
-    }
+    assign(field[1], field[2]);
   }
   finish();
   return [...mods].filter(([, active]) => active).map(([id]) => id).sort();
