@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: '24.22.1'
@@ -64,7 +64,7 @@ jobs:
           source "$RUNNER_TEMP/relay/bin/activate"
           pip install playwright==1.56.0 PyYAML==6.0.3
           python -m playwright install --with-deps chromium
-          python -u rdte/relay-qa/play.py > replay.log 2> server.log
+          python -u rdte/relay-qa/play.py > replay.log 2> server.log || { tail -30 replay.log; tail -12 server.log; exit 1; }
           echo '828882590ba70851c65e004bba3e395b0a3c0c89c93c9cb80d5fe6dd523675f1  rdte/relay-qa/Landing/new.sav' | sha256sum -c
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
