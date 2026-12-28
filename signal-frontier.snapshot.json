@@ -116,8 +116,8 @@
     },
     {
       "path": "cmd/room-fixture/extraction.go",
-      "size": 6187,
-      "sha256": "23b9128915dedf8a6807edc78323a9eaaf75f49e36062f38ed65a6c1b29a1aca"
+      "size": 6629,
+      "sha256": "f9a70176b998bc0c6d9480c8723f1f8538e8c5e127141619e9757defc142a90b"
     },
     {
       "path": "cmd/room-fixture/extraction_test.go",
@@ -266,8 +266,8 @@
     },
     {
       "path": "cmd/sf-media/art_sprite.go",
-      "size": 13197,
-      "sha256": "96c0d96bdf54cfc8d828fcfa8a9225925ef903fa09566ebae770fcb5a561f842"
+      "size": 13996,
+      "sha256": "02c036c782e086af37fc8d113ae5a0fe257ec4b4ef09dc6573e7b35733fa499b"
     },
     {
       "path": "cmd/sf-media/equipment_panel_test.go",
@@ -375,6 +375,11 @@
       "sha256": "44faf2d51ca831e088d9a5c0b8b4e66b14e96a054e93ecc4f3263c0423447714"
     },
     {
+      "path": "cmd/sf-media/relay_readability_test.go",
+      "size": 1013,
+      "sha256": "f43223aa3e75ab43df8f9d1d66887012ed593aab4261bc11fd04cd6869e5ffe4"
+    },
+    {
       "path": "cmd/sf-media/shared_encoder_test.go",
       "size": 1318,
       "sha256": "e6e08f35670bf2061d1239f17f9cd5191aebd701f90fededc83939c97752acd1"
@@ -461,8 +466,8 @@
     },
     {
       "path": "user/mods/signal-frontier/Language/en-US.yml",
-      "size": 48426,
-      "sha256": "e5f61b91ea60736179af2f328a9be9d97f326af5c184d1026f8ab1f10c5c1ada"
+      "size": 48408,
+      "sha256": "dd5a8c97335be9324b22f58575da83978931151d47957e162e71cc678d4b6afd"
     },
     {
       "path": "user/mods/signal-frontier/Resources/BulletSprites/BulletSprites.png",
@@ -585,17 +590,17 @@
       "sha256": "656cf7670f9b4f0bb50daf705c387e6e07e087c5b37e89d1f4047a637a7d3d8c"
     }
   ],
-  "fileCount": 116,
-  "bytes": 517126,
-  "treeSha256": "f9651e78802694dbd722cfa0fd7aca93d64eebd6659067000fb4e84388d14c12",
+  "fileCount": 117,
+  "bytes": 519362,
+  "treeSha256": "ae1911072c87cc53960f614b2670354abadf937f89954446d3d4dd3aa5156044",
   "expectedBuild": {
     "buildFiles": 135,
-    "archiveSha256": "82994570a49f73c44dd060abf4eeff0037dbc1de370532ee66ce2bf13525cfae",
-    "archiveSize": 12341465,
-    "contentTreeSha256": "db5880766c9e4bc689ebd64df66264a94832d8c803fb479123b4e1f25a40f9e6",
+    "archiveSha256": "c061f2026a662d9414ad2305b2e82de999f9a9bcbb8c0d95fe9851bcd797c81b",
+    "archiveSize": 12341447,
+    "contentTreeSha256": "7ac80be0ffc68dc84a82646cf61d7e7fb35de9833539ae4dc54b0fc8762ab0a6",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },
-  "rewriteNote": "Derived from Studio 065debd6. Relay Outpost changes the terrain and probe generators and the English briefing. The other 113 source files match that snapshot.",
-  "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 116-file snapshot; the build ignores $schema."
+  "rewriteNote": "Studio #207 over 433b3a0b. Two visual generators, English labels and one additional readability test. Existing map and campaign bindings retained.",
+  "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 117-file snapshot; the build ignores $schema."
 }

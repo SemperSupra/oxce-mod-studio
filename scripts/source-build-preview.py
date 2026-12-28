@@ -2,7 +2,7 @@
 """Fail-closed checks, receipt and readback plan for the source-built preview.
 
 This script never deploys and grants no authority. The content pins below are
-the owner-approved 116-file Signal Frontier chapters I-IV snapshot in
+the owner-approved 117-file Signal Frontier chapters I-IV snapshot in
 signal-frontier/ (see signal-frontier.snapshot.json for the code/content license notice). A newer
 game snapshot is an owner-gated promotion that must update these pins in the
 same reviewed change, not slip past them.
@@ -12,12 +12,12 @@ import json
 import sys
 from pathlib import Path
 
-GAME_SOURCE_FILES = 116
+GAME_SOURCE_FILES = 117
 GAME_BUILD_FILES = 135
-GAME_ARCHIVE_SHA256 = "82994570a49f73c44dd060abf4eeff0037dbc1de370532ee66ce2bf13525cfae"
-GAME_ARCHIVE_SIZE = 12341465
-GAME_SOURCE_TREE_SHA256 = "f9651e78802694dbd722cfa0fd7aca93d64eebd6659067000fb4e84388d14c12"
-GAME_CONTENT_TREE_SHA256 = "db5880766c9e4bc689ebd64df66264a94832d8c803fb479123b4e1f25a40f9e6"
+GAME_ARCHIVE_SHA256 = "c061f2026a662d9414ad2305b2e82de999f9a9bcbb8c0d95fe9851bcd797c81b"
+GAME_ARCHIVE_SIZE = 12341447
+GAME_SOURCE_TREE_SHA256 = "ae1911072c87cc53960f614b2670354abadf937f89954446d3d4dd3aa5156044"
+GAME_CONTENT_TREE_SHA256 = "7ac80be0ffc68dc84a82646cf61d7e7fb35de9833539ae4dc54b0fc8762ab0a6"
 GAME_GATE = "PASS_RUNTIME_UNVERIFIED"
 STOCK_COMMIT = "668880bb756852f0734cfe92e438e400080a2f4d"
 MODLAB_COMMIT = "e9b79d6ebb76f1a14425f841736ffc874bd13baa"
