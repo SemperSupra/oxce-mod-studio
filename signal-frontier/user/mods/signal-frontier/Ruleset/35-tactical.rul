@@ -39,6 +39,7 @@ alienDeployments:
   - &sfRelay
     type: STR_SF_RELAY
     terrains: [SF_RELAY]
+    duration: [72, 72]
     width: 20
     length: 20
     height: 1
