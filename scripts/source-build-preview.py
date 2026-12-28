@@ -2,8 +2,9 @@
 """Fail-closed checks, receipt and readback plan for the source-built preview.
 
 This script never deploys and grants no authority. The content pins below are
-the owner-approved 116-file Signal Frontier chapters I-IV snapshot in
-signal-frontier/ (license pending; see signal-frontier.snapshot.json). A newer
+the Signal Frontier chapters I-IV snapshot in
+signal-frontier/ (license boundary documented in
+signal-frontier.snapshot.json). A newer
 game snapshot is an owner-gated promotion that must update these pins in the
 same reviewed change, not slip past them.
 """
@@ -155,7 +156,7 @@ def receipt(content, dist, stage, output, expected_commit):
             "modlab": {"repository": "SemperSupra/OpenXcom", "commit": MODLAB_COMMIT},
             "game": {"repository": "SemperSupra/oxce-mod-studio", "commit": expected_commit,
                      "path": "signal-frontier", "treeSha256": GAME_SOURCE_TREE_SHA256,
-                     "note": "chapters I-IV development preview snapshot; license pending"},
+                     "note": "chapters I-IV development preview snapshot; see snapshot licenseNotice"},
         },
         "content": {
             "sourceFiles": len(snapshot["files"]),

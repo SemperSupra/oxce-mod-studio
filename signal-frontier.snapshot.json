@@ -607,5 +607,5 @@
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },
   "rewriteNote": "Five files (go.mod and four cmd/sf-media Go files) differ from the development source only by rewriting the Go module path to github.com/SemperSupra/oxce-mod-studio/signal-frontier; the other 113 files are byte-unchanged. The tree and archive hashes above bind this snapshot.",
-  "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 116-file snapshot; the build ignores $schema."
+  "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 118-file snapshot; the build ignores $schema."
 }
