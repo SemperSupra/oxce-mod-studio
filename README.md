@@ -65,7 +65,9 @@ backup.
 
 ## Scope — read this first
 
-This is a **chapters I–IV development preview**, not a finished game.
+This is a **chapters I–IV development preview**, not a finished game. The
+current tester offering is the browser preview only; the Studio desktop app
+and VSCode/VSIX experience are not included or qualified in this deployment.
 
 - The game source pipeline passes its mission source gate
   (`PASS_RUNTIME_UNVERIFIED`). The build workflow replays the strategic path
