@@ -170,6 +170,12 @@ func roomArtFrame(id int) roomTile {
 	case 0: // intentionally transparent MCD0
 	case 1:
 		roomFloor(&tile)
+		// Suppress flecks only on open ground. Keep wall and cover bases intact.
+		for i, c := range tile {
+			if c == 0x84 || c == 0x89 {
+				tile[i] = 0x86
+			}
+		}
 	case 2:
 		roomWall(&tile, true, false)
 	case 3:
@@ -191,6 +197,17 @@ func roomArtFrame(id int) roomTile {
 			relayPanel(&tile, id+1)
 		} else if id >= deckFloor-1 && id < northPanel-1 {
 			deckArt(&tile, id-(deckFloor-1))
+			// Interrupt the cyan perimeter with paired ivory paint marks.
+			if id >= 8 && id <= 15 {
+				for i, pixel := range tile {
+					x, y := i%roomW, i/roomW
+					side := y == 20 || y == 21 || (y >= 24 && y <= 26)
+					cap := y >= 17 && y <= 29 && (x == 11 || x == 12 || x == 19 || x == 20)
+					if pixel == 0x21 && (side || cap) {
+						tile[i] = 0x10
+					}
+				}
+			}
 		}
 	}
 	return tile
