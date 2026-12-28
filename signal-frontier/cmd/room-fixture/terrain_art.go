@@ -170,6 +170,12 @@ func roomArtFrame(id int) roomTile {
 	case 0: // intentionally transparent MCD0
 	case 1:
 		roomFloor(&tile)
+		// Suppress flecks only on open ground. Keep wall and cover bases intact.
+		for i, c := range tile {
+			if c == 0x84 || c == 0x89 {
+				tile[i] = 0x86
+			}
+		}
 	case 2:
 		roomWall(&tile, true, false)
 	case 3:
@@ -191,6 +197,14 @@ func roomArtFrame(id int) roomTile {
 			relayPanel(&tile, id+1)
 		} else if id >= deckFloor-1 && id < northPanel-1 {
 			deckArt(&tile, id-(deckFloor-1))
+			// Paint only the recessed seam. Both continuous rail stripes still
+			// identify every eligible edge, including the corner tiles.
+			for i, pixel := range tile {
+				y := i / roomW
+				if pixel == 0xBD && (y == 20 || y == 21 || y == 25 || y == 26) {
+					tile[i] = 0x10
+				}
+			}
 		}
 	}
 	return tile

@@ -444,7 +444,29 @@ func artFrame(kind string, frame int) [spritePixels]byte {
 		return [spritePixels]byte{} // reserved frame slots are transparent
 	}
 	if kind == "probe" {
-		return probePart(part, dir, phase)
+		pixels := probePart(part, dir, phase)
+		if part == 0 {
+			// Both torso banks use the same aerial and sensor at every facing.
+			for i, c := range pixels {
+				if c == spriteCyan {
+					pixels[i] = spriteRed
+				}
+			}
+			for _, sign := range []int{-1, 1} {
+				for y := 6; y < 14; y++ {
+					x := 16 + sign*(8-(y-6)/2)
+					pixels[y*spriteWidth+x] = spriteViolet
+					if y < 8 {
+						pixels[y*spriteWidth+x] = spriteIvory
+					}
+					pixels[y*spriteWidth+x-sign] = spriteOutline
+				}
+			}
+			for _, offset := range []int{0, -1, 1, -spriteWidth, spriteWidth} {
+				pixels[16*spriteWidth+16+offset] = 0x10
+			}
+		}
+		return pixels
 	}
 	return surveyPart(part, dir, phase)
 }
