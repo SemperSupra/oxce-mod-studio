@@ -37,6 +37,76 @@ function repository(value) {
     'IDENTITY', 'Repository identity must be an HTTPS URL without credentials');
   return url.href.replace(/\/$/, '');
 }
+function yamlScalar(value, code, label) {
+  const raw = value.trim();
+  let parsed = raw;
+  if (raw.startsWith("'") && raw.endsWith("'")) parsed = raw.slice(1, -1).replace(/''/g, "'");
+  else if (raw.startsWith('"') && raw.endsWith('"')) {
+    try { parsed = JSON.parse(raw); } catch { throw new RuntimeInputError(code, `${label} is malformed`); }
+  } else requireValue(!/[#\[\]{}&,*!|>'"%@`]/u.test(raw), code, `${label} uses unsupported YAML syntax`);
+  requireValue(typeof parsed === 'string' && parsed.length > 0 && !/[\r\n\u0000-\u001f]/u.test(parsed),
+    code, `${label} is malformed`);
+  return parsed;
+}
+function yamlSectionLines(text, key, code, label) {
+  const rows = text.split(/\r?\n/), starts = [];
+  for (let i = 0; i < rows.length; i++) if (rows[i] === `${key}:`) starts.push(i);
+  requireValue(starts.length === 1, code, `${label} must contain exactly one ${key} list`);
+  const values = [];
+  for (let i = starts[0] + 1; i < rows.length; i++) {
+    const line = rows[i];
+    if (line === '---' || (/^[^\s#]/u.test(line))) break;
+    if (!line.trim() || /^\s+#/u.test(line)) continue;
+    values.push(line);
+  }
+  return values;
+}
+function activeModIdsFromOptions(bytes) {
+  const text = decoder.decode(bytes);
+  const rows = yamlSectionLines(text, 'mods', 'PROFILE', 'Stored settings');
+  const mods = new Map(); let current = null;
+  const finish = () => {
+    if (!current) return;
+    requireValue(current.id && typeof current.active === 'boolean', 'PROFILE',
+      'Stored settings contain an incomplete mod selection');
+    requireValue(!mods.has(current.id), 'PROFILE', 'Stored settings repeat a mod selection');
+    mods.set(current.id, current.active); current = null;
+  };
+  for (const line of rows) {
+    const item = /^  - id:\s*(.+)$/u.exec(line);
+    if (item) { finish(); current = { id: yamlScalar(item[1], 'PROFILE', 'Stored mod id') }; continue; }
+    const field = /^    ([a-zA-Z][a-zA-Z0-9_-]*):\s*(.*?)\s*$/u.exec(line);
+    requireValue(!!field && current, 'PROFILE', 'Stored settings contain an unsupported mod list');
+    if (field[1] === 'active') {
+      requireValue(current.active === undefined, 'PROFILE', 'Stored settings repeat a mod activation field');
+      requireValue(field[2] === 'true' || field[2] === 'false', 'PROFILE', 'Stored mod activation is invalid');
+      current.active = field[2] === 'true';
+    }
+  }
+  finish();
+  return [...mods].filter(([, active]) => active).map(([id]) => id).sort();
+}
+function modIdsFromSave(bytes) {
+  const text = decoder.decode(bytes);
+  const firstDocument = text.split(/^---\s*$/mu, 1)[0];
+  const rows = yamlSectionLines(firstDocument, 'mods', 'SAVE', 'Selected save');
+  const ids = [];
+  for (const line of rows) {
+    const item = /^  -\s+(.+?)\s*$/u.exec(line);
+    requireValue(!!item, 'SAVE', 'Selected save contains an unsupported mod list');
+    const name = yamlScalar(item[1], 'SAVE', 'Saved mod id');
+    const id = name.split(' ver: ', 1)[0];
+    requireValue(ID.test(id), 'SAVE', 'Selected save contains an invalid mod id');
+    ids.push(id);
+  }
+  requireValue(new Set(ids).size === ids.length, 'SAVE', 'Selected save repeats a mod id');
+  return ids.sort();
+}
+function requireProfileModSet(actual, expected, code, label) {
+  const normalized = [...expected].sort();
+  requireValue(actual.length === normalized.length && actual.every((id, i) => id === normalized[i]),
+    code, `${label} does not match the selected campaign posture`);
+}
 export async function sha256(bytes) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), x => x.toString(16).padStart(2, '0')).join('');
 }
@@ -294,6 +364,10 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
       saves[0].path === resumeSelection.path && saves[0].sha256 === resumeSelection.sha256,
       'SAVE', 'Resume requires exactly the selected verified save in an isolated campaign');
   }
+  const profileScoped = Array.isArray(project.runtime.strategicProfiles) && project.runtime.strategicProfiles.length > 1;
+  const expectedMods = [project.runtime.activeMaster, ...(profile.overlayMod ? [profile.overlayMod] : [])];
+  if (profileScoped && resumeSelection !== null)
+    requireProfileModSet(modIdsFromSave(saves[0].bytes), expectedMods, 'SAVE', 'Selected save');
   requireValue(mounted.some(file => file.path === `user/mods/${project.runtime.activeMaster}/metadata.yml`),
     'PROJECT', 'The staged active master metadata is missing');
   const profileFiles = profile.overlayMod
@@ -318,6 +392,7 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
     requireValue(options.length > 0 && options.length <= 1024 * 1024, 'PREFERENCES', 'Game settings exceed their byte budget');
     requireValue(HASH.test(preferencesFile.sha256) && await sha256(options) === preferencesFile.sha256,
       'HASH', 'Stored game settings digest mismatch');
+    if (profileScoped) requireProfileModSet(activeModIdsFromOptions(options), expectedMods, 'PROFILE', 'Stored settings');
   }
   return {
     project, files: mounted.map(file => ({ ...file, bytes: file.bytes.slice() })), saves,

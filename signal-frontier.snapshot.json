@@ -426,8 +426,8 @@
     },
     {
       "path": "modstudio.project.json",
-      "size": 5534,
-      "sha256": "7d74c72e6756da8e58eae3e4f66e8e0ab90d44eab718105651b148a756ec2e60"
+      "size": 5538,
+      "sha256": "cc2457569bde60dce46043cca6dd3bff11a5f17a506a642dbc88705f4b04236e"
     },
     {
       "path": "pkg/oxceasset/pck.go",
@@ -686,8 +686,8 @@
     }
   ],
   "fileCount": 136,
-  "bytes": 530165,
-  "treeSha256": "0d7a6023d1570558deb64f6c749f503241061432a250786c1df55a708ac5274e",
+  "bytes": 530169,
+  "treeSha256": "34767e097a503e1f139fb1a17059e0fd36ff711d5c678eec1af0a6a05e947608",
   "expectedBuild": {
     "buildFiles": 155,
     "archiveSha256": "383d62d118c0e367d09772443fa4ee907321a56765f5222f9b7ef7ecc2377e1c",

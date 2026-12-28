@@ -91,7 +91,7 @@
         "summary": "Favor quiet analysis and a smaller sample team over immediate field response.",
         "startingAssets": "Two surveyors, five scientists, one engineer, and six survey shells at the same base.",
         "followOn": "Relay completion opens a second-signal investigation lead.",
-        "tradeoff": "Two fewer opening field specialists and fewer survey shells than the standard start.",
+        "tradeoff": "Two fewer opening field specialists, balanced by six survey shells for passive sampling.",
         "overlayMod": "sf-profile-undersea"
       },
       {

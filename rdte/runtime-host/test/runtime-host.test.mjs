@@ -102,6 +102,42 @@ test('strategic profiles reject an unknown selection and an incomplete selected 
   await assert.rejects(prepareRuntime({ ...missing, profileId: 'research-subsurface' }), hasCode('PROFILE'));
 });
 
+test('stored settings must activate the selected profile overlay only', async () => {
+  const input = await profileFixture();
+  const researchOptions = 'mods:\n  - id: fixture\n    active: true\n  - id: sf-profile-research\n    active: true\noptions:\n  soundVolume: 17\n';
+  input.preferencesFile = await file('options.cfg', researchOptions);
+  const prepared = await prepareRuntime({ ...input, profileId: 'research-subsurface' });
+  assert.deepEqual(prepared.options, input.preferencesFile.bytes);
+  assert.equal(prepared.receipt.profileId, 'research-subsurface');
+
+  const mismatched = await profileFixture();
+  mismatched.preferencesFile = await file('options.cfg',
+    'mods:\n  - id: fixture\n    active: true\n  - id: sf-profile-orbital\n    active: true\noptions:\n  soundVolume: 17\n');
+  await assert.rejects(prepareRuntime({ ...mismatched, profileId: 'research-subsurface' }), hasCode('PROFILE'));
+
+  const extraActive = await profileFixture();
+  extraActive.preferencesFile = await file('options.cfg',
+    'mods:\n  - id: fixture\n    active: true\n  - id: sf-profile-research\n    active: true\n  - id: unrelated\n    active: true\noptions:\n');
+  await assert.rejects(prepareRuntime({ ...extraActive, profileId: 'research-subsurface' }), hasCode('PROFILE'));
+});
+
+test('resume requires a native save header whose master and overlay match the selected profile', async () => {
+  const input = await profileFixture();
+  const baselineSave = await file('baseline.asav', 'mods:\n  - fixture ver: 0.1.0\n---\nformat: 1\n');
+  const researchSave = await file('research.asav',
+    'mods:\n  - fixture ver: 0.1.0\n  - sf-profile-research ver: 0.1.0\n---\nformat: 1\n');
+  const resumeSelection = save => ({ path: save.path, sha256: save.sha256 });
+  const resumed = await prepareRuntime({ ...input, profileId: 'research-subsurface', saveFiles: [researchSave],
+    resumeSelection: resumeSelection(researchSave) });
+  assert.equal(resumed.receipt.profileId, 'research-subsurface');
+  assert.equal(resumed.args.at(-1), '-continue');
+  await assert.rejects(prepareRuntime({ ...input, profileId: 'research-subsurface', saveFiles: [baselineSave],
+    resumeSelection: resumeSelection(baselineSave) }), hasCode('SAVE'));
+  const malformed = await file('malformed.asav', 'name: no-mod-list\n---\nformat: 1\n');
+  await assert.rejects(prepareRuntime({ ...input, profileId: 'research-subsurface', saveFiles: [malformed],
+    resumeSelection: resumeSelection(malformed) }), hasCode('SAVE'));
+});
+
 test('unbuilt edits cannot launch an old generated artifact', async () => {
   const input = await fixture();
   input.snapshot.files[1] = await file(input.snapshot.files[1].path, 'placeholder: changed');
