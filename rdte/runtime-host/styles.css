@@ -155,3 +155,5 @@ body[data-game-active="true"] .monitor-led{background:#5ce68a;box-shadow:0 0 7px
 .library .tool-card p{max-width:none}
 .library>p{margin:14px 0 0}
 @media(max-width:650px){.library-grid{grid-template-columns:1fr}.cycle-actions{margin-left:0}.topbar .connection{margin-left:0}}
+/* Keep the monitor effect on the cover. Give stock text and indicators a clear canvas. */
+body[data-game-active="true"] .monitor-scanlines{display:none}
