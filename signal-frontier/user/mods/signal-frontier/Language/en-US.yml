@@ -471,7 +471,7 @@ en-US:
   STR_TERROR_SITE: "SIGNAL ANOMALY"
   STR_ALIENS_TERRORISE: "SIGNAL ANOMALY DETECTED"
   STR_UFO_: "CONTACT-{0}"
-  STR_SF_RELAY_BRIEFING: "The clinic lost a beat on every graft monitor when the relay went silent. The probes are still active.{NEWLINE}{NEWLINE}Secure the site for a relay sample. If you miss it, run a passive survey at base.{NEWLINE}{NEWLINE}Return to any blue deck tile. Carry unconscious crew. Choose ABORT to check the active count."
+  STR_SF_RELAY_BRIEFING: "Every graft monitor at the clinic skipped a beat. Then the relay went silent. Probes are active.{NEWLINE}{NEWLINE}Recover a disabled or destroyed probe for a sample. No sample? Run a passive survey at base.{NEWLINE}{NEWLINE}Return to any blue deck tile. Carry unconscious crew. Choose ABORT to check the count."
   STR_XCOM: "SIGNAL SERVICE"
   STR_PSIONIC_SKILL_SHORT: "PSI"
   STR_PSIONIC_STRENGTH_SHORT: "STR"

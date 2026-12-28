@@ -3,7 +3,7 @@
 
 This script never deploys and grants no authority. The content pins below are
 the owner-approved 116-file Signal Frontier chapters I-IV snapshot in
-signal-frontier/ (license pending; see signal-frontier.snapshot.json). A newer
+signal-frontier/ (see signal-frontier.snapshot.json for the code/content license notice). A newer
 game snapshot is an owner-gated promotion that must update these pins in the
 same reviewed change, not slip past them.
 """
@@ -14,10 +14,10 @@ from pathlib import Path
 
 GAME_SOURCE_FILES = 116
 GAME_BUILD_FILES = 135
-GAME_ARCHIVE_SHA256 = "164e0f1a22df57b39e4e6163629887dbbdf2fdc109ada91d7e0d4abca6110187"
+GAME_ARCHIVE_SHA256 = "82994570a49f73c44dd060abf4eeff0037dbc1de370532ee66ce2bf13525cfae"
 GAME_ARCHIVE_SIZE = 12341465
-GAME_SOURCE_TREE_SHA256 = "5a58fd50d0c822892d5f90245ee2eac3fc3f0531b5fe6475d49959c1edaad905"
-GAME_CONTENT_TREE_SHA256 = "6f0ab6309d6dcaff7d432eea51d9741b54529499fa0fdd8875452195d35a3c61"
+GAME_SOURCE_TREE_SHA256 = "f9651e78802694dbd722cfa0fd7aca93d64eebd6659067000fb4e84388d14c12"
+GAME_CONTENT_TREE_SHA256 = "db5880766c9e4bc689ebd64df66264a94832d8c803fb479123b4e1f25a40f9e6"
 GAME_GATE = "PASS_RUNTIME_UNVERIFIED"
 STOCK_COMMIT = "668880bb756852f0734cfe92e438e400080a2f4d"
 MODLAB_COMMIT = "e9b79d6ebb76f1a14425f841736ffc874bd13baa"
@@ -155,7 +155,7 @@ def receipt(content, dist, stage, output, expected_commit):
             "modlab": {"repository": "SemperSupra/OpenXcom", "commit": MODLAB_COMMIT},
             "game": {"repository": "SemperSupra/oxce-mod-studio", "commit": expected_commit,
                      "path": "signal-frontier", "treeSha256": GAME_SOURCE_TREE_SHA256,
-                     "note": "chapters I-IV development preview snapshot; license pending"},
+                     "note": "chapters I-IV development preview snapshot; see snapshot licenseNotice"},
         },
         "content": {
             "sourceFiles": len(snapshot["files"]),

@@ -2,6 +2,7 @@
  * Assemble only measured engine/content/adapter artifacts into a static PWA.
  */
 import { createCedarDelivery } from './cedar-delivery.mjs';
+import { adapterFiles, hostFiles } from './package-shell.mjs';
 import { readFile, writeFile, mkdir, realpath, lstat, readdir } from 'node:fs/promises';
 import { resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -109,11 +110,11 @@ for (const directory of config.engineDirectories) {
   engines.push({ id: raw.variant, manifest });
 }
 const adapter = [];
-for (const name of ['index.mjs', 'indexeddb.mjs']) {
+for (const name of adapterFiles) {
   const bytes = await safeRead(workspaceDir, name);
   adapter.push(await emit(`workspace/${name}`, bytes));
 }
-for (const name of ['index.html', 'app.mjs', 'local-build.mjs', 'styles.css', 'icon.svg', 'cairn-hero.png', 'cairn-globe.mjs', 'cairn-data.json', 'cairn-intro.mjs', 'manifest.webmanifest', 'runtime-host.mjs', 'studio-launch-contract.mjs', 'touch-text-input.mjs', 'host-feedback.mjs', 'stale-shell.mjs', 'portable-project.html', 'portable-project-ui.mjs', 'portable-project.mjs', 'portable-files.mjs', 'performance-trace.mjs', 'cedar-core.mjs', 'cedar-delivery.mjs']) {
+for (const name of hostFiles) {
   await emit(name, await safeRead(sourceDir, name));
 }
 let studio;

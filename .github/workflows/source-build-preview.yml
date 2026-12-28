@@ -79,6 +79,8 @@ jobs:
         run: |
           set -euo pipefail
           node --test rdte/runtime-host/test/runtime-host.test.mjs rdte/runtime-host/test/preview_reliability.test.mjs rdte/runtime-host/host-feedback.test.mjs rdte/runtime-host/test/touch-text-input.test.mjs rdte/runtime-host/test/local-build.test.mjs rdte/runtime-host/test/cairn-globe.test.mjs rdte/runtime-host/test/cairn-intro.test.mjs rdte/runtime-host/test/stale-shell.test.mjs
+          node --experimental-vm-modules --test rdte/runtime-host/test/check-package-shell.mjs
+          node --test rdte/runtime-host/test/runtime-host.test.mjs rdte/runtime-host/test/preview_reliability.test.mjs rdte/runtime-host/host-feedback.test.mjs rdte/runtime-host/test/touch-text-input.test.mjs rdte/runtime-host/test/local-build.test.mjs
           python3 rdte/pages-preview/probe.py
           python3 scripts/test-preview-promotion.py
           python3 scripts/source-build-preview.py adapter rdte/studio-git-transport/src
@@ -167,6 +169,23 @@ jobs:
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           path: ${{ runner.temp }}/pages-stage
+      - name: Prepare exact-source real game and save smoke
+        env:
+          CONTENT_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOWORK=off GOENV=off GOFLAGS=''
+          mkdir -p "$RUNNER_TEMP/wasm/evidence"
+          set +e
+          python3 signal-frontier/scripts/qualify-signal-frontier-source.py \
+            --out "$RUNNER_TEMP/native-game-stage" \
+            > "$RUNNER_TEMP/wasm/evidence/game-source-build.log" 2>&1
+          rc=$?
+          set -e
+          test "$rc" = 0 || test "$rc" = 3
+          python3 rdte/browser-runtime/stage-smoke.py \
+            "$RUNNER_TEMP/wasm" "$RUNNER_TEMP/native-game-stage" "$CONTENT_COMMIT"
+          cp rdte/browser-runtime/engine-smoke.html "$RUNNER_TEMP/wasm/dist/"
       - name: Chromium replay of the rebuilt stage (stock campaign + ModLab validation)
         env:
           PWA_DIRECTORY: ${{ runner.temp }}/pages-stage/preview
@@ -179,6 +198,20 @@ jobs:
           npx playwright install --with-deps chromium
           python3 rdte/pages-preview/transform.py rdte/runtime-host/test/browser-app.mjs
           node rdte/runtime-host/test/browser-pages-path-generated.mjs
+          mkdir -p "$RUNNER_TEMP/wasm/evidence/gameplay-stock" "$RUNNER_TEMP/wasm/evidence/gameplay-modlab"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory "$RUNNER_TEMP/wasm/dist" \
+            > "$RUNNER_TEMP/wasm/evidence/gameplay-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/engine-smoke.html >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/engine-smoke.html >/dev/null
+          EVIDENCE_DIR="$RUNNER_TEMP/wasm/evidence/gameplay-stock" \
+            ENGINE_VARIANT=stock node rdte/browser-runtime/browser-engine.mjs
+          EVIDENCE_DIR="$RUNNER_TEMP/wasm/evidence/gameplay-modlab" \
+            ENGINE_VARIANT=modlab node rdte/browser-runtime/browser-engine.mjs
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
