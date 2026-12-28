@@ -176,13 +176,13 @@
     },
     {
       "path": "cmd/room-fixture/xeno_probes.go",
-      "size": 9737,
-      "sha256": "066b1ff0b75cd518daf4655f088a0061d95c695b265edad963a277abd57b9c11"
+      "size": 10567,
+      "sha256": "b6ec61684d56f175deb20994ceaf3b1dc32a938ceab24c4d230e7c2473957387"
     },
     {
       "path": "cmd/room-fixture/xeno_probes_test.go",
-      "size": 8014,
-      "sha256": "4b5308fc13e78e557a03f49624f01f0ecb7d983948e719c8b521d88cb5045b53"
+      "size": 9948,
+      "sha256": "b3d4ba55376a64a9e5f7ce3db19c0ce85f44294a8968373be2d57d71067647db"
     },
     {
       "path": "cmd/sf-base-loft/main.go",
@@ -596,8 +596,8 @@
     }
   ],
   "fileCount": 118,
-  "bytes": 533980,
-  "treeSha256": "8b2b18d49c2eb35941d85d4d1e0fb2d9989d995e57c1a1be9add93f4c90e53a4",
+  "bytes": 536744,
+  "treeSha256": "018b65c43018fc45312b1e98d6f66b8c4c98ff3738069ed38971bb4a8b5bdd56",
   "expectedBuild": {
     "buildFiles": 135,
     "archiveSha256": "164e0f1a22df57b39e4e6163629887dbbdf2fdc109ada91d7e0d4abca6110187",
