@@ -114,6 +114,27 @@ try {
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await installAudioCapture(page);
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  // The profile chooser teaches the opening trade space progressively: a
+  // one-line summary is visible first, with concrete effects behind disclosure.
+  const profile = page.locator('#strategic-profile'), profileDetails = page.locator('#profile-details');
+  await expect(profile).toBeVisible(); await expect(profile).toBeEnabled();
+  await expect(profile).toHaveValue('baseline');
+  await expect(profileDetails).not.toHaveAttribute('open');
+  await expect(page.locator('#profile-summary')).toContainText('current balanced opening');
+  await screenshot('00-profile-collapsed');
+  await profile.selectOption('research-subsurface');
+  await expect(page.locator('#profile-summary')).toContainText('analysis and sample work');
+  await profileDetails.locator('summary').click();
+  await expect(profileDetails).toHaveAttribute('open', '');
+  await expect(page.locator('#profile-starting-assets')).toContainText('Two surveyors');
+  await expect(page.locator('#profile-follow-on')).toContainText('subsurface methods review');
+  await expect(page.locator('#profile-tradeoff')).toContainText('Two fewer opening field specialists');
+  await screenshot('00-profile-expanded');
+  await profile.selectOption('baseline');
+  await profileDetails.locator('summary').click();
+  await expect(profileDetails).not.toHaveAttribute('open');
+  observations.strategicProfileDisclosure = { baselineDefault: true, oneLineSummary: true,
+    expandedStartFollowOnTradeoff: true, returnedToBaseline: true };
   // Workshop UI measurements, distinct from native game qualification.
   const targets = {};
   for (const [label, viewport] of [
