@@ -214,13 +214,15 @@ async function iosDriver(url) {
   appium.on('error', error => { appiumLog += ' Spawn error: ' + error.message; });
   appium.on('exit', (code, signal) => { appiumLog += ' Exit: ' + code + ' ' + signal; });
   const endpoint = 'http://127.0.0.1:4723';
+  const diagnosticPath = path => path === '/session' ? path :
+    path.replace(/^\/session\/[^/]+/, '/session/<id>');
   async function request(method, path, body) {
     let response;
     try {
       response = await requestJSON(endpoint + path, { method, headers: { 'Content-Type':'application/json' },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }), timeoutMs: 900000 });
     } catch (error) {
-      throw Error('Appium ' + method + ' ' + path.split('/').slice(0, 2).join('/') + ': ' +
+      throw Error('Appium ' + method + ' ' + diagnosticPath(path) + ': ' +
         error.message + (error.cause ? ' · ' + String(error.cause.message ?? error.cause).slice(0, 300) : ''));
     }
     const data = response.data;

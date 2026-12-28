@@ -23,6 +23,21 @@ test('bounds a stalled local Appium-style response', async () => {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
-    await assert.rejects(requestJSON(`http://127.0.0.1:${server.address().port}/session`, { timeoutMs: 30 }), /HTTP response idle for 30ms/);
+    await assert.rejects(requestJSON(`http://127.0.0.1:${server.address().port}/session`, { timeoutMs: 100, idleTimeoutMs: 30 }), /HTTP response idle for 30ms/);
+  } finally { server.closeAllConnections(); server.close(); await once(server, 'close'); }
+});
+
+test('enforces an absolute deadline while response chunks keep arriving', async () => {
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.write('{"value":');
+    const timer = setInterval(() => response.write('1'), 10);
+    response.on('close', () => clearInterval(timer));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    await assert.rejects(requestJSON(`http://127.0.0.1:${server.address().port}/session`, { timeoutMs: 65, idleTimeoutMs: 25 }),
+      /HTTP request timed out after 65ms/);
   } finally { server.closeAllConnections(); server.close(); await once(server, 'close'); }
 });
