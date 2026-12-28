@@ -266,8 +266,8 @@
     },
     {
       "path": "cmd/sf-media/art_sprite.go",
-      "size": 13996,
-      "sha256": "02c036c782e086af37fc8d113ae5a0fe257ec4b4ef09dc6573e7b35733fa499b"
+      "size": 14427,
+      "sha256": "1ebf610a987b171ff2821fdc6d80d1a63a0d5fd00acda469df7c8097390946e8"
     },
     {
       "path": "cmd/sf-media/equipment_panel_test.go",
@@ -376,8 +376,8 @@
     },
     {
       "path": "cmd/sf-media/relay_readability_test.go",
-      "size": 1013,
-      "sha256": "f43223aa3e75ab43df8f9d1d66887012ed593aab4261bc11fd04cd6869e5ffe4"
+      "size": 1627,
+      "sha256": "c9072defb9516aa2831fbd7d7e4ba6565b065afe62da575711fc5ec9b02fd547"
     },
     {
       "path": "cmd/sf-media/shared_encoder_test.go",
@@ -591,16 +591,16 @@
     }
   ],
   "fileCount": 117,
-  "bytes": 519362,
-  "treeSha256": "ae1911072c87cc53960f614b2670354abadf937f89954446d3d4dd3aa5156044",
+  "bytes": 520407,
+  "treeSha256": "99cdfbed3c5cdfa82082bab20730f57ede77887b43e0a3b4213743ef84b2a5e4",
   "expectedBuild": {
     "buildFiles": 135,
-    "archiveSha256": "c061f2026a662d9414ad2305b2e82de999f9a9bcbb8c0d95fe9851bcd797c81b",
+    "archiveSha256": "c3cce4904d4ec57ee665bf465fd2ebc08791eed6dd2ed59c3ed4a309e67c4c0e",
     "archiveSize": 12341447,
-    "contentTreeSha256": "7ac80be0ffc68dc84a82646cf61d7e7fb35de9833539ae4dc54b0fc8762ab0a6",
+    "contentTreeSha256": "5e24012d622dcdd041841648dedd6af548e41415a930cecfa7c34d25d36b51b6",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },
-  "rewriteNote": "Studio #207 over 433b3a0b. Two visual generators, English labels and one additional readability test. Existing map and campaign bindings retained.",
+  "rewriteNote": "Independent reflector study based on Studio #207. Two visual generators, English labels and one additional readability test. Existing map and campaign bindings retained.",
   "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 117-file snapshot; the build ignores $schema."
 }
