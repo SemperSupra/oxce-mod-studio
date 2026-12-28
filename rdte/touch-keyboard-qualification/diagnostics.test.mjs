@@ -8,6 +8,10 @@ test('classifies simulator control timeout without claiming browser evidence', (
   assert.equal(classifyFailure({ target: 'ios-safari', error: 'Appium POST /session: fetch failed · Headers Timeout Error' }), 'simulator-control-timeout');
   assert.equal(classifyFailure({ target: 'ios-safari', error: 'Appium POST /session: socket hang up' }), 'journey-failure');
   assert.equal(classifyFailure({ target: 'ios-safari', error: 'Appium POST /session: invalid argument' }), 'journey-failure');
+  assert.equal(classifyFailure({ target: 'chromium-desktop', error: 'Timed out: workshop ready' }), 'timeout');
+  assert.equal(classifyFailure({ target: 'ios-safari', error: 'Appium POST /session: invalid argument', engineLog: ['prior ETIMEDOUT'] }), 'journey-failure');
+  assert.equal(classifyFailure({ target: 'ios-safari', error: 'Appium POST /session: HTTP response timeout' }), 'simulator-control-timeout');
+  assert.equal(classifyFailure({ target: 'chromium-desktop', engineLog: ['ETIMEDOUT'] }), 'timeout');
 });
 test('classifies a WebKit shader startup failure before save journey', () => {
   assert.equal(classifyFailure({ target: 'webkit-desktop', error: 'Timed out: engine startup',

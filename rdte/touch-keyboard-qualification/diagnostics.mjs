@@ -10,6 +10,6 @@ export function classifyFailure({ target, error = '', uiError = '', engineLog = 
   const simulatorControl = /xcrun(?:\s+simctl)?|Appium\s+(?:GET|POST|PUT|DELETE)\s+\/session(?:\/[^\s:]+)?/i.test(error);
   const timedOut = /\b(?:ETIMEDOUT|timed? out|timeout|headers? timeout|HTTP response idle)\b/i.test(error);
   if (target === 'ios-safari' && simulatorControl && timedOut) return 'simulator-control-timeout';
-  if (/Timeout|ETIMEDOUT/i.test(text)) return 'timeout';
+  if (timedOut || (!error && /\b(?:ETIMEDOUT|timed? out|timeout|headers? timeout|HTTP response idle)\b/i.test(text))) return 'timeout';
   return 'journey-failure';
 }
