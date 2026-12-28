@@ -56,6 +56,20 @@ ufos:
         - name: SFREL00
           width: 10
           length: 10
+  # Terrain-lane slice 0 test contact: deliberately NO battlescapeTerrainData.
+  # Its ground Battlescape terrain must be drawn from the globe texture at
+  # the landing point, via the STR_SF_FIELD_CONTACT deployment (which itself
+  # carries no terrains override).
+  - type: STR_SF_FIELD_CONTACT
+    sprite: 0
+    damageMax: 100
+    speedMax: 1200
+    accel: 4
+    power: 10
+    range: 10
+    score: 10
+    reload: 40
+    breakOffTime: 250
 alienMissions:
   - type: STR_SF_SIGNAL_PATROL
     points: 1
@@ -115,6 +129,21 @@ alienMissions:
         trajectory: SF_SITE_DROP
         timer: 30
         objective: true
+  # Terrain-lane slice 0: a plain landed contact (no site objective), so the
+  # player assaults the landed STR_SF_FIELD_CONTACT itself and the engine
+  # resolves the ground terrain from the globe texture at the landing point.
+  - type: STR_SF_FIELD_CONTACT_MISSION
+    points: 1
+    objective: 0
+    spawnZone: 0
+    raceWeights:
+      0:
+        STR_SF_QUIET_ARRAY: 100
+    waves:
+      - ufo: STR_SF_FIELD_CONTACT
+        count: 1
+        trajectory: SF_SITE_DROP
+        timer: 60
 missionScripts:
   - type: STR_SF_OPENING_CONTACT
     varName: sfOpeningContact
@@ -141,6 +170,22 @@ missionScripts:
     missionWeights:
       0:
         STR_SF_SIGNAL_PATROL: 100
+    regionWeights:
+      0:
+        STR_SF_ASTER_SECTOR: 100
+    raceWeights:
+      0:
+        STR_SF_QUIET_ARRAY: 100
+  - type: STR_SF_ONGOING_FIELD_CONTACT
+    firstMonth: 0
+    lastMonth: -1
+    executionOdds: 100
+    startDelay: 360
+    randomDelay: 720
+    useTable: false
+    missionWeights:
+      0:
+        STR_SF_FIELD_CONTACT_MISSION: 100
     regionWeights:
       0:
         STR_SF_ASTER_SECTOR: 100

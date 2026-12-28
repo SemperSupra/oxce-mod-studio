@@ -166,8 +166,8 @@
     },
     {
       "path": "cmd/room-fixture/terrain_art.go",
-      "size": 5388,
-      "sha256": "4ac720a26a73402a6aa1465299378bb02d21940c726950fa61da325bfc8b8f5e"
+      "size": 5836,
+      "sha256": "da3983f4c2a078fd6457b4dab55c09d875e8cea32c595f1b794f6035e42c6777"
     },
     {
       "path": "cmd/room-fixture/terrain_art_test.go",
@@ -266,8 +266,8 @@
     },
     {
       "path": "cmd/sf-media/art_sprite.go",
-      "size": 12600,
-      "sha256": "5269bb42a16151143431e7cd544bd0b3a4294123fe979945b12495a9c0e1a3d8"
+      "size": 13197,
+      "sha256": "96c0d96bdf54cfc8d828fcfa8a9225925ef903fa09566ebae770fcb5a561f842"
     },
     {
       "path": "cmd/sf-media/equipment_panel_test.go",
@@ -456,13 +456,13 @@
     },
     {
       "path": "tools/planet-layout/generate.mjs",
-      "size": 9872,
-      "sha256": "64028e0755d6e13b33d4198ffc5f52cba71f03e1592472742f24cbef1c6acda8"
+      "size": 10622,
+      "sha256": "d3828fa3d69af57d9de2ae358344dfa99082e166bf5db7533f70731f01273cb8"
     },
     {
       "path": "user/mods/signal-frontier/Language/en-US.yml",
-      "size": 48277,
-      "sha256": "29775d67e1bf5845757eea52bb90fe479d0c3d77f7621e1cafd41d3bbba8fb45"
+      "size": 48426,
+      "sha256": "e5f61b91ea60736179af2f328a9be9d97f326af5c184d1026f8ab1f10c5c1ada"
     },
     {
       "path": "user/mods/signal-frontier/Resources/BulletSprites/BulletSprites.png",
@@ -556,18 +556,18 @@
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/20-personnel.rul",
-      "size": 1781,
-      "sha256": "5645d4e8b57e79b2acca7ac0f70ca988dec9a0da6614066e808d8162426014f2"
+      "size": 1779,
+      "sha256": "1d661b8a4471ce667706e9d0fa4549c6016ea2cee6bd586a7c6c76ca23fafef4"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/30-strategy.rul",
-      "size": 7400,
-      "sha256": "09c0e24cfdfd5c97f54200fe38ec28f3959ea8151a73593019cec0df2cbaeca8"
+      "size": 8676,
+      "sha256": "de28345b44726b7c9c6083c8139f8f43535802bdc566fd53ef4094e9893d7325"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/35-tactical.rul",
-      "size": 1543,
-      "sha256": "43030933349de0402dc7852be125359a296f401ffaae58975d627e28c9dafdec"
+      "size": 2583,
+      "sha256": "aff4a3aba02b8abab083c78e28fe5158a8f18577f38bab2d4d652e606359b093"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/40-archive.rul",
@@ -586,16 +586,16 @@
     }
   ],
   "fileCount": 116,
-  "bytes": 512866,
-  "treeSha256": "e6a6fd84bebcaed43895e3f0fd4ca0f819b1c4d742be7415174a1af9f8432369",
+  "bytes": 517124,
+  "treeSha256": "a55c0f2da20a5909ee20b5b5c196794a5c4fb36cd93cf590c157f4cbf2341315",
   "expectedBuild": {
     "buildFiles": 135,
-    "archiveSha256": "460434c7914e406dbae9e47d94b85233fd668b242e347f559abb9714239cecc2",
-    "archiveSize": 12338906,
-    "contentTreeSha256": "b64f1f922176143076e4ca6634716cebf4802c5b49e2764180b6bc0b7f060c1d",
+    "archiveSha256": "763b485b80197031f6e5b956119daaa18ca44f62d3d766888a4da40c889d60d6",
+    "archiveSize": 12341463,
+    "contentTreeSha256": "5c60a8b61e46e96e232b86c3ad9299ca384a699ebe3d6face7f2936a02d99cad",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },
-  "rewriteNote": "Five files (go.mod and four cmd/sf-media Go files) differ from the development source only by rewriting the Go module path to github.com/SemperSupra/oxce-mod-studio/signal-frontier; the other 111 files are byte-unchanged. The tree and archive hashes above bind this snapshot.",
+  "rewriteNote": "Derived from Studio 065debd6. Relay Outpost changes the terrain and probe generators and the English briefing. The other 113 source files match that snapshot.",
   "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 116-file snapshot; the build ignores $schema."
 }
