@@ -290,7 +290,14 @@ func probePart(part, dir, phase int) [spritePixels]byte {
 		}
 	case 15: // disabled/collapsed probe shell
 		a.ellipse(16, 32+phase, 9, 3, spriteSteel)
-		a.line(11, 32, 21, 32, spriteRed)
+		// Broken, dim strip on the collapse frames only.
+		for x := 11; x <= 21; x++ {
+			ink := byte(0x69)
+			if (x+2*phase)%4 == 3 {
+				ink = spriteOutline
+			}
+			a.dot(x, 32, ink)
+		}
 	}
 	a.contour()
 	return a.pix
@@ -444,9 +451,58 @@ func artFrame(kind string, frame int) [spritePixels]byte {
 		return [spritePixels]byte{} // reserved frame slots are transparent
 	}
 	if kind == "probe" {
-		return probePart(part, dir, phase)
+		pixels := probePart(part, dir, phase)
+		if part == 0 {
+			// Both torso banks use the same aerial and sensor at every facing.
+			for i, c := range pixels {
+				if c == spriteCyan {
+					pixels[i] = spriteRed
+				}
+			}
+			for _, sign := range []int{-1, 1} {
+				for y := 6; y < 14; y++ {
+					x := 16 + sign*(8-(y-6)/2)
+					pixels[y*spriteWidth+x] = spriteViolet
+					if y < 8 {
+						pixels[y*spriteWidth+x] = spriteIvory
+					}
+					pixels[y*spriteWidth+x-sign] = spriteOutline
+				}
+			}
+			for _, offset := range []int{0, -1, 1, -spriteWidth, spriteWidth} {
+				pixels[16*spriteWidth+16+offset] = 0x10
+			}
+		}
+		return pixels
 	}
-	return surveyPart(part, dir, phase)
+	pixels := surveyPart(part, dir, phase)
+	if part == 0 {
+		// Dark crown separates the stock white selector from the helmet.
+		// Leave glass, radio, lower seal and all transparent pixels alone.
+		for y := 4; y <= 10; y++ {
+			for x := 8; x <= 24; x++ {
+				i := y*spriteWidth + x
+				if pixels[i] == spriteIvory {
+					pixels[i] = 0x45
+					if y <= 7 {
+						pixels[i] = 0x49
+					}
+				}
+			}
+		}
+		// Alternate broad and split reflective tape on existing torso banks.
+		tape := []int{15, 16, 17}
+		if frame >= 267 {
+			tape = []int{14, 18}
+		}
+		for _, x := range tape {
+			i := 18*spriteWidth + x
+			if pixels[i] == spriteAmber {
+				pixels[i] = spriteIvory
+			}
+		}
+	}
+	return pixels
 }
 
 func spriteSet(kind string) ([]byte, []byte) {

@@ -3,11 +3,11 @@
 `.github/workflows/source-build-preview.yml` rebuilds the browser preview from
 source on free public runners, instead of the retained Actions artifacts the
 R8 publisher (`publish-r8-preview.yml`, kept unchanged as the rollback path)
-depends on. Pull-request and push runs only build and replay
-(`contents: read`); deployment exists solely as a `workflow_dispatch` job
-with `deploy=true` on `main`, with Pages/OIDC write permissions confined to
-that job and live readback probes afterwards. Any newer game content remains
-a separate owner-gated step.
+depends on. Pull-request runs only build and replay (`contents: read`). A
+successful `main` push is promoted by the separate `promote-verified-preview`
+workflow, which verifies the stage, deploys to Pages and reads back the live
+bytes. A manual `workflow_dispatch` with `deploy=true` from `main` is also
+supported.
 
 ## Inputs, all in-repo or fetched by exact SHA
 
@@ -18,7 +18,7 @@ a separate owner-gated step.
 | ModLab overlay | SemperSupra/OpenXcom `e9b79d6ebb76f1a14425f841736ffc874bd13baa`, exactly six files, each Git-blob asserted by `overlay-modlab.py` |
 | Runtime host + staging | `rdte/runtime-host/`, `rdte/pages-preview/{stage,probe,transform}.py` in this repo (from `71d5d207aa9e3486e62dc98fba3d8e23b27a1bbe`) |
 | Workspace adapter | `rdte/studio-git-transport/src/{index,indexeddb}.mjs` (blobs `6ad61a5d…`, `17210edb…`, from `0c83a0d199aeb46c89c832f983ee1c57a054e15a`) |
-| Game content | `signal-frontier/` in this repo — the isolated 136-file chapters I–IV plus strategic-profile prototype, hash-pinned in `signal-frontier.snapshot.json` (tree `34767e09…5e947608`) and verified file-for-file before building. No token enters the build. |
+| Game content | `signal-frontier/` in this repo — the 137-file chapters I–IV snapshot and strategic-profile prototype, hash-pinned in `signal-frontier.snapshot.json` (tree `cbdff60154ae0682a4e5a8078c1672e573024b404c8eb9eccc460d42b8cf39a3`) and verified file-for-file before building. No token enters the build. |
 
 The ModLab re-pin is the one deliberate change from the shipped R8 bytes: the
 R8 overlay came from a studio snapshot whose `src/main.cpp` differs from the
@@ -29,9 +29,9 @@ therefore rebuilt, not copied.
 ## What a run proves
 
 1. Runtime-host/service-worker unit contracts and staging boundary controls.
-2. The game snapshot rebuilds to the pinned candidate exactly: 136 source
-   files, 155 build files, archive SHA-256 `383d62d118c0e367d09772443fa4ee907321a56765f5222f9b7ef7ecc2377e1c` (12,354,271 B),
-   content tree `07bf30b6db377b486a8e487c5072bcf6ab86c3d23b23e03797427d3f7065cbfe`, pipeline exit 0, mission source gate
+2. The game snapshot rebuilds to the pinned candidate exactly: 137 source
+   files, 155 build files, archive SHA-256 `915e7752a34646bc1f0683dc4d56195a19db7b2410cad65ad542914a29cf985b` (12,354,253 B),
+   content tree `7c3478b6e7c0252bd74db3c6785904f8f5cd38802575b22629558f51d06b7c82`, pipeline exit 0, mission source gate
    `PASS_RUNTIME_UNVERIFIED`, packaged without diagnostic opt-in. The receipt
    also cross-joins content and engine identities into the staged inventory.
 3. Both engines compile from source (stock + canonical ModLab), each with a

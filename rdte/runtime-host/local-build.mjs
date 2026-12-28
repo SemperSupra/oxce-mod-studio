@@ -195,3 +195,36 @@ export async function importLocalBuild(zipBytes) {
     files: sourceFiles };
   return { snapshot, build, pipelineReceipt, stagedFiles };
 }
+
+// Hold the workshop lock from the start of file/URL acquisition until the
+// library has refreshed. Keep the last good bundle if verification fails.
+export function createBundleLoader() {
+  let busy = false;
+  return {
+    get busy() { return busy; },
+    async load(read, accept) {
+      if (busy) throw new Error('Already opening a build bundle.');
+      busy = true;
+      try {
+        const loaded = await importLocalBuild(await read());
+        await accept({ ...loaded, saveRoot: 'local.' + loaded.build.contentTreeSha256.slice(0, 40) });
+      } finally { busy = false; }
+    }
+  };
+}
+
+export function campaignStorage(root, id, engineId, local) {
+  const namespace = root + '.' + id;
+  return {
+    namespace,
+    preferences: local ? 'settings.local.' + engineId + '.' + namespace.slice('local.'.length) : 'settings.' + engineId + '.' + id
+  };
+}
+
+export async function savesForExport(key, sessionKey, session, latestCapture, readStored) {
+  if (key === sessionKey) {
+    if (session && ['running', 'ready'].includes(session.state)) return (await session.capture()).saves;
+    if (latestCapture) return latestCapture.saves;
+  }
+  return readStored(key);
+}

@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1])
 raw=p.read_bytes()
-expected = '62adfb667e291a582476eebee67db3a3ba449b22'
+expected = '98c25ffb548c96e162667abfa1741bfd09d39ead'
 actual = hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
 if actual != expected:
     raise SystemExit(f'Oracle input blob mismatch: expected {expected}, observed {actual}')
@@ -29,19 +29,6 @@ one("const name = decodeURIComponent(url.pathname).replace(/^\\//, '') || 'index
 one("const url = \x60http://127.0.0.1:\x24{server.address().port}/\x60;",
     "const url = \x60http://127.0.0.1:\x24{server.address().port}\x24{prefix}\x60;")
 one("const browser = await chromium.launch();","const browser = await engineType.launch();")
-start_wait = "  await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });"
-start_index = s.find(start_wait)
-if start_index < 0:
-    raise SystemExit('actual-game start gate missing from pinned browser oracle')
-start_diagnostic = """  try {
-    await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
-  } catch (error) {
-    const appState = await page.evaluate(() => Object.fromEntries(
-      ['status', 'error', 'load-phase', 'log'].map(id => [id, document.getElementById(id)?.textContent?.slice(-4000) ?? null])
-    )).catch(readError => ({ readError: String(readError) }));
-    throw new Error(`Runtime start gate remained hidden: ${JSON.stringify(appState)}\\n${error?.stack ?? String(error)}`);
-  }"""
-s = s[:start_index] + start_diagnostic + s[start_index + len(start_wait):]
 one("let page;", """observations.browser=browserName;observations.browserVersion=browser.version();
 observations.publicationPath=prefix;
 const outside=[],localBlobs=[];

@@ -13,8 +13,8 @@ export async function driveWebview(port){
           if(!await frame.getByRole('heading',{name:'Visual Editors'}).count())continue;
           await frame.getByRole('button',{name:'Pixels',exact:true}).click();
           await frame.locator('canvas').click({position:{x:12,y:12}});
-          await frame.getByRole('button',{name:'Undo',exact:true}).click();
-          await frame.getByRole('button',{name:'Redo',exact:true}).click();
+          // The extension-host test observes and saves this document update.
+          // Keep this helper to the edit the persistence assertion owns.
           return;
         }catch{}
       }

@@ -116,8 +116,8 @@
     },
     {
       "path": "cmd/room-fixture/extraction.go",
-      "size": 6187,
-      "sha256": "23b9128915dedf8a6807edc78323a9eaaf75f49e36062f38ed65a6c1b29a1aca"
+      "size": 6629,
+      "sha256": "f9a70176b998bc0c6d9480c8723f1f8538e8c5e127141619e9757defc142a90b"
     },
     {
       "path": "cmd/room-fixture/extraction_test.go",
@@ -166,8 +166,8 @@
     },
     {
       "path": "cmd/room-fixture/terrain_art.go",
-      "size": 5388,
-      "sha256": "4ac720a26a73402a6aa1465299378bb02d21940c726950fa61da325bfc8b8f5e"
+      "size": 5836,
+      "sha256": "da3983f4c2a078fd6457b4dab55c09d875e8cea32c595f1b794f6035e42c6777"
     },
     {
       "path": "cmd/room-fixture/terrain_art_test.go",
@@ -266,8 +266,8 @@
     },
     {
       "path": "cmd/sf-media/art_sprite.go",
-      "size": 12600,
-      "sha256": "5269bb42a16151143431e7cd544bd0b3a4294123fe979945b12495a9c0e1a3d8"
+      "size": 13996,
+      "sha256": "02c036c782e086af37fc8d113ae5a0fe257ec4b4ef09dc6573e7b35733fa499b"
     },
     {
       "path": "cmd/sf-media/equipment_panel_test.go",
@@ -375,6 +375,11 @@
       "sha256": "44faf2d51ca831e088d9a5c0b8b4e66b14e96a054e93ecc4f3263c0423447714"
     },
     {
+      "path": "cmd/sf-media/relay_readability_test.go",
+      "size": 1013,
+      "sha256": "f43223aa3e75ab43df8f9d1d66887012ed593aab4261bc11fd04cd6869e5ffe4"
+    },
+    {
       "path": "cmd/sf-media/shared_encoder_test.go",
       "size": 1318,
       "sha256": "e6e08f35670bf2061d1239f17f9cd5191aebd701f90fededc83939c97752acd1"
@@ -465,6 +470,11 @@
       "sha256": "5ffa4d332a8c02033d0b256f0a2a973054a316185bd9e99996dc6a05e99c388d"
     },
     {
+      "path": "user/mods/sf-profile-aggressive/metadata.yml",
+      "size": 308,
+      "sha256": "9c758c1e9f8d9d1c279e29744e6ae2e2e34a059169483855f4e1ee87676fd84a"
+    },
+    {
       "path": "user/mods/sf-profile-aggressive/Ruleset/10-core.rul",
       "size": 799,
       "sha256": "a3e7593636f8705532e08f6d93a4f74bdd877aab67c3616efb980e83f885069c"
@@ -475,14 +485,14 @@
       "sha256": "7cd72e93bc0d52e33ebb9a4a18face71287c9c6f0ee542ff0fea729ad09c989b"
     },
     {
-      "path": "user/mods/sf-profile-aggressive/metadata.yml",
-      "size": 308,
-      "sha256": "9c758c1e9f8d9d1c279e29744e6ae2e2e34a059169483855f4e1ee87676fd84a"
-    },
-    {
       "path": "user/mods/sf-profile-orbital/Language/en-US.yml",
       "size": 182,
       "sha256": "e4d6725ca68fbb880e9bf2291136392674f603d96535f12c596caba2201cd638"
+    },
+    {
+      "path": "user/mods/sf-profile-orbital/metadata.yml",
+      "size": 304,
+      "sha256": "81e919053b3afd9d5e0dca5f0b0ad5133f42d401e9fb9d9ac253b2c61cc97b82"
     },
     {
       "path": "user/mods/sf-profile-orbital/Ruleset/10-core.rul",
@@ -495,14 +505,14 @@
       "sha256": "4e0c98a35ad59cbedc3f66b2f2886b732c27692f8763c5e767c8d13d1f7934fa"
     },
     {
-      "path": "user/mods/sf-profile-orbital/metadata.yml",
-      "size": 304,
-      "sha256": "81e919053b3afd9d5e0dca5f0b0ad5133f42d401e9fb9d9ac253b2c61cc97b82"
-    },
-    {
       "path": "user/mods/sf-profile-research/Language/en-US.yml",
       "size": 207,
       "sha256": "f4cf5782792ac27d0cec9e00065c9ef553f79959c6445c84e30ad9c95bac398c"
+    },
+    {
+      "path": "user/mods/sf-profile-research/metadata.yml",
+      "size": 306,
+      "sha256": "29f21b1c87157f7cb5068f842ff6cf3dbe3f2877833b782c0b09b9de0f2b1639"
     },
     {
       "path": "user/mods/sf-profile-research/Ruleset/10-core.rul",
@@ -515,14 +525,14 @@
       "sha256": "afacb322aa2b54c4ff15af3898cc35364088cec0776de7574d0a80a1fc61371b"
     },
     {
-      "path": "user/mods/sf-profile-research/metadata.yml",
-      "size": 306,
-      "sha256": "29f21b1c87157f7cb5068f842ff6cf3dbe3f2877833b782c0b09b9de0f2b1639"
-    },
-    {
       "path": "user/mods/sf-profile-seabased/Language/en-US.yml",
       "size": 175,
       "sha256": "2787dc2e31b98fd7a7a4d0fe193c9fe008aa6f9d13fff1759e92ffed63fb4d28"
+    },
+    {
+      "path": "user/mods/sf-profile-seabased/metadata.yml",
+      "size": 302,
+      "sha256": "6fecc2ec6dc0a4c68126f89ef63bf20c93db4a2cf3ee0ccb6c36f2681a05e416"
     },
     {
       "path": "user/mods/sf-profile-seabased/Ruleset/10-core.rul",
@@ -535,14 +545,14 @@
       "sha256": "43fb5ec1f5f552dbf2f97472e222476f6d588a68aa67caaadfa09a2365325ae1"
     },
     {
-      "path": "user/mods/sf-profile-seabased/metadata.yml",
-      "size": 302,
-      "sha256": "6fecc2ec6dc0a4c68126f89ef63bf20c93db4a2cf3ee0ccb6c36f2681a05e416"
-    },
-    {
       "path": "user/mods/sf-profile-undersea/Language/en-US.yml",
       "size": 183,
       "sha256": "11d05de508ce4997704e7bcdf51ff74005a054e4913a224e7f2b50224abab13e"
+    },
+    {
+      "path": "user/mods/sf-profile-undersea/metadata.yml",
+      "size": 305,
+      "sha256": "f11a981824a6ba74a3984131db6244af6c7a9a1151d6c0aaadf2d08d54331caf"
     },
     {
       "path": "user/mods/sf-profile-undersea/Ruleset/10-core.rul",
@@ -555,19 +565,29 @@
       "sha256": "e5a2322417d2d796a0150d1272a973a7c72dd063d7af2bf19cbf54d91a592844"
     },
     {
-      "path": "user/mods/sf-profile-undersea/metadata.yml",
-      "size": 305,
-      "sha256": "f11a981824a6ba74a3984131db6244af6c7a9a1151d6c0aaadf2d08d54331caf"
+      "path": "user/mods/signal-frontier/Language/en-US.yml",
+      "size": 48408,
+      "sha256": "dd5a8c97335be9324b22f58575da83978931151d47957e162e71cc678d4b6afd"
     },
     {
-      "path": "user/mods/signal-frontier/Language/en-US.yml",
-      "size": 48428,
-      "sha256": "7d35bf898a1f3f5b211f5d412ff5f5c8b71a7b14f83a049607793b38ab794920"
+      "path": "user/mods/signal-frontier/metadata.yml",
+      "size": 334,
+      "sha256": "656cf7670f9b4f0bb50daf705c387e6e07e087c5b37e89d1f4047a637a7d3d8c"
     },
     {
       "path": "user/mods/signal-frontier/Resources/BulletSprites/BulletSprites.png",
       "size": 1149,
       "sha256": "9b6a90d5fc43bacecea9454bf44f6bded693886cae39e22e243713bc2d583639"
+    },
+    {
+      "path": "user/mods/signal-frontier/Resources/Extended/oxceLinks.png",
+      "size": 3743,
+      "sha256": "4f36f4ce14884ee607059d3a4f59973a38041a1605ac05fe9d5beb49087bd2c2"
+    },
+    {
+      "path": "user/mods/signal-frontier/Resources/Extended/oxceLinksInv.png",
+      "size": 3755,
+      "sha256": "b300d24081cfd69d1d148af5085678e20fd69bf73b58f240db9b941cfb10fbc7"
     },
     {
       "path": "user/mods/signal-frontier/Resources/Extended/Pedia/PAL_BASESCAPE/background-ufo.png",
@@ -610,16 +630,6 @@
       "sha256": "c09f3905ffdbc87e9d6ddba9bfd0c2885f0563fdb60b75d6dc7fd3feffeb5ea8"
     },
     {
-      "path": "user/mods/signal-frontier/Resources/Extended/oxceLinks.png",
-      "size": 3743,
-      "sha256": "4f36f4ce14884ee607059d3a4f59973a38041a1605ac05fe9d5beb49087bd2c2"
-    },
-    {
-      "path": "user/mods/signal-frontier/Resources/Extended/oxceLinksInv.png",
-      "size": 3755,
-      "sha256": "b300d24081cfd69d1d148af5085678e20fd69bf73b58f240db9b941cfb10fbc7"
-    },
-    {
       "path": "user/mods/signal-frontier/Resources/UI/invcopy.png",
       "size": 1118,
       "sha256": "360e394192ddabb8a52f332dc91541ffbf1c886646cf65a1b8737a2bbdbc80b0"
@@ -656,8 +666,8 @@
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/20-personnel.rul",
-      "size": 1779,
-      "sha256": "1d661b8a4471ce667706e9d0fa4549c6016ea2cee6bd586a7c6c76ca23fafef4"
+      "size": 1781,
+      "sha256": "5645d4e8b57e79b2acca7ac0f70ca988dec9a0da6614066e808d8162426014f2"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/30-strategy.rul",
@@ -678,24 +688,19 @@
       "path": "user/mods/signal-frontier/SoldierName/sf-names.nam",
       "size": 239,
       "sha256": "0f22303a1ac7fe8f8d3def77df18456fe60427f9496255c5073db09aeba233d9"
-    },
-    {
-      "path": "user/mods/signal-frontier/metadata.yml",
-      "size": 334,
-      "sha256": "656cf7670f9b4f0bb50daf705c387e6e07e087c5b37e89d1f4047a637a7d3d8c"
     }
   ],
-  "fileCount": 136,
-  "bytes": 530169,
-  "treeSha256": "34767e097a503e1f139fb1a17059e0fd36ff711d5c678eec1af0a6a05e947608",
+  "fileCount": 137,
+  "bytes": 533450,
+  "treeSha256": "cbdff60154ae0682a4e5a8078c1672e573024b404c8eb9eccc460d42b8cf39a3",
   "expectedBuild": {
     "buildFiles": 155,
-    "archiveSha256": "383d62d118c0e367d09772443fa4ee907321a56765f5222f9b7ef7ecc2377e1c",
-    "archiveSize": 12354271,
-    "contentTreeSha256": "07bf30b6db377b486a8e487c5072bcf6ab86c3d23b23e03797427d3f7065cbfe",
+    "archiveSha256": "915e7752a34646bc1f0683dc4d56195a19db7b2410cad65ad542914a29cf985b",
+    "archiveSize": 12354253,
+    "contentTreeSha256": "7c3478b6e7c0252bd74db3c6785904f8f5cd38802575b22629558f51d06b7c82",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },
-  "rewriteNote": "Five baseline files (go.mod and four cmd/sf-media Go files) differ from the development source only by rewriting the Go module path to github.com/SemperSupra/oxce-mod-studio/signal-frontier; the other 111 baseline files are byte-unchanged. Twenty profile-overlay files are additional source. The tree and archive hashes above bind this snapshot.",
-  "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 136-file snapshot; the build ignores $schema."
+  "rewriteNote": "Combined current-main chapters I-IV content/readability changes and the five strategic-profile prototype overlays. Source and generated-content hashes bind this exact candidate.",
+  "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 137-file snapshot; the build ignores $schema."
 }

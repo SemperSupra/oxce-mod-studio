@@ -4,10 +4,16 @@
  * involved. This does not assert browser or gameplay acceptance.
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, truncate, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { fetchLocalBundle, importLocalBuild, readBoundedBytes, LOCAL_BUILD_MAX_BYTES } from '../local-build.mjs';
-import { packZip } from '../portable-files.mjs';
+import { fileURLToPath } from 'node:url';
+import { fetchLocalBundle, importLocalBuild, readBoundedBytes, LOCAL_BUILD_MAX_BYTES,
+  createBundleLoader, campaignStorage, savesForExport } from '../local-build.mjs';
+import { LIMITS, packZip, unpackZip } from '../portable-files.mjs';
 import { fileTreeHash } from '../runtime-host.mjs';
 
 const encode = text => new TextEncoder().encode(text);
@@ -57,6 +63,47 @@ async function fixture(mutate = () => {}) {
   return { zip: new Uint8Array(await packZip(zip).arrayBuffer()), source, staged, receipt };
 }
 
+test('a pending bundle locks acquisition through library refresh, and unlocks on failure', async () => {
+  const { zip } = await fixture();
+  const loader = createBundleLoader();
+  const read = Promise.withResolvers(), refresh = Promise.withResolvers(), accepted = Promise.withResolvers();
+  const loading = loader.load(() => read.promise, loaded => {
+    accepted.resolve(loaded);
+    return refresh.promise;
+  });
+  assert.equal(loader.busy, true);
+  await assert.rejects(loader.load(() => zip, assert.fail), /Already opening/);
+  read.resolve(zip);
+  const loaded = await accepted.promise;
+  assert.equal(loaded.saveRoot, 'local.' + loaded.build.contentTreeSha256.slice(0, 40));
+  assert.equal(loader.busy, true);
+  refresh.resolve();
+  await loading;
+  assert.equal(loader.busy, false);
+  await assert.rejects(loader.load(() => new Uint8Array(), assert.fail), /ZIP/);
+  await assert.rejects(loader.load(() => { throw Error('read failed'); }, assert.fail), /read failed/);
+  assert.equal(loader.busy, false);
+});
+
+test('identical campaign names isolate settings, session captures and stored exports by build', async () => {
+  const id = 'a'.repeat(64);
+  const release = campaignStorage('signal-frontier', id, 'modlab', false);
+  assert.equal(release.preferences, 'settings.modlab.' + id);
+  const local = campaignStorage('local.' + 'b'.repeat(40), id, 'modlab', true);
+  const next = campaignStorage('local.' + 'c'.repeat(40), id, 'modlab', true);
+  assert.ok(local.preferences.length <= 128);
+  assert.equal(new Set([local.preferences, next.preferences, release.preferences]).size, 3);
+  const last = { saves: ['last'] };
+  const live = { state: 'running', capture: async () => ({ saves: ['live'] }) };
+  for (const session of [live, { state: 'exited' }]) {
+    for (const key of [release.namespace, next.namespace]) {
+      assert.deepEqual(await savesForExport(key, local.namespace, session, last, name => [name]), [key]);
+    }
+    assert.deepEqual(await savesForExport(local.namespace, local.namespace, session, last, assert.fail),
+      session === live ? ['live'] : last.saves);
+  }
+});
+
 test('a verified bundle materializes the launch inputs', async () => {
   const { zip, source, staged, receipt } = await fixture();
   const loaded = await importLocalBuild(zip);
@@ -103,6 +150,101 @@ test('snapshot and build tree disagreement is rejected', async () => {
     parts.build.source.treeSha256 = 'c'.repeat(64);
   });
   await assert.rejects(importLocalBuild(zip), /disagree about the source revision/);
+});
+
+const cli = fileURLToPath(new URL('../../../scripts/bundle-local-build.mjs', import.meta.url));
+function invoke(...args) {
+  const result = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+  if (result.error) throw result.error;
+  return result;
+}
+
+async function buildDirectory(t, mutate) {
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'workshop bundle '));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { zip, source } = await fixture(mutate);
+  const content = join(root, 'content');
+  await mkdir(join(content, 'objects'), { recursive: true });
+  for (const { path, bytes } of await unpackZip(zip)) await writeFile(join(content, path), bytes);
+  const output = join(root, 'local build.zip');
+  const run = () => invoke('--content', content, '--out', output);
+  return { root, content, output, run, zip, source };
+}
+
+test('bundle CLI explains the workflow and rejects missing inputs', () => {
+  const help = invoke('--help');
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /--content .* --out .*\.zip/);
+  assert.match(help.stdout, /Bundle ZIP file/);
+  assert.equal(invoke().status, 1);
+});
+
+test('bundle CLI emits only referenced objects, verifies the ZIP and refuses replacement', async t => {
+  const { content, output, run, zip } = await buildDirectory(t);
+  await writeFile(join(content, 'stage-files.json'), '{}');
+  await writeFile(join(content, 'objects', '0'.repeat(64)), 'unlisted object');
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  const receipt = JSON.parse(result.stdout);
+  assert.equal(receipt.sha256, digest(zip));
+  assert.equal(receipt.bytes, zip.length);
+  assert.equal(receipt.commit, COMMIT);
+  assert.equal(receipt.runtime, 'NOT_RUN');
+  assert.equal(receipt.diagnostic, false);
+  assert.deepEqual(new Uint8Array(await readFile(output)), zip);
+  await writeFile(output, 'keep');
+  const refused = run();
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /already exists/);
+  assert.equal(await readFile(output, 'utf8'), 'keep');
+});
+
+test('diagnostic bundles retain their gate and exit 3', async t => {
+  const { output, run } = await buildDirectory(t, ({ build }) => {
+    build.pipeline.exitCode = 3;
+    build.pipeline.missionSourceGate = 'FAILED';
+  });
+  const result = run();
+  assert.equal(result.status, 3, result.stderr);
+  assert.equal(JSON.parse(result.stdout).diagnostic, true);
+  const { build } = await importLocalBuild(new Uint8Array(await readFile(output)));
+  assert.equal(build.pipeline.missionSourceGate, 'FAILED');
+});
+
+test('bundle CLI rejects a manifest object URL that leaves content/', async t => {
+  const { output, run } = await buildDirectory(t, ({ build }) => {
+    build.pipelineReceipt.url = '../outside';
+  });
+  const result = run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /digest-addressed object/);
+  await assert.rejects(readFile(output), { code: 'ENOENT' });
+});
+
+test('bundle CLI refuses linked object directories', async t => {
+  const { content, root, output, run } = await buildDirectory(t);
+  const objects = join(content, 'objects');
+  const external = join(root, 'outside');
+  await rename(objects, external);
+  await symlink(external, objects, process.platform === 'win32' ? 'junction' : 'dir');
+  const result = run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /without links/);
+  await assert.rejects(readFile(output), { code: 'ENOENT' });
+});
+
+test('bundle CLI refuses tampered and over-budget files before writing output', async t => {
+  const { content, output, run, source } = await buildDirectory(t);
+  const object = join(content, source[0].url);
+  await writeFile(object, 'tampered');
+  const result = run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /failed verification/);
+  await truncate(object, LIMITS.bytes);
+  const oversized = run();
+  assert.equal(oversized.status, 1);
+  assert.match(oversized.stderr, /workshop limit/);
+  await assert.rejects(readFile(output), { code: 'ENOENT' });
 });
 
 function streamOf(chunks) {

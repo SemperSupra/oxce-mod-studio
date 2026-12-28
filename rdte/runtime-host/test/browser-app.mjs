@@ -83,12 +83,32 @@ async function prepare(engine = 'stock') {
   }
 }
 async function exportedSave(name) {
+  const libraryTools = page.locator('#library-tools');
+  if (!await libraryTools.evaluate(element => element.open)) {
+    await page.locator('#library-tools > summary').click();
+  }
+  await expect(libraryTools).toHaveAttribute('open', '');
+  await expect(page.locator('#export-saves')).toBeVisible();
+  await expect(page.locator('#export-saves')).toBeEnabled();
   const downloadWait = page.waitForEvent('download');
   await page.locator('#export-saves').click();
   const download = await downloadWait;
   assert.equal(download.suggestedFilename(), '_quick_.asav');
   const path = `${evidence}/${name}.asav`; await download.saveAs(path);
   const bytes = await readFile(path); return { bytes, sha256: createHash('sha256').update(bytes).digest('hex'), game: campaign(bytes) };
+}
+async function openSavedGames() {
+  const libraryTools = page.locator('#library-tools');
+  if (!await libraryTools.evaluate(element => element.open)) await page.locator('#library-tools > summary').click();
+  await expect(libraryTools).toHaveAttribute('open', '');
+}
+async function selectSavedCampaign(id) {
+  await openSavedGames();
+  await page.locator('#saved-campaign').selectOption(id);
+}
+async function selectSavedSlot(id) {
+  await openSavedGames();
+  await page.locator('#saved-slot').selectOption(id);
 }
 async function diagnostics(name) {
   await page.locator('.diagnostics').evaluate(element => { element.open = true; });
@@ -114,6 +134,10 @@ try {
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await installAudioCapture(page);
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  const libraryTools = page.locator('#library-tools');
+  await expect(libraryTools).not.toHaveAttribute('open', '');
+  await page.locator('#library-tools > summary').click();
+  await expect(libraryTools).toHaveAttribute('open', '');
   // The profile chooser teaches the opening trade space progressively: a
   // one-line summary is visible first, with concrete effects behind disclosure.
   const profile = page.locator('#strategic-profile'), profileDetails = page.locator('#profile-details');
@@ -212,8 +236,13 @@ try {
   await page.close(); await context.setOffline(true);
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  assert.ok(first.game.geoscapeEvents.some(event => event.name === 'STR_SF_CAIRN_DAWN'),
+    'the saved campaign includes its opening relay briefing');
   await prepare(); await clickNative(220, 256); await screenshot('10-offline-load-list'); await clickNative(200, 92);
-  await page.keyboard.press('F5'); await page.waitForTimeout(2500);
+  await page.waitForTimeout(2500); // allow the native Load Game screen to restore the saved briefing
+  await screenshot('10a-offline-restored-geoscape');
+  await page.locator('#canvas').focus(); await page.keyboard.press('F5');
+  await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
   const restored = await exportedSave('11-offline-restored-save');
   assert.deepEqual(restored.game.bases, first.game.bases); assert.deepEqual(restored.game.funds, first.game.funds);
   const offline = await diagnostics('12-offline-restored-run');
@@ -253,7 +282,7 @@ try {
   const resumedEnd = await diagnostics('13e-host-resume-normal-exit');
   assert.equal(resumedEnd.exitCode, 0); assert.equal(resumedEnd.error, null);
   assert.equal(resumedEnd.receipt.saveId, continuationId);
-  await page.locator('#saved-campaign').selectOption('campaign-1');
+  await selectSavedCampaign('campaign-1');
   await expect(page.locator('#save-id')).toHaveValue('campaign-1');
   await expect(page.locator('#saved-slot')).toHaveValue('_quick_.asav');
   const original = await exportedSave('13d-original-preserved');
@@ -401,7 +430,7 @@ try {
   const sourceKeys = await projectNativeKeys();
   const rejected = [];
   for (const [label, declaredDigest] of [['stale', alternate.sha256], ['corrupt', first.sha256]]) {
-    await page.locator('#saved-slot').selectOption(olderSlot);
+    await selectSavedSlot(olderSlot);
     await expect(page.locator('#resume-copy')).toBeEnabled();
     await replaceFixtureSlot(selectedKey, first.sha256, alternate.bytes, declaredDigest);
     const altered = await savedRows(fixtureId), alteredSlot = altered.find(row => row.name === olderSlot);
@@ -422,7 +451,7 @@ try {
     assert.deepEqual(await savedRows(fixtureId), altered, `${label} selection modified source`);
     assert.deepEqual(await inMemoryDiagnostics(), alternateExit, `${label} selection changed last run evidence`);
     await replaceFixtureSlot(selectedKey, declaredDigest, first.bytes, first.sha256);
-    await page.locator('#saved-campaign').dispatchEvent('change');
+  await openSavedGames(); await page.locator('#saved-campaign').dispatchEvent('change');
     await expect(page.locator('#save-library-status')).toContainText('2 saved game(s)');
     await expect(page.locator('#resume-copy')).toBeEnabled();
     rejected.push({ case: label, engineRequests: requested.length, newNativeKeys: 0, priorRunUnchanged: true });
@@ -430,9 +459,9 @@ try {
   const restoredSlots = await savedRows(fixtureId); verifyRows(restoredSlots);
   assert.deepEqual(restoredSlots.map(({ version, ...row }) => row), originalSlots.map(({ version, ...row }) => row));
   // Explicitly select a nondefault, older native slot, not the current F5.
-  await page.locator('#saved-slot').selectOption(quickSlot);
+  await selectSavedSlot(quickSlot);
   await expect(page.locator('#saved-slot')).toHaveValue(quickSlot);
-  await page.locator('#saved-slot').selectOption(olderSlot);
+  await selectSavedSlot(olderSlot);
   await expect(page.locator('#saved-slot')).toHaveValue(olderSlot);
   await page.locator('#resume-copy').click();
   await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
@@ -625,9 +654,9 @@ try {
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
   assert.equal(await page.evaluate(() => navigator.onLine), false);
   assert.deepEqual(await savedRows(a05Id), a05SavedRows, 'Offline page did not recover exact committed rows');
-  await page.locator('#saved-campaign').selectOption(a05Id);
+  await selectSavedCampaign(a05Id);
   await expect(page.locator('#save-id')).toHaveValue(a05Id);
-  await page.locator('#saved-slot').selectOption(a05Path);
+  await selectSavedSlot(a05Path);
   await expect(page.locator('#saved-slot')).toHaveValue(a05Path);
   await page.locator('#resume-copy').click();
   await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
@@ -661,7 +690,7 @@ try {
     freshNativeQuickDigest: a05Recovered.sha256, originalSlotsUnchanged: true, nativeExit: 0 };
   a05.qualification = 'PASS';
   // Return to the original campaign for the unchanged ModLab qualification.
-  await page.locator('#saved-campaign').selectOption('campaign-1');
+  await selectSavedCampaign('campaign-1');
   await expect(page.locator('#save-id')).toHaveValue('campaign-1');
   await expect(page.locator('#saved-slot')).toHaveValue(quickSlot);
 
@@ -683,7 +712,8 @@ try {
   assert.deepEqual(validation.receipt.source, offline.receipt.source);
   await screenshot('15-modlab-validation');
   await prepare('modlab'); await clickNative(220, 256); await clickNative(200, 92);
-  await page.keyboard.press('F5'); await page.waitForTimeout(2500);
+  await page.waitForTimeout(2500); await page.locator('#canvas').focus(); await page.keyboard.press('F5');
+  await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
   const debugSave = await exportedSave('16-modlab-shared-save');
   assert.deepEqual(debugSave.game.bases, restored.game.bases); assert.deepEqual(debugSave.game.funds, restored.game.funds);
   await screenshot('17-modlab-shared-campaign'); await quitCampaign();
