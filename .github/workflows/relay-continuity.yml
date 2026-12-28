@@ -1,0 +1,63 @@
+name: Relay alpha touch viewport experiment
+on:
+  push:
+    branches: ['rdte/relay-alpha-touch-1229']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  continuity:
+    strategy:
+      fail-fast: false
+      matrix:
+        cell: [portrait, landscape]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24.22.1'
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Fetch public stock runtime
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52337968619
+          name: source-built-preview-stage-NOT-DEPLOYED
+          path: seed
+      - name: Fetch public native checkpoint
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          repository: SemperSupra/oxce-mods
+          run-id: 52231179029
+          name: relay-oriented-fresh
+          path: fresh6
+      - name: Play a disposable copy with real input
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr
+          python3 -m venv "$RUNNER_TEMP/relay"
+          source "$RUNNER_TEMP/relay/bin/activate"
+          pip install playwright==1.56.0 PyYAML==6.0.3
+          python -m playwright install --with-deps chromium
+          python -u rdte/relay-qa/mobile.py ${{ matrix.cell }} > replay.log 2> server.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: continuity-${{ matrix.cell }}
+          retention-days: 7
+          path: |
+            mobile-evidence/
+            replay.log
+            server.log
+            seed/preview/release.json
+            seed/preview/content/game-build.json
