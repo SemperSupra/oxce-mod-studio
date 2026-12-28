@@ -294,6 +294,12 @@ test('the interaction loop drives the cycle clock and detach stops it', () => {
     savedLoop(1800);
     assert.equal(frames.length, before, 'no cycle repaint while hidden');
     delete globalThis.document;
+    canvas.closest = selector => selector === '[hidden]' ? {} : null;
+    savedLoop(1900);
+    assert.equal(frames.length, before, 'no hidden cover paint during a game');
+    canvas.closest = () => null;
+    savedLoop(2000);
+    assert.equal(frames.length, before + 1, 'cover resumes after the game');
     controls.detach();
     const atDetach = frames.length;
     savedLoop(2200); // loop callback after detach is a no-op

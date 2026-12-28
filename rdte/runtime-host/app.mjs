@@ -417,6 +417,9 @@ async function prepare(engineId, requestedMode, { resumeSelection = null, local 
         if (state === 'running') status(mode === 'validate' ? 'The engine is validating this project…' : 'Game running. Use the game’s Save menu or F5 to save your progress.');
         controls();
       } });
+    // The factory has completed preRun and mounted these verified inputs.
+    // Keep the receipt and session state, release only this launch's file list.
+    activePrepared.files.length = 0;
     $('session-detail').textContent = `${engine.identity.variant} ${engine.identity.version} · ${snapshot.commit.slice(0, 12)} · campaign ${selectedSaveId}`;
     $('start-runtime').textContent = mode === 'validate' ? 'Run validation' : 'Start game & audio';
     $('start-runtime').hidden = false;
@@ -700,4 +703,3 @@ $('offline-pack').addEventListener('click', async () => {
     $('offline-pack').disabled = false;
   }
 });
-
