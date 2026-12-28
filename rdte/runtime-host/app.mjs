@@ -233,7 +233,6 @@ async function startedProfileForCampaign(id) {
   }
   return null;
 }
-function namespace(id) { return `${campaignSaveRoot()}.${id}`; }
 function selectLibrary(local) {
   localContext = local;
   $('save-source-row').hidden = !localBuild;
