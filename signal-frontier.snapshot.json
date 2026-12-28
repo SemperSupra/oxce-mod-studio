@@ -166,8 +166,8 @@
     },
     {
       "path": "cmd/room-fixture/terrain_art.go",
-      "size": 5920,
-      "sha256": "b170f1a337115aad882b2a66cadb687decc295417f3e2acb4742859c126636d8"
+      "size": 5836,
+      "sha256": "da3983f4c2a078fd6457b4dab55c09d875e8cea32c595f1b794f6035e42c6777"
     },
     {
       "path": "cmd/room-fixture/terrain_art_test.go",
@@ -586,13 +586,13 @@
     }
   ],
   "fileCount": 116,
-  "bytes": 517208,
-  "treeSha256": "2ea5f37274a6b4ce878263cd668aaf308ce1e23f4ee6f781433045217dd2875b",
+  "bytes": 517124,
+  "treeSha256": "a55c0f2da20a5909ee20b5b5c196794a5c4fb36cd93cf590c157f4cbf2341315",
   "expectedBuild": {
     "buildFiles": 135,
-    "archiveSha256": "1a138a64b0aa92de4233de6366a82e65a542e6048148f4401ac347dfc87bc49f",
+    "archiveSha256": "763b485b80197031f6e5b956119daaa18ca44f62d3d766888a4da40c889d60d6",
     "archiveSize": 12341463,
-    "contentTreeSha256": "92bc2423da96ca5df74b6884c7be1ba3f3636194edaa85bfcb6cc16787f64953",
+    "contentTreeSha256": "5c60a8b61e46e96e232b86c3ad9299ca384a699ebe3d6face7f2936a02d99cad",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },
