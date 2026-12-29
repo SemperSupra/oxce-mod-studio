@@ -140,7 +140,7 @@ try {
   await expect(libraryTools).toHaveAttribute('open', '');
   // The profile chooser teaches the opening trade space progressively: a
   // one-line summary is visible first, with concrete effects behind disclosure.
-  const profile = page.locator('#strategic-profile'), profileDetails = page.locator('#profile-details');
+  let profile = page.locator('#strategic-profile'); const profileDetails = page.locator('#profile-details');
   await expect(profile).toBeVisible(); await expect(profile).toBeEnabled();
   await expect(profile).toHaveValue('baseline');
   await expect(profileDetails).not.toHaveAttribute('open');
@@ -250,6 +250,7 @@ try {
   await page.close(); await context.setOffline(true);
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  profile = page.locator('#strategic-profile');
   assert.ok(first.game.geoscapeEvents.some(event => event.name === 'STR_SF_CAIRN_DAWN'),
     'the saved campaign includes its opening relay briefing');
   await prepare(); await clickNative(220, 256); await screenshot('10-offline-load-list'); await clickNative(200, 92);
@@ -666,6 +667,7 @@ try {
   await page.close(); await context.setOffline(true);
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  profile = page.locator('#strategic-profile');
   assert.equal(await page.evaluate(() => navigator.onLine), false);
   assert.deepEqual(await savedRows(a05Id), a05SavedRows, 'Offline page did not recover exact committed rows');
   await selectSavedCampaign(a05Id);
