@@ -1,8 +1,11 @@
 # Signal Frontier strategic profiles (prototype)
 
 Status: isolated prototype work. The current game release does not yet have
-these profiles, and this local prototype has not been run through OXCE rule
-loading or campaign acceptance.
+these profiles. Public GHA run `52525659264` on implementation commit
+`b87dbae71337069026878e84e5a177a1fa72922f` passed the source-built OXCE start,
+native-save and normal-exit matrix for all five non-default profiles. The
+profiles are still not release-qualified: follow-on event delivery, per-profile
+cold reload, native desktop use and independent review remain open.
 
 ## Product decision
 
@@ -47,8 +50,9 @@ default campaign.
 4. Bind the profile ID and overlay digest to the runtime receipt, campaign
    identity, and save namespace. The prototype locks a campaign to its first
    profile once a native save exists in that profile's namespace.
-5. Verify the research overlay's merge semantics and exact native-save
-   contents, then qualify the other four variants against the same checks.
+5. Verify all five overlay merges and native starting saves, then exercise each
+   profile's actual follow-on campaign event and cold reload before release
+   qualification.
 
 ## Current vertical slice
 
@@ -66,23 +70,35 @@ effects, and trade-offs. A campaign locks to its first profile after a native
 save exists; other profile choices use separate campaign namespaces and native
 game settings.
 
-This is not yet a playable claim: overlay merge behavior, exact native starting
-assets, event delivery, save/reload behavior, and mobile/desktop selector
-accessibility still need an OXCE run and acceptance evidence. All five profiles
-are implemented as source prototypes; none is release-qualified. Do not ship
-this branch or merge it into the frozen operational candidate.
+Exact-head run `52525659264` built and replayed the actual compiled OXCE engine.
+For all five non-default profiles it verified the loaded overlay, declared
+starting crew, engineers, shells, facilities and craft, overlay in the native
+save header, profile hash and isolated save namespace in the runtime receipt,
+normal engine exit, and profile lock after saving. The same run verified that
+the baseline and five profile summaries, starting assets, follow-on effects and
+trade-offs stay aligned as the user changes posture. Portable Chromium,
+Firefox and WebKit checks passed in run `52525659151`.
+
+This is not yet a playable or release-qualified claim. The actual one-time
+follow-on events have not been delivered in a campaign; their rule definitions
+and trigger shape were inspected only. Cold reload for each profile, selector
+accessibility and interaction in native desktop/VSIX hosts, balance, and
+independent review remain open. Keep this branch as a prototype and separate
+from the frozen operational content candidate.
 
 ## Acceptance checks
 
 - The default campaign remains byte-identical and starts with its current
   assets when no profile is selected.
-- Each selected profile loads exactly one overlay and starts with the declared
-  facilities, crew, craft, inventory, and funds.
+- **PASS, implementation commit `b87dbae`:** each selected profile loads exactly one
+  overlay and starts with the declared facilities, crew, craft and survey
+  supplies. The exact native save and profile receipt record the overlay and
+  isolated namespace; each session exits normally and remains locked to its
+  profile after saving.
 - Each profile has a reachable, testable later research or mission consequence
   and an observable trade-off; no profile is only a cosmetic label.
-- Native save and cold reload retain the selected profile and its campaign
-  consequences. Switching profiles cannot reuse or overwrite another profile's
-  save.
+- **PARTIAL:** profile save namespaces and lock-after-save passed. Native cold
+  reload and campaign-consequence retention remain NOT_RUN.
 - The UI explains each profile progressively and exposes all material effects
   before selection, at desktop and phone widths, with keyboard access.
 - All five variants pass source build, browser replay, native campaign replay,
@@ -93,4 +109,6 @@ this branch or merge it into the frozen operational candidate.
 This branch is based on main for isolated prototyping. It must remain separate
 from PR #201 and must not be merged or promoted while the controlling DLE keeps
 the operational content candidate frozen. The DLE's demo-hire-cost and
-test-terrain dispositions remain independent release inputs.
+test-terrain dispositions remain independent release inputs. The exact-run
+status and remaining profile gates are recorded in [DLE #27 comment
+8187328901](https://github.com/SemperSupra/oxce-mods-private/issues/27#issuecomment-8187328901).
