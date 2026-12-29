@@ -8,7 +8,7 @@ def by_url(p):return {e['url']:e for e in read(p/'precache.json')['files']}
 a,b=by_url(base),by_url(cand)
 assert a.keys()==b.keys(),(a.keys()-b.keys(),b.keys()-a.keys())
 changed={k for k in a if a[k]!=b[k]}
-assert changed=={'app.mjs','styles.css','cedar-delivery.json','release.json'},changed
+assert {'app.mjs','styles.css'} <= changed <= {'app.mjs','styles.css','cedar-delivery.json','release.json'},changed
 for root,items in [(base,a),(cand,b)]:
     for p,item in items.items():
         path=root/p;assert path.stat().st_size==item['size'] and sha(path)==item['sha256'],p

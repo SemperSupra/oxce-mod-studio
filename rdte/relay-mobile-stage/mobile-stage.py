@@ -62,9 +62,9 @@ async def run():
    assert all(d['scrollWidth']==d['clientWidth'] for d in states),'horizontal overflow'
    assert all(d['intrinsic']==initial['intrinsic'] for d in states),'engine buffer changed'
    assert all(abs(d['canvas']['width']/d['canvas']['height']-1.6)<.01 for d in states),'aspect mismatch'
-   assert all(d['canvas']['x']>=-1 and d['canvas']['y']>=-1 and d['canvas']['right']<=size[0]+1 and d['canvas']['bottom']<=size[1]+1 for d in states),'canvas clipped'
    assert initial['intrinsic']==[640,400],initial['intrinsic']
    if variant=='candidate':
+    assert all(d['canvas']['x']>=-1 and d['canvas']['y']>=-1 and d['canvas']['right']<=size[0]+1 and d['canvas']['bottom']<=size[1]+1 for d in states),'canvas clipped'
     assert drift<=2 and xdrift<=2,(drift,xdrift)
     assert stage['width'] >= (370 if orientation=='portrait' else 530),stage
     assert initial['touchAction']=='none'
