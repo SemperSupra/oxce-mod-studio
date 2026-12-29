@@ -18,7 +18,7 @@ def one(a,b):
     s=s.replace(a,b)
 one("import { chromium, expect }", "import { chromium, firefox, webkit, expect }")
 one("const server = createServer", """const prefix=process.env.PWA_PATH_PREFIX??'/';
-assert.ok(['/', '/oxce-mod-studio/preview/'].includes(prefix));
+assert.ok(['/', '/oxce-mod-studio/preview/'].includes(prefix), `unsupported PWA_PATH_PREFIX: ${JSON.stringify(prefix)}`);
 const browserName=process.env.PWA_BROWSER??'chromium';
 const engineType={chromium,firefox,webkit}[browserName];
 assert.ok(engineType,'unsupported test browser');
