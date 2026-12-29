@@ -286,6 +286,10 @@ $('save-id').addEventListener('input', () => {
 $('save-id').addEventListener('change', refreshSavedGames);
 $('strategic-profile').addEventListener('change', async () => {
   const requested = selectedProfile();
+  // Keep the progressive disclosure in step with the user's current selection
+  // while the save namespace lookup runs. If this campaign is already locked,
+  // the existing branch below restores and explains its authoritative profile.
+  showStrategicProfile();
   try {
     const locked = await startedProfileForCampaign(campaign());
     if (locked && locked.id !== requested) {

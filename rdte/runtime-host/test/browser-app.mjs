@@ -155,8 +155,17 @@ try {
   await expect(page.locator('#profile-tradeoff')).toContainText('Two fewer opening field specialists');
   await screenshot('00-profile-expanded');
   const profileDisclosureRows = [];
+  const expectedProfileSummaries = {
+    baseline: 'The current balanced opening at the Aster outpost.',
+    'aggressive-above-ground': 'Put the larger field team on an exposed, higher-tempo response plan.',
+    'research-subsurface': 'Move capacity from field response into analysis and sample work.',
+    seabased: 'Keep a balanced crew at the common base and reserve extra capacity for mobile survey work.',
+    undersea: 'Favor quiet analysis and a smaller sample team over immediate field response.',
+    orbital: 'Prioritize wide-area sensing and remote analysis from the same supported base site.'
+  };
   for (const id of ['baseline', 'aggressive-above-ground', 'research-subsurface', 'seabased', 'undersea', 'orbital']) {
     await profile.selectOption(id);
+    await expect(page.locator('#profile-summary')).toHaveText(expectedProfileSummaries[id]);
     const row = {
       id,
       summary: (await page.locator('#profile-summary').textContent()).trim(),
