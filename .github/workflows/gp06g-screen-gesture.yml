@@ -40,7 +40,7 @@ jobs:
           from threading import Thread
           from playwright.sync_api import sync_playwright,expect
           from PIL import Image
-          import json,hashlib,yaml,os,io
+          import json,hashlib,yaml,os,io,base64
           root=Path('stage/preview').resolve()
           out=Path('evidence')
           class Quiet(SimpleHTTPRequestHandler):
@@ -76,13 +76,15 @@ jobs:
              def orient(vw,vh):
               session.send('Emulation.setDeviceMetricsOverride',{'width':vw,'height':vh,'deviceScaleFactor':dpr,'mobile':False,'screenWidth':vw,'screenHeight':vh,'screenOrientation':{'type':'portraitPrimary' if vw<vh else 'landscapePrimary','angle':0 if vw<vh else 90}})
               p.wait_for_timeout(650)
-             p.evaluate("""() => {let c=document.querySelector('#canvas');window.__gpCanvas=c;window.__gpEvents=[];window.__gpGen=0;let m=matchMedia('(orientation: portrait)');let rec=(e,k)=>{let q=e.changedTouches?.[0]??e;let z=c.getBoundingClientRect();window.__gpEvents.push({kind:k,type:e.type,gen:window.__gpGen,trusted:e.isTrusted,time:performance.now(),clientX:q.clientX??null,clientY:q.clientY??null,rect:[z.x,z.y,z.width,z.height],pointerType:e.pointerType??null,key:e.key??null})};for(const t of ['pointerdown','pointerup','pointercancel','mousedown','mouseup','touchstart','touchend','touchcancel','keydown','keyup'])c.addEventListener(t,e=>rec(e,'input'),{capture:true,passive:true});for(let [o,t] of [[window,'resize'],[visualViewport,'resize'],[m,'change'],[screen.orientation,'change']])if(o)o.addEventListener(t,e=>{window.__gpGen++;rec(e,'geometry')});}""")
+             p.evaluate("""() => {let c=document.querySelector('#canvas');window.__gpCanvas=c;window.__gpEvents=[];window.__gpGen=0;let m=matchMedia('(orientation: portrait)');let rec=(e,k)=>{let q=e.changedTouches?.[0]??e;let z=c.getBoundingClientRect();window.__gpEvents.push({kind:k,type:e.type,gen:window.__gpGen,trusted:e.isTrusted,time:performance.now(),clientX:q.clientX??null,clientY:q.clientY??null,rect:[z.x,z.y,z.width,z.height],pointerType:e.pointerType??null,key:e.key??null})};for(const t of ['pointerdown','pointerup','pointercancel','mousedown','mouseup','touchstart','touchend','touchcancel','keydown','keyup'])c.addEventListener(t,e=>rec(e,'input'),{capture:true,passive:true});document.addEventListener('mouseup',e=>{if(e.target!==c)rec(e,'outside-release')},{capture:true,passive:true});for(let [o,t] of [[window,'resize'],[visualViewport,'resize'],[m,'change'],[screen.orientation,'change']])if(o)o.addEventListener(t,e=>{window.__gpGen++;rec(e,'geometry')});}""")
              def geometry():
               return c.evaluate("""c=>{let b=c.getBoundingClientRect();return {identity:c===window.__gpCanvas,backing:[c.width,c.height],rect:[b.x,b.y,b.width,b.height],viewport:[innerWidth,innerHeight],visual:[visualViewport.width,visualViewport.height,visualViewport.offsetLeft,visualViewport.offsetTop,visualViewport.scale],portrait:matchMedia('(orientation: portrait)').matches,screenOrientation:screen.orientation?.type??null,screenAngle:screen.orientation?.angle??null,gen:window.__gpGen}}""")
              def snap(label):
               c.scroll_into_view_if_needed(timeout=10000)
-              png=c.screenshot(timeout=10000);(out/(label+'.png')).write_bytes(png)
-              g=geometry();im=Image.open(io.BytesIO(png)).convert('RGB');im.thumbnail((64,64))
+              g=geometry()
+              png=base64.b64decode(session.send('Page.captureScreenshot',{'format':'png','fromSurface':True})['data']);(out/(label+'.png')).write_bytes(png)
+              assert geometry()==g,('geometry changed during screenshot',g,geometry())
+              im=Image.open(io.BytesIO(png)).convert('RGB');sx=im.width/g['viewport'][0];sy=im.height/g['viewport'][1];x,y,width,height=g['rect'];im=im.crop((max(0,round(x*sx)),max(0,round(y*sy)),min(im.width,round((x+width)*sx)),min(im.height,round((y+height)*sy))));im.thumbnail((64,64))
               g['colors']=len(im.getcolors(4096) or []);g['pngSHA']=digest(png)
               assert g['identity'] and g['colors']>1,g
               assert g['backing']==[round(640*dpr),round(400*dpr)],g
@@ -104,7 +106,8 @@ jobs:
              r['gesture']={'before':before,'after':after,'events':p.evaluate('i=>window.__gpEvents.slice(i)',start),'kind':'CDP touch cancel' if touch else 'mouse release outside canvas'}
              assert before['screenOrientation']=='portrait-primary' and before['screenAngle']==0 and after['screenOrientation']=='landscape-primary' and after['screenAngle']==90,r['gesture']
              assert any(e['type']=='pointerdown' and e['trusted'] for e in r['gesture']['events']),r['gesture']
-             if touch:assert any(e['type'] in ('pointercancel','touchcancel') and e['trusted'] for e in r['gesture']['events']),r['gesture']
+             if touch:assert any(e['type']=='touchcancel' and e['trusted'] for e in r['gesture']['events']),r['gesture']
+             else:assert any(e['type']=='mouseup' and e['trusted'] and e['kind']=='outside-release' for e in r['gesture']['events']),r['gesture']
              for i,((nx,ny),(vw,vh)) in enumerate(zip([(220,200),(320,82),(238,344),(320,205)],viewports)):
               orient(vw,vh)
               g=snap(f'{i+1:02}-pre-input')
