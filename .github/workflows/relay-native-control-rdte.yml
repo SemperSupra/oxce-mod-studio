@@ -6,7 +6,45 @@ permissions:
   contents: read
   actions: read
 jobs:
+  stock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Install stock build dependencies
+        run: |
+          set -euxo pipefail
+          sudo apt-get -o Acquire::https::Timeout=25 -o Acquire::Retries=1 -o Acquire::http::Timeout=30 update -qq
+          sudo apt-get -o Acquire::https::Timeout=25 -o Acquire::Retries=1 -o Acquire::http::Timeout=30 install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-mixer1.2-dev libsdl-gfx1.2-dev zlib1g-dev libgl-dev ninja-build
+      - name: Build exact unmodified stock source
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/oxce-src"
+          cd "$RUNNER_TEMP/oxce-src"
+          git init -q
+          git fetch --depth 1 https://github.com/MeridianOXC/OpenXcom.git 668880bb756852f0734cfe92e438e400080a2f4d
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = 668880bb756852f0734cfe92e438e400080a2f4d
+          git diff --exit-code
+          cmake -S . -B "$RUNNER_TEMP/oxce-build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DDEV_BUILD=OFF -DBUILD_PACKAGE=OFF
+          cmake --build "$RUNNER_TEMP/oxce-build" --parallel 3 --target openxcom
+          test -x "$RUNNER_TEMP/oxce-build/bin/openxcom"
+          cd "$RUNNER_TEMP"
+          tar --sort=name -czf stock-runtime.tar.gz oxce-build/bin/openxcom oxce-src/bin/common oxce-src/bin/standard
+          sha256sum stock-runtime.tar.gz oxce-build/bin/openxcom > stock-runtime.sha256
+          echo 668880bb756852f0734cfe92e438e400080a2f4d > stock-engine-source-ref.txt
+          cat stock-runtime.sha256
+      - name: Preserve shared exact-build stock runtime
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: relay-control-stock-rebuilt
+          path: |
+            ${{ runner.temp }}/stock-runtime.tar.gz
+            ${{ runner.temp }}/stock-runtime.sha256
+            ${{ runner.temp }}/stock-engine-source-ref.txt
+          retention-days: 7
+          if-no-files-found: error
   qualify:
+    needs: stock
     name: ${{ matrix.cell }}
     runs-on: ubuntu-24.04
     timeout-minutes: 14
@@ -51,10 +89,7 @@ jobs:
       - name: Download original stock runtime
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          github-token: ${{ github.token }}
-          repository: SemperSupra/oxce-mods
-          run-id: 50930240185
-          name: stock-oxce-668880bb-runtime
+          name: relay-control-stock-rebuilt
           path: ${{ runner.temp }}
       - name: Download genuine native campaign turn nine
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
@@ -68,11 +103,10 @@ jobs:
         run: |
           set -euxo pipefail
           cd "$RUNNER_TEMP"
-          echo 'ef15d73635c50a2bbdd60a35acd813e09d88ff6f218bd02b7141a632018e626d  stock-runtime.tar.gz' | sha256sum -c
           test "$(cat stock-engine-source-ref.txt)" = 668880bb756852f0734cfe92e438e400080a2f4d
           tar -xzf stock-runtime.tar.gz
           sha256sum -c stock-runtime.sha256
-          echo 'd39ad766c9c2054caa9a1a65e294d1ac93fb2a6de577a5dbe3e938cb66c60038  oxce-build/bin/openxcom' | sha256sum -c
+          sha256sum oxce-build/bin/openxcom
           sudo apt-get -o Acquire::https::Timeout=25 -o Acquire::Retries=1 -o Acquire::http::Timeout=30 update -qq
           sudo apt-get -o Acquire::https::Timeout=25 -o Acquire::Retries=1 -o Acquire::http::Timeout=30 install -y --no-install-recommends libsdl1.2debian libsdl-image1.2 libsdl-mixer1.2 libsdl-gfx1.2-5 xvfb xauth xdotool scrot python3-pil python3-yaml tesseract-ocr
           ldd oxce-build/bin/openxcom | tee "$RUNNER_TEMP/runtime-ldd.txt"
