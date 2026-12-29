@@ -1,0 +1,82 @@
+name: Relay exact staged 209 runtime recovery
+on:
+  push:
+    branches: [rdte/relay-209-exact-stage-1229]
+    paths: ['.github/workflows/relay-209-exact-stage.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        cell: [continuous, cold]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52412640033
+          name: source-built-preview-stage-NOT-DEPLOYED
+          path: batch/lite
+      - name: Verify the exact unmodified stage
+        run: python3 rdte/relay-qa/verify_stage.py
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: matrix.cell == 'continuous'
+        with:
+          github-token: ${{ github.token }}
+          repository: SemperSupra/oxce-mods
+          run-id: 52231179029
+          name: relay-oriented-fresh
+          path: fresh6
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: matrix.cell == 'cold'
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52412070346
+          name: continuity-combined
+          path: replay
+      - name: Install pinned browser harness
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr
+          python3 -m venv "$RUNNER_TEMP/relay"
+          source "$RUNNER_TEMP/relay/bin/activate"
+          pip install playwright==1.56.0 PyYAML==6.0.3
+          python -m playwright install --with-deps chromium
+      - name: Continuous gameplay and native equivalence
+        if: matrix.cell == 'continuous'
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/relay/bin/activate"
+          echo '8a8bbc85d82919f26cdfe2134c48b5b1914ee43b99d26c5a3373534feb666cd1  fresh6/travel/tactical-opening-retry.sav' | sha256sum -c
+          python -u rdte/relay-qa/play.py > replay.log 2> server.log
+          python rdte/relay-qa/compare.py | tee comparisons.txt
+      - name: Cold strategic recovery
+        if: matrix.cell == 'cold'
+        env:
+          EXPECTED_SOURCE: f946d0fb8a9afe2c76f8fa3d3f95f13c153bacd9
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/relay/bin/activate"
+          python -u rdte/relay-qa/cold.py > cold.log 2>&1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: relay-209-exact-${{ matrix.cell }}
+          retention-days: 7
+          path: |
+            rdte/relay-qa/Landing/
+            evidence/
+            replay.log
+            server.log
+            comparisons.txt
+            cold.log
+            batch/lite/preview/release.json
+            batch/lite/preview/content/game-build.json
