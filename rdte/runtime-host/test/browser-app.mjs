@@ -850,12 +850,16 @@ try {
     profile = page.locator('#strategic-profile');
     await profile.selectOption(spec.id);
     await expect(profile).toHaveValue(spec.id);
-    await selectSavedCampaign(campaignId);
-    await expect(page.locator('#save-id')).toHaveValue(campaignId);
     const originalProfileRows = await savedRows(campaignId);
     verifyRows(originalProfileRows);
     assert.deepEqual(originalProfileRows.map(row => ({ name: row.name, sha256: row.sha256 })),
       [{ name: '_quick_.asav', sha256: saved.sha256 }], `${spec.id} original native save must be present before recovery`);
+    const listedCampaigns = await page.locator('#saved-campaign option').evaluateAll(options => options.map(option => option.value));
+    profileStartEvidence.at(-1).coldReloadDiscoveryProbe = { listedCampaigns, originalProfileRows };
+    assert.ok(listedCampaigns.includes(campaignId),
+      `${spec.id} native save row exists but the saved-campaign picker did not discover it: ${JSON.stringify(listedCampaigns)}`);
+    await selectSavedCampaign(campaignId);
+    await expect(page.locator('#save-id')).toHaveValue(campaignId);
     await selectSavedSlot('_quick_.asav');
     await expect(page.locator('#resume-copy')).toBeEnabled();
     await page.locator('#resume-copy').click();
