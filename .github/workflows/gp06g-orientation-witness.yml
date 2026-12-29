@@ -82,6 +82,7 @@ jobs:
               g['colors']=len(im.getcolors(4096) or []);g['pngSHA']=digest(png)
               assert g['identity'] and g['colors']>1,g
               assert g['backing']==[round(640*dpr),round(400*dpr)],g
+              x,y,width,height=g['rect'];vw,vh,ox,oy,_=g['visual'];assert x>=ox-1 and y>=oy-1 and x+width<=ox+vw+1 and y+height<=oy+vh+1,g
               return g
              r['initial']=snap('00-initial')
              for i,((nx,ny),(vw,vh)) in enumerate(zip([(220,200),(320,82),(238,344),(320,205)],viewports)):
@@ -96,17 +97,18 @@ jobs:
               p.wait_for_timeout(1100)
               ev=p.evaluate('i=>window.__gpEvents.slice(i)',start)
               assert any(e['trusted'] and e['type'] in ['pointerdown','mousedown','touchstart'] for e in ev),ev
+              assert all(e['gen']==g['gen'] for e in ev if e['kind']=='input'),ev
               row={'step':i,'target':[nx,ny],'geometry':g,'events':ev}
               r['rows'].append(row)
              # Complete base setup, then rotate twice while campaign is active.
              c.scroll_into_view_if_needed()
              if touch:
               p.locator('#text-keyboard-toggle').click(timeout=10000)
-              p.locator('#game-text').fill('Orientation Base')
+              p.locator('#game-text').fill('Web Base')
               p.get_by_role('button',name='Send and Enter').click()
               expect(p.locator('#text-keyboard')).to_be_hidden()
              else:
-              c.focus();p.keyboard.type('Orientation Base',delay=60);p.keyboard.press('Enter')
+              c.focus();p.keyboard.type('Web Base',delay=60);p.keyboard.press('Enter')
              p.wait_for_timeout(1400)
              r['campaignRotations']=[]
              for vw,vh in [viewports[-2],viewports[-1]]:
@@ -124,7 +126,7 @@ jobs:
              assert len(games)==1
              game=games[0];base=game['bases'][0]
              r['save']={'sha256':digest(raw),'bases':len(game['bases']),'base':base['name'],'facilities':len(base['facilities']),'soldiers':len(base['soldiers']),'scientists':base['scientists'],'crafts':len(base['crafts']),'lon':base['lon'],'lat':base['lat'],'funds':game.get('funds')}
-             assert (r['save']['bases'],r['save']['base'],r['save']['facilities'],r['save']['soldiers'],r['save']['scientists'],r['save']['crafts'])==(1,'Orientation Base',5,4,4,1),r['save']
+             assert (r['save']['bases'],r['save']['base'],r['save']['facilities'],r['save']['soldiers'],r['save']['scientists'],r['save']['crafts'])==(1,'Web Base',5,4,4,1),r['save']
              assert not any(e['event']=='crash' for e in r['lifecycle'])
              assert len([e for e in r['lifecycle'] if e['event']=='navigate'])==1,r['lifecycle']
              r['status']='PASS_FIXED_MODE_VIEWPORT_SEQUENCE_ONLY'
