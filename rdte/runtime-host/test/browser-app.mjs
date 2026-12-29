@@ -58,6 +58,11 @@ async function prepare(engine = 'stock') {
   await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
   await page.locator('#start-runtime').click();
   await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
+  // The host log can still contain the prior run's startup line while a
+  // second native session is booting. Wait for the session state transition
+  // before sending SDL mouse/keyboard input; startup text alone is stale
+  // evidence when the same browser page starts more than one game session.
+  await expect(page.locator('#status')).toHaveText('Game running. Use the game’s Save menu or F5 to save your progress.', { timeout: 60000 });
   await page.waitForTimeout(1500);
   if (engine === 'stock' && !observations.viewportFit) {
     const original = page.viewportSize();
