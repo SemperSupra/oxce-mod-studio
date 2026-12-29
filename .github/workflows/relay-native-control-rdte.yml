@@ -1,0 +1,95 @@
+name: Relay native control contrast A B
+on:
+  push:
+    branches: ['rdte/relay-control-native-1229']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    name: ${{ matrix.cell }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cell: baseline
+            source: f946d0fb8a9afe2c76f8fa3d3f95f13c153bacd9
+            digest: da7fce2d2c0d51c3b06a9caad1848a344055b44d97da67e26d2fac0402c8f49e
+          - cell: outlined
+            source: 7fd4392a198fd64a0784df93541b2036a6532dbf
+            digest: 5bbeac59be12e4aed10902bb3530f7afe64310f8e73c8e57be0a9ef89944faec
+    env:
+      CELL: ${{ matrix.cell }}
+      PINNED_SOURCE: ${{ matrix.source }}
+      GAME_DIGEST: ${{ matrix.digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Fetch exact sibling source
+        run: |
+          set -euxo pipefail
+          mkdir "$RUNNER_TEMP/studio"
+          git -C "$RUNNER_TEMP/studio" init -q
+          git -C "$RUNNER_TEMP/studio" fetch -q --depth 1 https://github.com/SemperSupra/oxce-mod-studio.git "$PINNED_SOURCE"
+          git -C "$RUNNER_TEMP/studio" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/studio" rev-parse HEAD)" = "$PINNED_SOURCE"
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Source rebuild and archive pin
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/studio/signal-frontier"
+          python3 ../scripts/source-build-preview.py snapshot . ../signal-frontier.snapshot.json "$RUNNER_TEMP/build-sources.json"
+          python3 scripts/qualify-signal-frontier-source.py --out "$RUNNER_TEMP/build-duration"
+          cmp "$RUNNER_TEMP/build-duration/signal-frontier-source.zip" "$RUNNER_TEMP/build-duration/signal-frontier-mission-source.zip"
+          echo "$GAME_DIGEST  $RUNNER_TEMP/build-duration/signal-frontier-source.zip" | sha256sum -c
+      - name: Download original stock runtime
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          repository: SemperSupra/oxce-mods
+          run-id: 50930240185
+          name: stock-oxce-668880bb-runtime
+          path: ${{ runner.temp }}
+      - name: Download genuine native campaign turn nine
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          repository: SemperSupra/oxce-mods
+          run-id: 52231179029
+          name: relay-oriented-fresh
+          path: ${{ runner.temp }}/seed
+      - name: Stock binary and display libraries
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP"
+          echo 'ef15d73635c50a2bbdd60a35acd813e09d88ff6f218bd02b7141a632018e626d  stock-runtime.tar.gz' | sha256sum -c
+          test "$(cat stock-engine-source-ref.txt)" = 668880bb756852f0734cfe92e438e400080a2f4d
+          tar -xzf stock-runtime.tar.gz
+          sha256sum -c stock-runtime.sha256
+          echo 'd39ad766c9c2054caa9a1a65e294d1ac93fb2a6de577a5dbe3e938cb66c60038  oxce-build/bin/openxcom' | sha256sum -c
+          sudo apt-get -o Acquire::https::Timeout=25 -o Acquire::Retries=1 -o Acquire::http::Timeout=30 update -qq
+          sudo apt-get -o Acquire::https::Timeout=25 -o Acquire::Retries=1 -o Acquire::http::Timeout=30 install -y --no-install-recommends libsdl1.2debian libsdl-image1.2 libsdl-mixer1.2 libsdl-gfx1.2-5 xvfb xauth xdotool scrot python3-pil python3-yaml tesseract-ocr
+          ldd oxce-build/bin/openxcom | tee "$RUNNER_TEMP/runtime-ldd.txt"
+          ! grep -F 'not found' "$RUNNER_TEMP/runtime-ldd.txt"
+      - name: Real native idle hover press page loop and strategic recovery
+        run: |
+          set -euxo pipefail
+          timeout -k 10s 240s xvfb-run -a -s '-screen 0 640x400x24' /usr/bin/python3 -Bu rdte/relay-control-contrast/control_probe.py
+      - name: Preserve partial evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: control-contrast-${{ matrix.cell }}
+          path: |
+            ${{ runner.temp }}/control-evidence/
+            ${{ runner.temp }}/runtime-ldd.txt
+            ${{ runner.temp }}/build-duration/signal-frontier-source.zip
+            ${{ runner.temp }}/build-duration/pipeline-receipt.json
+          retention-days: 7
+          if-no-files-found: warn
