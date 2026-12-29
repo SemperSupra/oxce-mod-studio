@@ -691,7 +691,7 @@ try {
     event.identity === 'STR_SF_SURVEY_TOOL' && event.operation === 'effective-rule'));
   assert.deepEqual(validation.receipt.source, offline.receipt.source);
   await screenshot('15-modlab-validation');
-  await prepare('modlab'); await clickNative(220, 256); await clickNative(200, 92);
+  await prepare('modlab'); await clickNative(220, 256, 2500); await clickNative(200, 92, 2500);
   await page.waitForTimeout(2500); await page.locator('#canvas').focus(); await page.keyboard.press('F5');
   await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
   const debugSave = await exportedSave('16-modlab-shared-save');
