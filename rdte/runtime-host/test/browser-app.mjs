@@ -840,6 +840,55 @@ try {
     await profile.selectOption(spec.id === 'orbital' ? 'baseline' : 'orbital');
     await expect(profile).toHaveValue(spec.id);
     await expect(page.locator('#status')).toContainText('strategic profile is locked');
+
+    // Reload the host page and cold-start a new native engine from this exact
+    // profile save. The continuation copy keeps the original slot untouched;
+    // verify that the native game and host receipt both recover the profile.
+    await page.close();
+    page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
+    await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+    profile = page.locator('#strategic-profile');
+    await profile.selectOption(spec.id);
+    await expect(profile).toHaveValue(spec.id);
+    await selectSavedCampaign(campaignId);
+    await expect(page.locator('#save-id')).toHaveValue(campaignId);
+    await selectSavedSlot('_quick_.asav');
+    await expect(page.locator('#resume-copy')).toBeEnabled();
+    await page.locator('#resume-copy').click();
+    await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
+    const continuationId = await page.locator('#save-id').inputValue();
+    assert.match(continuationId, /^resume-/);
+    await page.locator('#start-runtime').click();
+    await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
+    await expect(page.locator('#log')).toContainText('Loading last saved game', { timeout: 60000 });
+    await page.waitForTimeout(2500);
+    await page.locator('#canvas').focus(); await page.keyboard.press('F5');
+    await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
+    const reloaded = await exportedSave(`profile-${spec.id}-cold-reload`);
+    assert.notEqual(reloaded.sha256, saved.sha256, `${spec.id} cold reload must create a new native save`);
+    assert.equal(reloaded.game.bases[0].soldiers.length, spec.soldiers);
+    assert.equal(reloaded.game.bases[0].scientists, spec.scientists);
+    assert.equal(reloaded.game.bases[0].engineers, spec.engineers);
+    assert.equal(reloaded.game.bases[0].items.STR_SF_SURVEY_SHELL, spec.shells);
+    const reloadedHeader = parseAllDocuments(reloaded.bytes.toString()).map(doc => doc.toJSON())
+      .find(value => Array.isArray(value?.mods));
+    assert.ok(reloadedHeader?.mods.some(value => String(value).includes(`${spec.overlay} ver:`)),
+      `${spec.id} cold-reloaded save must retain its profile overlay`);
+    const reloadDiag = await diagnostics(`profile-${spec.id}-cold-reload-receipt`);
+    assert.equal(reloadDiag.receipt.profileId, spec.id);
+    assert.equal(reloadDiag.receipt.resumeSelection.path, '_quick_.asav');
+    assert.equal(reloadDiag.receipt.resumeSelection.sha256, saved.sha256);
+    await quitCampaign();
+    const reloadExit = await diagnostics(`profile-${spec.id}-cold-reload-normal-exit`);
+    assert.equal(reloadExit.exitCode, 0, `${spec.id} cold-reloaded runtime must exit cleanly`);
+    assert.equal(reloadExit.receipt.profileId, spec.id);
+    lastProfileSave = reloaded;
+    lastProfileDiagnostics = reloadExit;
+    profileStartEvidence.at(-1).coldReload = {
+      sourceSaveSHA256: saved.sha256, continuationSaveSHA256: reloaded.sha256,
+      continuationCampaignId: continuationId, overlayRecordedInNativeSave: true,
+      exactOpeningState: true, resumeSelectionBoundToSource: true, normalExit: 0
+    };
   }
   observations.strategicProfileNativeStarts = { allFiveOverlaysLoaded: true, allFiveNativeSavesReadBack: true,
     independentCampaignNamespaces: true, profileLockAfterSave: true, cases: profileStartEvidence };
