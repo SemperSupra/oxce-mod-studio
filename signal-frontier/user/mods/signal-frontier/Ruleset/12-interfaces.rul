@@ -711,7 +711,7 @@ interfaces:
     color: 133
   - id: button
     color: 133
-    color2: 15
+    color2: 1
   - id: errorPalette
     color: 0
   - id: errorMessage
@@ -745,11 +745,11 @@ interfaces:
     color2: 208
   - id: list
     color: 239
-    color2: 48
+    color2: 7
     border: 218
   - id: button
     color: 133
-    color2: 15
+    color2: 1
 - type: dependencyTree
   backgroundImage: BACK13.SCR
   palette: PAL_BASESCAPE

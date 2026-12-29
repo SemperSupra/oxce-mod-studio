@@ -556,8 +556,8 @@
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/12-interfaces.rul",
-      "size": 29718,
-      "sha256": "43ae444039ec31477b00514b80996ee079a1da47227c0237778e8d5b8d87160a"
+      "size": 29715,
+      "sha256": "bcc97decdc58bbe6a896ad6ad80251aa9622fafbb6474017707b35bdd3125ede"
     },
     {
       "path": "user/mods/signal-frontier/Ruleset/20-personnel.rul",
@@ -591,16 +591,16 @@
     }
   ],
   "fileCount": 117,
-  "bytes": 520396,
-  "treeSha256": "99f27fcdcb70937b9413858d9a6cf4552f10e93d1d35937299e37a1a25c3d566",
+  "bytes": 520393,
+  "treeSha256": "f2904c21d1dfdf87d65c1e876b160dd1ba7a411796bcc5af19d5737fb9a58f16",
   "expectedBuild": {
     "buildFiles": 135,
-    "archiveSha256": "da7fce2d2c0d51c3b06a9caad1848a344055b44d97da67e26d2fac0402c8f49e",
-    "archiveSize": 12341436,
-    "contentTreeSha256": "df32dc05d9be99aff3673de34a05fc8e5de6f78e93f99ba3397b71d63c7a17e0",
+    "archiveSha256": "5bbeac59be12e4aed10902bb3530f7afe64310f8e73c8e57be0a9ef89944faec",
+    "archiveSize": 12341433,
+    "contentTreeSha256": "7f75fde1ad3539a9a061bdd394bf562451bbceb6a42cfe59b193e5f988fb40be",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },
-  "rewriteNote": "Combined independent stock visual studies over published #207. No engine, save schema, mission, economy, or item binding change. Candidate only pending exact rebuild and independent review.",
+  "rewriteNote": "Isolated debrief and Lost in Service label contrast candidate above #209; three existing palette references only. Pending native evidence and independent review.",
   "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 117-file snapshot; the build ignores $schema."
 }
