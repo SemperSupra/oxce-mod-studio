@@ -800,8 +800,19 @@ try {
     assert.equal(diag.receipt.profileId, spec.id);
     assert.ok(diag.receipt.profileOverlaySha256);
     assert.equal(diag.receipt.saveNamespace, `signal-frontier.${spec.id}`);
-    const overlayPath = resolve(root, `user/mods/${spec.overlay}/Ruleset/30-strategy.rul`);
-    const overlayRules = parse(await readFile(overlayPath, 'utf8'));
+    const overlayPath = `user/mods/${spec.overlay}/Ruleset/30-strategy.rul`;
+    const overlaySource = await page.evaluate(async path => {
+      const { openIndexedStore } = await import('./workspace/indexeddb.mjs');
+      const { openStoredRepository } = await import('./workspace/index.mjs');
+      const store = await openIndexedStore();
+      try {
+        const project = await openStoredRepository({ store, projectId: 'signal-frontier' });
+        const file = (await project.snapshot()).files.find(entry => entry.path === path);
+        if (!file) throw new Error(`Selected project is missing ${path}`);
+        return new TextDecoder().decode(file.bytes);
+      } finally { store.close(); }
+    }, overlayPath);
+    const overlayRules = parse(overlaySource);
     const event = overlayRules.events?.find(value => value.name === spec.event);
     const trigger = overlayRules.eventScripts?.find(value => value.type === spec.trigger);
     assert.ok(event, `${spec.id} must package its declared follow-on event`);
