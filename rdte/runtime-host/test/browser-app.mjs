@@ -769,6 +769,7 @@ try {
       tags: ['sfRelayResurvey', 'sfSecondSignal'] }
   ];
   const profileStartEvidence = [];
+  let lastProfileSave = null, lastProfileDiagnostics = null;
   for (const spec of profileStartCases) {
     const campaignId = `profile-${spec.id}`;
     await page.locator('#save-id').fill(campaignId);
@@ -784,6 +785,7 @@ try {
     await page.locator('#canvas').focus(); await page.keyboard.press('F5');
     await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
     const saved = await exportedSave(`profile-${spec.id}`);
+    lastProfileSave = saved;
     const base = saved.game.bases[0];
     assert.equal(saved.game.bases.length, 1, `${spec.id} must start one supported Aster base`);
     assert.equal(base.name, 'Profile Base');
@@ -828,6 +830,13 @@ try {
       overlayRecordedInNativeSave: true, followOnDefinition: 'PASS_SOURCE_SHAPE',
       followOnCampaignDelivery: 'NOT_RUN' });
     await quitCampaign();
+    const profileExit = await diagnostics(`profile-${spec.id}-normal-exit`);
+    assert.equal(profileExit.exitCode, 0, `${spec.id} must exit cleanly`);
+    assert.equal(profileExit.error, null, `${spec.id} must not report a terminal error`);
+    assert.equal(profileExit.receipt.profileId, spec.id);
+    assert.equal(profileExit.receipt.saveNamespace, `signal-frontier.${spec.id}`);
+    lastProfileDiagnostics = profileExit;
+    profileStartEvidence.at(-1).normalExit = { exitCode: profileExit.exitCode, profileId: profileExit.receipt.profileId };
     await profile.selectOption(spec.id === 'orbital' ? 'baseline' : 'orbital');
     await expect(profile).toHaveValue(spec.id);
     await expect(page.locator('#status')).toContainText('strategic profile is locked');
@@ -858,9 +867,9 @@ try {
   } finally { page.off('request', recordRequest); }
   assert.deepEqual(refusedRequests, [], 'Stale preflight requested network/cache resources');
   const retained = await diagnostics('20-last-successful-diagnostics-after-refusal');
-  assert.deepEqual(retained, debug, 'Stale preflight discarded or changed previous run evidence');
+  assert.deepEqual(retained, lastProfileDiagnostics, 'Stale preflight discarded or changed previous run evidence');
   const retainedSave = await exportedSave('21-save-after-refusal');
-  assert.equal(retainedSave.sha256, debugSave.sha256);
+  assert.equal(retainedSave.sha256, lastProfileSave.sha256);
   observations.editedSourceRejectsOldBuild = true;
   observations.stalePreflight = { engineAcquisitionRequests: refusedRequests,
     previousDiagnosticRun: retained.receipt.runId, previousDiagnosticsUnchanged: true,
