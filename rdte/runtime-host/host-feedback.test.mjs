@@ -257,3 +257,16 @@ test('viewport follows native drawing dimensions without changing the engine buf
   canvas.height = 0; assert.equal(fitted.refresh(), false); assert.equal(aspect, String(800/600));
   fitted.disconnect(); assert.equal(disconnected, true);
 });
+
+test('visual viewport shrink fits presentation without changing native screen size', () => {
+  const values = new Map(), canvas = { width: 3440, height: 1440 };
+  const host = { visualViewport: { height: 680 } };
+  const stage = { style: { setProperty(k,v) { values.set(k,v); }, removeProperty(k) { values.delete(k); } } };
+  const fit = bindGameViewport(canvas, stage, null, host);
+  assert.equal(values.get('--game-visible-height'), '680px');
+  host.visualViewport.height = 140; fit.refresh();
+  assert.equal(values.get('--game-visible-height'), '140px');
+  assert.deepEqual(canvas, { width:3440,height:1440 });
+  host.visualViewport.height = 0; fit.refresh();
+  assert.ok(!values.has('--game-visible-height'));
+});
