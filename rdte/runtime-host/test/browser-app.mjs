@@ -154,11 +154,25 @@ try {
   await expect(page.locator('#profile-follow-on')).toContainText('subsurface methods review');
   await expect(page.locator('#profile-tradeoff')).toContainText('Two fewer opening field specialists');
   await screenshot('00-profile-expanded');
+  const profileDisclosureRows = [];
+  for (const id of ['baseline', 'aggressive-above-ground', 'research-subsurface', 'seabased', 'undersea', 'orbital']) {
+    await profile.selectOption(id);
+    const row = {
+      id,
+      summary: (await page.locator('#profile-summary').textContent()).trim(),
+      startingAssets: (await page.locator('#profile-starting-assets').textContent()).trim(),
+      followOn: (await page.locator('#profile-follow-on').textContent()).trim(),
+      tradeoff: (await page.locator('#profile-tradeoff').textContent()).trim()
+    };
+    for (const field of ['summary', 'startingAssets', 'followOn', 'tradeoff']) assert.ok(row[field], `${id} must disclose ${field}`);
+    profileDisclosureRows.push(row);
+  }
   await profile.selectOption('baseline');
   await profileDetails.locator('summary').click();
   await expect(profileDetails).not.toHaveAttribute('open');
   observations.strategicProfileDisclosure = { baselineDefault: true, oneLineSummary: true,
-    expandedStartFollowOnTradeoff: true, returnedToBaseline: true };
+    expandedStartFollowOnTradeoff: true, allSixProfilesDisclosed: true, rows: profileDisclosureRows,
+    returnedToBaseline: true };
   // Workshop UI measurements, distinct from native game qualification.
   const targets = {};
   for (const [label, viewport] of [
@@ -727,6 +741,77 @@ try {
     nativeSaveSHA256: debugSave.sha256, independentSoundVolume: 84, normalExit: 0,
     debugTraceEvents: debug.traceInspection.events };
   await context.setOffline(false);
+  // Exercise each non-default posture through the exact compiled native engine.
+  // Each test uses a fresh campaign ID so the profile lock and save namespace
+  // are exercised without mutating the established baseline campaign.
+  const profileStartCases = [
+    { id: 'aggressive-above-ground', overlay: 'sf-profile-aggressive', soldiers: 6, scientists: 2, engineers: 0, shells: 8,
+      event: 'STR_SF_AGGRESSIVE_RELAY_RESPONSE', trigger: 'STR_SF_AGGRESSIVE_RELAY_RESPONSE_TRIGGER', funds: -25000, tags: ['sfRelayResurvey'] },
+    { id: 'research-subsurface', overlay: 'sf-profile-research', soldiers: 2, scientists: 6, engineers: 0, shells: 6,
+      event: 'STR_SF_SUBSURFACE_REVIEW', trigger: 'STR_SF_SUBSURFACE_REVIEW_TRIGGER', spawnedPersons: 1 },
+    { id: 'seabased', overlay: 'sf-profile-seabased', soldiers: 3, scientists: 4, engineers: 1, shells: 8,
+      event: 'STR_SF_SEABASED_RESUPPLY', trigger: 'STR_SF_SEABASED_RESUPPLY_TRIGGER', funds: 15000, tags: ['sfRelayResurvey'] },
+    { id: 'undersea', overlay: 'sf-profile-undersea', soldiers: 2, scientists: 5, engineers: 1, shells: 6,
+      event: 'STR_SF_UNDERSEA_SECOND_SIGNAL', trigger: 'STR_SF_UNDERSEA_SECOND_SIGNAL_TRIGGER', tags: ['sfSecondSignal'] },
+    { id: 'orbital', overlay: 'sf-profile-orbital', soldiers: 2, scientists: 6, engineers: 0, shells: 8,
+      event: 'STR_SF_ORBITAL_SIGNAL_WINDOW', trigger: 'STR_SF_ORBITAL_SIGNAL_WINDOW_TRIGGER', funds: -50000,
+      tags: ['sfRelayResurvey', 'sfSecondSignal'] }
+  ];
+  const profileStartEvidence = [];
+  for (const spec of profileStartCases) {
+    const campaignId = `profile-${spec.id}`;
+    await page.locator('#save-id').fill(campaignId);
+    await profile.selectOption(spec.id);
+    await expect(profile).toHaveValue(spec.id);
+    await prepare();
+    await clickNative(220, 200); await clickNative(320, 82); await clickNative(238, 344); await clickNative(320, 205);
+    await page.locator('#text-keyboard-toggle').click();
+    await page.locator('#game-text').fill('Profile Base');
+    await page.getByRole('button', { name: 'Send and Enter' }).click();
+    await expect(page.locator('#text-keyboard')).toBeHidden();
+    await page.waitForTimeout(1500);
+    await page.locator('#canvas').focus(); await page.keyboard.press('F5');
+    await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
+    const saved = await exportedSave(`profile-${spec.id}`);
+    const base = saved.game.bases[0];
+    assert.equal(saved.game.bases.length, 1, `${spec.id} must start one supported Aster base`);
+    assert.equal(base.name, 'Profile Base');
+    assert.equal(base.facilities.length, 5, `${spec.id} changed the shared opening facilities`);
+    assert.equal(base.soldiers.length, spec.soldiers, `${spec.id} opening field team differs from the profile record`);
+    assert.equal(base.scientists, spec.scientists, `${spec.id} opening analysis staff differs from the profile record`);
+    assert.equal(base.engineers, spec.engineers, `${spec.id} opening engineering staff differs from the profile record`);
+    assert.equal(base.items.STR_SF_SURVEY_SHELL, spec.shells, `${spec.id} opening survey supplies differ from the profile record`);
+    assert.equal(base.crafts.length, 1, `${spec.id} must preserve the supported responder craft`);
+    const saveHeader = parseAllDocuments(saved.bytes.toString()).map(doc => doc.toJSON()).find(value => Array.isArray(value?.mods));
+    assert.ok(saveHeader?.mods.some(value => String(value).includes(`${spec.overlay} ver:`)),
+      `${spec.id} native save must record its exact overlay`);
+    const diag = await diagnostics(`profile-${spec.id}-receipt`);
+    assert.equal(diag.receipt.profileId, spec.id);
+    assert.ok(diag.receipt.profileOverlaySha256);
+    assert.equal(diag.receipt.saveNamespace, `signal-frontier.${spec.id}`);
+    const overlayPath = resolve(root, `user/mods/${spec.overlay}/Ruleset/30-strategy.rul`);
+    const overlayRules = parse(await readFile(overlayPath, 'utf8'));
+    const event = overlayRules.events?.find(value => value.name === spec.event);
+    const trigger = overlayRules.eventScripts?.find(value => value.type === spec.trigger);
+    assert.ok(event, `${spec.id} must package its declared follow-on event`);
+    assert.deepEqual(trigger?.researchTriggers, { STR_SF_RELAY_RESEARCH: true });
+    assert.deepEqual(trigger?.oneTimeSequentialEvents, [spec.event]);
+    if ('funds' in spec) assert.equal(event.funds, spec.funds);
+    if ('spawnedPersons' in spec) assert.equal(event.spawnedPersons, spec.spawnedPersons);
+    if (spec.tags) assert.deepEqual(event.adhocMissionScriptTags, spec.tags);
+    profileStartEvidence.push({ id: spec.id, overlay: spec.overlay, campaignId, nativeSaveSHA256: saved.sha256,
+      profileOverlaySHA256: diag.receipt.profileOverlaySha256, saveNamespace: diag.receipt.saveNamespace,
+      opening: { soldiers: base.soldiers.length, scientists: base.scientists, engineers: base.engineers,
+        surveyShells: base.items.STR_SF_SURVEY_SHELL, facilities: base.facilities.length, crafts: base.crafts.length },
+      overlayRecordedInNativeSave: true, followOnDefinition: 'PASS_SOURCE_SHAPE',
+      followOnCampaignDelivery: 'NOT_RUN' });
+    await quitCampaign();
+    await profile.selectOption(spec.id === 'orbital' ? 'baseline' : 'orbital');
+    await expect(profile).toHaveValue(spec.id);
+    await expect(page.locator('#status')).toContainText('strategic profile is locked');
+  }
+  observations.strategicProfileNativeStarts = { allFiveOverlaysLoaded: true, allFiveNativeSavesReadBack: true,
+    independentCampaignNamespaces: true, profileLockAfterSave: true, cases: profileStartEvidence };
   await page.evaluate(async () => {
     const { openIndexedStore } = await import('./workspace/indexeddb.mjs');
     const { openStoredRepository } = await import('./workspace/index.mjs');
