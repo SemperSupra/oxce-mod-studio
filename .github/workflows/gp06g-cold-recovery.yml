@@ -1,0 +1,135 @@
+name: GP-06G cold native save import and recovery
+on:
+  push:
+    branches: [rdte/gp06g-cold-recovery-1229]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Fetch immutable public stage and synthetic save
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eux
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/18113929931/zip > stage.zip
+          echo 'c0397bff3fdafbfcd730319d14064e652b787fd24c2f04d2f10d74c22ed06e12  stage.zip' | sha256sum -c -
+          unzip -q stage.zip -d stage
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/18122065002/zip > fixture.zip
+          echo '1f60010c551b79898998371f8d09dc6fa498e88d4b651d7f295fd91099dc6b0a  fixture.zip' | sha256sum -c -
+          unzip -q fixture.zip orientation.asav -d fixture
+          mkdir evidence
+          python3 -m venv .venv
+          .venv/bin/python -m pip install playwright==1.51.0 pyyaml
+          .venv/bin/python -m playwright install --with-deps chromium
+      - name: Cold browser context stock import and recovery
+        run: |
+          cat > evidence/witness.py <<'PY'
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          from functools import partial
+          from threading import Thread
+          from playwright.sync_api import sync_playwright,expect
+          import json,yaml,hashlib
+          out=Path('evidence'); stage=Path('stage/preview').resolve()
+          raw=Path('fixture/orientation.asav').read_bytes()
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          expected='c2933834104048d764d9053d9a2df93564405c27032aa27f7d2f84cad841cba8'
+          assert sha(raw)==expected
+          def game(raw):
+           games=[x for x in yaml.safe_load_all(raw.decode()) if isinstance(x,dict) and isinstance(x.get('bases'),list)]
+           assert len(games)==1
+           return games[0]
+          original=game(raw)
+          class Quiet(SimpleHTTPRequestHandler):
+           def log_message(self,*a):pass
+           extensions_map={**SimpleHTTPRequestHandler.extensions_map,'.mjs':'text/javascript','.wasm':'application/wasm'}
+          server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(stage)))
+          Thread(target=server.serve_forever,daemon=True).start()
+          r={'kind':'NEW_CONTEXT_NATIVE_IMPORT_RESUME_COPY','source_sha256':expected,'lifecycle':[],'errors':[]}
+          def saved_rows(p,id):
+           return p.evaluate("""async id=>{const {openIndexedStore}=await import('./workspace/indexeddb.mjs');const s=await openIndexedStore();try{return await Promise.all((await s.listSaves(['signal-frontier'])).filter(({key})=>key.length===3&&key[1].endsWith('.'+id)&&/\\.(?:a?sav)$/.test(key[2])).map(async ({key,value})=>({key,name:key[2],sha256:value.sha256,bytes:Array.from(value.bytes),bytesDigest:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',value.bytes)),b=>b.toString(16).padStart(2,'0')).join('')})))}finally{s.close()}}""",id)
+          def meta(rows):return [{k:v for k,v in x.items() if k!='bytes'} for x in rows]
+          try:
+           with sync_playwright() as pw:
+            b=pw.chromium.launch()
+            r['browser']=b.version
+            ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=1.25,accept_downloads=True)
+            p=ctx.new_page();p.on('pageerror',lambda e:r['errors'].append(str(e)))
+            p.on('crash',lambda _:r['lifecycle'].append('crash'))
+            p.on('framenavigated',lambda f:r['lifecycle'].append(f.url) if f==p.main_frame else None)
+            try:
+             p.goto(f'http://127.0.0.1:{server.server_port}/',wait_until='domcontentloaded')
+             p.locator('#library-tools > summary').click()
+             p.locator('#save-id').fill('g4c-source')
+             p.locator('#save-id').dispatch_event('change')
+             expect(p.locator('#save-library-status')).to_contain_text('No saved games in this campaign.',timeout=30000)
+             expect(p.locator('#resume-copy')).to_be_disabled()
+             assert saved_rows(p,'g4c-source')==[]
+             p.locator('#import-save').set_input_files({'name':'fixture.invalid','mimeType':'application/octet-stream','buffer':raw})
+             expect(p.locator('#error')).to_contain_text('Select a native .sav or .asav file.')
+             assert saved_rows(p,'g4c-source')==[]
+             expect(p.locator('#resume-copy')).to_be_disabled()
+             r['invalidExtensionRejected']=True
+             p.locator('#import-save').set_input_files({'name':'_quick_.asav','mimeType':'application/octet-stream','buffer':raw})
+             expect(p.locator('#save-library-status')).to_contain_text('1 saved game(s)',timeout=30000)
+             expect(p.locator('#saved-slot')).to_have_value('_quick_.asav')
+             before=saved_rows(p,'g4c-source')
+             assert len(before)==1 and before[0]['sha256']==before[0]['bytesDigest']==expected,before
+             r['sourceBefore']=meta(before)
+             p.locator('#resume-copy').click()
+             p.locator('#start-runtime').wait_for(state='visible',timeout=90000)
+             continuation=p.locator('#save-id').input_value()
+             assert continuation.startswith('resume-') and continuation!='g4c-source'
+             r['continuation']=continuation
+             p.locator('#start-runtime').click()
+             expect(p.locator('#log')).to_contain_text('OpenXcom started successfully!',timeout=60000)
+             expect(p.locator('#log')).to_contain_text('Loading last saved game',timeout=60000)
+             p.wait_for_timeout(2500)
+             expect(p.locator('#save-status')).to_have_text('')
+             c=p.locator('#canvas')
+             p.set_viewport_size({'width':844,'height':390});p.wait_for_timeout(500)
+             c.scroll_into_view_if_needed();c.screenshot(path=str(out/'resumed.png'))
+             r['canvas']=c.evaluate('c=>({backing:[c.width,c.height],rect:c.getBoundingClientRect().toJSON()})')
+             c.focus();p.keyboard.press('F5')
+             expect(p.locator('#save-status')).to_contain_text('Saved in this browser',timeout=20000)
+             rows=saved_rows(p,continuation)
+             assert len(rows)==1 and rows[0]['name']=='_quick_.asav'
+             got=bytes(rows[0]['bytes']);assert sha(got)==rows[0]['sha256']==rows[0]['bytesDigest']
+             restored=game(got)
+             assert restored['bases']==original['bases'] and restored['funds']==original['funds']
+             assert sha(got)!=expected
+             r['recovered']=meta(rows)
+             (out/'recovered.asav').write_bytes(got)
+             p.locator('.diagnostics').evaluate('el=>el.open=true')
+             with p.expect_download(timeout=15000) as d:p.locator('#export-diagnostics').click()
+             diag=json.loads(Path(d.value.path()).read_text())
+             assert diag['receipt']['saveId']==continuation and diag['receipt']['resumeSelection']=={'path':'_quick_.asav','sha256':expected},diag['receipt']
+             r['resumeSelection']=diag['receipt']['resumeSelection']
+             after=saved_rows(p,'g4c-source');assert before==after
+             r['sourceAfter']=meta(after)
+             assert 'crash' not in r['lifecycle'] and not r['errors']
+             r['status']='PASS_COLD_NATIVE_COPY_RECOVERY'
+            except Exception as e:
+             r['status']='FAIL_OR_BLOCKED';r['failure']=str(e)[:2000]
+             try:p.screenshot(path=str(out/'failure.png'),timeout=5000)
+             except Exception:pass
+            finally:
+             try:r['log']=p.locator('#log').text_content(timeout=3000)
+             except Exception:pass
+             (out/'receipt.json').write_text(json.dumps(r,indent=2));print(json.dumps({k:v for k,v in r.items() if k!='log'},indent=2),flush=True)
+             ctx.close();b.close()
+          finally:server.shutdown()
+          if r.get('status')!='PASS_COLD_NATIVE_COPY_RECOVERY':raise SystemExit(1)
+          PY
+          .venv/bin/python evidence/witness.py
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: gp06g-cold-recovery
+          path: evidence/
+          retention-days: 7
