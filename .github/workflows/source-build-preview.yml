@@ -257,6 +257,10 @@ jobs:
         if: runner.os != 'Linux'
         shell: bash
         run: npx playwright install chromium
+      - name: Restore exact byte-pinned browser oracle after Windows checkout
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git -c core.autocrlf=false checkout -- rdte/runtime-host/test/browser-app.mjs
       - name: Replay stock and ModLab from the exact built stage
         shell: bash
         env:
