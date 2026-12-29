@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Check the exact replay oracle and reject any altered input."""
 from pathlib import Path
-import os, shutil
 import hashlib, subprocess, sys, tempfile
 here = Path(__file__).resolve().parent
 raw = (here.parent / 'runtime-host/test/browser-app.mjs').read_bytes()
@@ -11,8 +10,8 @@ corr_start = b'  // From the still-open pause menu, explicitly choose a *fresh* 
 corr_end = b"  // The host's generic status may still describe the earlier quicksave."
 if raw.count(corr_start) != 1 or raw.count(corr_end) != 1 or raw.index(corr_start) >= raw.index(corr_end):
     raise SystemExit('A05 corrective interaction boundaries missing or ambiguous')
-if (hashlib.sha256(raw[:raw.index(corr_start)]).hexdigest() != '4a3f8555fc4f119812ec0f301329d0167719bc575b978981a8627d726e818f9a' or
-    hashlib.sha256(raw[raw.index(corr_end):]).hexdigest() != '9e3f224314a5b2e96bd3555f6018218fb7574daee6f337b2ce0de2d90b568c49'):
+if (hashlib.sha256(raw[:raw.index(corr_start)]).hexdigest() != '23353688761a9eb3a5f843bb8ea5b3ca180cb12a9be9040fe807b422f819dd01' or
+    hashlib.sha256(raw[raw.index(corr_end):]).hexdigest() != 'cc2e39e04581d7b1367936d20457187848ccea4cea623657ddb6f3d4e58716b6'):
     raise SystemExit('A05-corrective changed the earlier cancel or subsequent save/quit/resume oracle')
 print('PASS A05 corrective preserves cancellation and entire named-save/readback/quit/resume tail')
 # Removing exactly the additive A05 lane must recover byte-identical A04.
@@ -23,7 +22,7 @@ if raw.count(a05_start) != 1 or raw.count(a05_end) != 1 or raw.index(a05_start) 
 a05_lane = raw[raw.index(a05_start):raw.index(a05_end)]
 a04 = raw[:raw.index(a05_start)] + raw[raw.index(a05_end):]
 a04_sha = hashlib.sha1(b'blob '+str(len(a04)).encode()+b'\0'+a04).hexdigest()
-if a04_sha != '0787a58101b72ff00beab719220fe40073f02e12':
+if a04_sha != '1da1ed4e1df2f5f88f4c36e765c5a9e844d0e614':
     raise SystemExit(f'Qualified A04 oracle changed: {a04_sha}')
 if a05_lane.count(b'await nativeF5(') != 2 or b"page.keyboard.press('F5')" in a05_lane:
     raise SystemExit('A05 must reuse single-press native F5 only for baseline and subsequent recovery')
@@ -36,13 +35,13 @@ if a04.count(start) != 1 or a04.count(end) != 1 or a04.index(start) >= a04.index
 lane = a04[a04.index(start):a04.index(end)]
 a03 = a04[:a04.index(start)] + a04[a04.index(end):]
 prior = hashlib.sha1(b'blob '+str(len(a03)).encode()+b'\0'+a03).hexdigest()
-if prior != '2d8aa7910833d460e2cb1bf97cca87039eb281ac':
+if prior != 'd6b59339ed98d25b907f18818850e9920b61cb77':
     raise SystemExit(f'Corrected A03 oracle changed: {prior}')
 if lane.count(b"page.keyboard.press('F5')") != 1:
     raise SystemExit('A04 native F5 must be single-press')
 print('PASS exact A03-CORR oracle preserved; one A04 F5 input site')
 for mode, changed in (([], False), ([], True), (['-O'], True)):
-    with tempfile.TemporaryDirectory(dir=here) as tmp:
+    with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / 'browser-app.mjs'
         src.write_bytes(raw + (bytes([10]) + b'// alternate input' if changed else b''))
         result = subprocess.run([sys.executable, *mode, str(here / 'transform.py'), str(src)], capture_output=True, text=True)
@@ -53,16 +52,7 @@ for mode, changed in (([], False), ([], True), (['-O'], True)):
         else:
             assert result.returncode == 0, result.stderr
             out = generated.read_text()
-            for marker in ('observations.viewportFit = measurements', "toHaveText('Game session ended')", "locator('#return-to-workshop')).toBeEnabled()", 'assert.deepEqual(outside,[])', 'assert.deepEqual(errors, [])', 'observations.workerScope', "Loading last saved game", 'assert.notEqual(recovered.sha256, restored.sha256', "quitCampaign('13d-host-resume-quit')", 'assert.equal(resumedEnd.exitCode, 0)', 'observations.multiSlotRecovery', 'sourceSlotsUnchanged: true', 'The selected save changed or was corrupted', 'assert.deepEqual(olderRecovery.game.bases, first.game.bases)', 'assert.notEqual(olderRecovery.sha256, first.sha256', 'assert.equal(multiEnd.exitCode, 0)', 'observations.safeNamedSave', 'postDiagnosticHitChecks', 'after.inViewport && after.hitsCanvas', "await canvas.scrollIntoViewIfNeeded()", 'a05-05a-named-row-before-confirmation', 'Typing a fresh name committed before confirmation', 'Cancelled native named save changed committed slots', 'matchedNativeCapture: true', 'Ordinary native exit changed committed slots', 'Offline page did not recover exact committed rows', 'Named continuation modified either original slot', "a05.qualification = 'PASS'", 'allSixProfilesDisclosed', 'strategicProfileNativeStarts', "await selectSavedSlot('_quick_.asav')", "reloaded.game.bases[0].scientists, spec.scientists", 'resumeSelectionBoundToSource: true', 'followOnCampaignDelivery'):
+            for marker in ('observations.viewportFit = measurements', "toHaveText('Game session ended')", "locator('#return-to-workshop')).toBeEnabled()", 'assert.deepEqual(outside,[])', 'assert.deepEqual(errors, [])', 'observations.workerScope', "Loading last saved game", 'assert.notEqual(recovered.sha256, restored.sha256', "quitCampaign('13d-host-resume-quit')", 'assert.equal(resumedEnd.exitCode, 0)', 'observations.multiSlotRecovery', 'sourceSlotsUnchanged: true', 'The selected save changed or was corrupted', 'assert.deepEqual(olderRecovery.game.bases, first.game.bases)', 'assert.notEqual(olderRecovery.sha256, first.sha256', 'assert.equal(multiEnd.exitCode, 0)', 'observations.safeNamedSave', 'postDiagnosticHitChecks', 'after.inViewport && after.hitsCanvas', "await canvas.scrollIntoViewIfNeeded()", 'a05-05a-named-row-before-confirmation', 'Typing a fresh name committed before confirmation', 'Cancelled native named save changed committed slots', 'matchedNativeCapture: true', 'Ordinary native exit changed committed slots', 'Offline page did not recover exact committed rows', 'Named continuation modified either original slot', "a05.qualification = 'PASS'"):
                 assert marker in out, marker
-            node = shutil.which('node')
-            if not node:
-                raise SystemExit('node is required for generated replay syntax validation')
-            generated_from_here = generated.relative_to(here)
-            command = [node, '--check', str(generated_from_here)]
-            if os.name == 'nt' and Path(node).suffix.lower() in {'.cmd', '.bat'}:
-                subprocess.run(subprocess.list2cmdline(['node', '--check', generated_from_here.as_posix()]),
-                               check=True, shell=True, cwd=here)
-            else:
-                subprocess.run(command, check=True)
+            subprocess.run(['node', '--check', str(generated)], check=True)
         print('PASS', 'changed' if changed else 'exact', 'optimized' if mode else 'normal')

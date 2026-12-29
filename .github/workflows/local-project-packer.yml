@@ -1,5 +1,6 @@
 name: Local project packer checks
 on:
+  workflow_dispatch:
   pull_request:
     paths: ['tools/local-project-packer/**', '.github/workflows/local-project-packer.yml']
   push:

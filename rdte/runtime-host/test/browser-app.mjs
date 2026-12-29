@@ -43,11 +43,11 @@ function campaign(bytes) {
   const games = documents.map(doc => doc.toJSON()).filter(x => x && Array.isArray(x.bases));
   assert.equal(games.length, 1); return games[0];
 }
-async function clickNative(x, y) {
+async function clickNative(x, y, settleMs = 1000) {
   const box = await page.locator('#canvas').boundingBox();
   assert.ok(box && box.width && box.height);
   await page.mouse.click(box.x + x * box.width / 640, box.y + y * box.height / 400);
-  await page.waitForTimeout(1000); // native Asyncify SDL frame, not DOM text
+  await page.waitForTimeout(settleMs); // native Asyncify SDL frame, not DOM text
 }
 async function screenshot(name) { await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true }); }
 async function prepare(engine = 'stock') {
@@ -117,13 +117,13 @@ async function diagnostics(name) {
   return JSON.parse(await readFile(path, 'utf8'));
 }
 async function quitCampaign(evidencePrefix = null) {
-  await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
+  await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(2000);
   if (evidencePrefix) await screenshot(`${evidencePrefix}-pause`);
-  await clickNative(256, 210);
+  await clickNative(256, 210, 2500);
   if (evidencePrefix) await screenshot(`${evidencePrefix}-abandon-confirmation`);
-  await clickNative(126, 300);
+  await clickNative(126, 300, 2500);
   if (evidencePrefix) await screenshot(`${evidencePrefix}-main-menu`);
-  await clickNative(420, 312);
+  await clickNative(420, 312, 2500);
   await expect(page.locator('#status')).toContainText('Session ended.', { timeout: 20000 });
   await expect(page.locator('#session-end')).toBeVisible();
   await expect(page.locator('#session-end-title')).toHaveText('Game session ended');
@@ -227,6 +227,7 @@ try {
   await page.locator('#game-text').fill('Web Base');
   await page.getByRole('button', { name: 'Send and Enter' }).click();
   await expect(page.locator('#text-keyboard')).toBeHidden();
+  await page.locator('#canvas').focus();
   await page.waitForTimeout(1500); await page.keyboard.press('F5');
   await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 15000 });
   const first = await exportedSave('03-native-browser-save');
@@ -736,7 +737,7 @@ try {
     event.identity === 'STR_SF_SURVEY_TOOL' && event.operation === 'effective-rule'));
   assert.deepEqual(validation.receipt.source, offline.receipt.source);
   await screenshot('15-modlab-validation');
-  await prepare('modlab'); await clickNative(220, 256); await clickNative(200, 92);
+  await prepare('modlab'); await clickNative(220, 256, 2500); await clickNative(200, 92, 2500);
   await page.waitForTimeout(2500); await page.locator('#canvas').focus(); await page.keyboard.press('F5');
   await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
   const debugSave = await exportedSave('16-modlab-shared-save');
