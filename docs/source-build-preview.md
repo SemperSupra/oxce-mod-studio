@@ -68,6 +68,11 @@ content commit recorded in the build is the public checkout that contained
 the snapshot (PR head, or `main`); the tree hash is the content identity. No
 private-repo token belongs in this public workflow.
 
-License note: the engine is GPL-3.0 with corresponding source beside each
-WASM. This document states no license for the Studio or game content; that
-choice is still the owner's.
+Licensing: the OXCE engine is GPL-3.0 and each WASM has its complete
+corresponding source beside it. The Signal Frontier snapshot records the
+owner-adopted code/content split: snapshot code is Apache-2.0 and creative
+game content is CC BY 4.0, attributed to SemperSupra contributors. The
+Signal Frontier name and logos are excluded. The exact license texts and
+scope are in the [distribution licensing record](https://github.com/SemperSupra/oxce-mods/blob/main/LICENSING.md).
+Third-party assets retain their own notices; proprietary commercial X-COM
+data is excluded.

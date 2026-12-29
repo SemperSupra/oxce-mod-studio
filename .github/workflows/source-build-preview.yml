@@ -5,8 +5,9 @@ name: Source-build OXCE preview (deploy only on manual dispatch from main)
 #   stock OXCE 8.6.5  668880bb756852f0734cfe92e438e400080a2f4d (MeridianOXC)
 #   ModLab overlay    e9b79d6ebb76f1a14425f841736ffc874bd13baa (SemperSupra/OpenXcom, six blob-asserted files)
 #   game content      signal-frontier/ in this repo: the owner-approved
-#                     116-file chapters I-IV snapshot (license pending),
-#                     hash-pinned in signal-frontier.snapshot.json
+#                     137-file chapters I-IV snapshot plus strategic-profile
+#                     prototype, hash-pinned in signal-frontier.snapshot.json
+#                     with an Apache-2.0 code / CC BY 4.0 content notice
 #   adapter/host      rdte/browser-runtime + rdte/runtime-host in this repo
 # PR and push runs only build and replay (contents: read). Deployment exists
 # solely as a workflow_dispatch job with deploy=true on main; the Pages/OIDC
