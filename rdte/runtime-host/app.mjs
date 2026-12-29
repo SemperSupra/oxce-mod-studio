@@ -37,6 +37,7 @@ function describeHost() {
 describeHost();
 window.addEventListener('resize', describeHost);
 window.visualViewport?.addEventListener('resize', describeHost);
+document.addEventListener('fullscreenchange', () => gameViewport.refresh());
 window.matchMedia?.('(orientation: landscape)')?.addEventListener?.('change', () => {
   if (document.body.dataset.gameActive === 'true') requestAnimationFrame(() => $('game-stage').scrollIntoView({ block: 'center', behavior: 'instant' }));
 });
@@ -511,9 +512,14 @@ $('start-runtime').addEventListener('click', () => {
     saveTimer = setInterval(syncSaves, 2000);
   } catch (error) { showError(error); }
 });
-$('fullscreen').addEventListener('click', () => $('game-container').requestFullscreen().catch(() => {
-  showError(new Error('This browser did not allow full screen. You can continue playing in the game panel.'));
-}));
+$('fullscreen').addEventListener('click', async () => {
+  try {
+    if (typeof $('game-container').requestFullscreen !== 'function') throw new Error('Fullscreen unavailable');
+    await $('game-container').requestFullscreen();
+  } catch {
+    showError(new Error('This browser did not allow full screen. You can continue playing in the game panel.'));
+  }
+});
 $('export-saves').addEventListener('click', () => exportSaves());
 async function exportSaves(key) {
   try {
