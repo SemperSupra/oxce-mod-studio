@@ -848,6 +848,11 @@ try {
     page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
     await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
     profile = page.locator('#strategic-profile');
+    // The host's default campaign-1 already belongs to the earlier baseline
+    // replay and is correctly profile-locked. Select this saved campaign ID
+    // first so profile discovery uses its own namespace on the new page.
+    await page.locator('#save-id').fill(campaignId);
+    await page.locator('#save-id').dispatchEvent('change');
     await profile.selectOption(spec.id);
     await expect(profile).toHaveValue(spec.id);
     const originalProfileRows = await savedRows(campaignId);
