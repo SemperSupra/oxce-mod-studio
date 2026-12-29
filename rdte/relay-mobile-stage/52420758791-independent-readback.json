@@ -1,0 +1,66 @@
+{
+  "portrait": {
+    "baseline": {
+      "width": 294,
+      "height": 183.75,
+      "intrinsic": [
+        1920,
+        1200
+      ],
+      "maxYDrift": 0.0,
+      "maxXDrift": 0,
+      "dialogOCR": true,
+      "afterCancelOCR": true,
+      "cycles": 1,
+      "bufferStable": true,
+      "horizontalOverflow": false
+    },
+    "candidate": {
+      "width": 382,
+      "height": 238.75,
+      "intrinsic": [
+        1920,
+        1200
+      ],
+      "maxYDrift": 0.0,
+      "maxXDrift": 0,
+      "dialogOCR": true,
+      "afterCancelOCR": true,
+      "cycles": 2,
+      "bufferStable": true,
+      "horizontalOverflow": false
+    }
+  },
+  "landscape": {
+    "baseline": {
+      "width": 470.390625,
+      "height": 293.984375,
+      "intrinsic": [
+        1920,
+        1200
+      ],
+      "maxYDrift": 0.0,
+      "maxXDrift": 0.0,
+      "dialogOCR": true,
+      "afterCancelOCR": true,
+      "cycles": 1,
+      "bufferStable": true,
+      "horizontalOverflow": false
+    },
+    "candidate": {
+      "width": 547.1875,
+      "height": 341.984375,
+      "intrinsic": [
+        1920,
+        1200
+      ],
+      "maxYDrift": 0.0,
+      "maxXDrift": 0.0,
+      "dialogOCR": true,
+      "afterCancelOCR": true,
+      "cycles": 2,
+      "bufferStable": true,
+      "horizontalOverflow": false
+    }
+  }
+}

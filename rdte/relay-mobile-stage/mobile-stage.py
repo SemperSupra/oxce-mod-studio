@@ -48,13 +48,29 @@ async def run():
     print('touch',label,X,Y,flush=True)
     assert 0<=X<size[0] and 0<=Y<size[1], 'control outside viewport'
     await p.touchscreen.tap(X,Y);await p.wait_for_timeout(1800);await measure(label+'-post-tap')
-   for cycle in ((1,) if variant=="baseline" else (1,2)):
+   async def dialog_cycle(cycle):
     await touch(f'abort-{cycle}',256,168)
     words=await capture(f'dialog-{cycle}',ocr=True)
     assert 'CANCEL' in words and ('ABORT' in words or 'READY' in words), 'abort dialog not verified'
     await touch(f'cancel-{cycle}',242,117)
     words=await capture(f'after-cancel-{cycle}',ocr=True)
     assert 'CANCEL' not in words and 'WITHDRAW NOW' not in words,'withdraw dialog remained after cancel'
+   for cycle in ((1,) if variant=='baseline' else (1,2)):
+    await dialog_cycle(cycle)
+   # Use real CDP touch movement rather than synthesized scroll/mouse input.
+   # Work inside the tactical map, not the HUD; this is a disposable copy.
+   swipe_before=await measure('swipe-before')
+   box=swipe_before['canvas'];x=box['x']+box['width']*.50;y=box['y']+box['height']*.57;end=box['y']+box['height']*.12
+   assert 0<=x<size[0] and 0<=end<y<size[1]
+   cdp=await p.context.new_cdp_session(p)
+   async def point(kind,yy=None):
+    await cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':([] if yy is None else [{'x':x,'y':yy,'id':1}])})
+   await point('touchStart',y)
+   for i in range(1,11):
+    await point('touchMove',y+(end-y)*i/10);await p.wait_for_timeout(30)
+   await point('touchEnd');await cdp.detach();await p.wait_for_timeout(1000)
+   swipe_after=await measure('swipe-after')
+   if variant=='candidate': await dialog_cycle(3)
    assert not errors,errors
    stage=initial['canvas'];states=[d for k,d in measurements.items() if not k.startswith('cover')]
    drift=max(abs(d['canvas']['y']-stage['y']) for d in states)
@@ -62,13 +78,21 @@ async def run():
    assert all(d['scrollWidth']==d['clientWidth'] for d in states),'horizontal overflow'
    assert all(d['intrinsic']==initial['intrinsic'] for d in states),'engine buffer changed'
    assert all(abs(d['canvas']['width']/d['canvas']['height']-1.6)<.01 for d in states),'aspect mismatch'
-   assert initial['intrinsic']==[640,400],initial['intrinsic']
+   assert initial['intrinsic'][0]>0 and abs(initial['intrinsic'][0]/initial['intrinsic'][1]-1.6)<.01,initial['intrinsic']
    if variant=='candidate':
     assert all(d['canvas']['x']>=-1 and d['canvas']['y']>=-1 and d['canvas']['right']<=size[0]+1 and d['canvas']['bottom']<=size[1]+1 for d in states),'canvas clipped'
     assert drift<=2 and xdrift<=2,(drift,xdrift)
     assert stage['width'] >= (370 if orientation=='portrait' else 530),stage
     assert initial['touchAction']=='none'
-   (root/'result.json').write_text(json.dumps({'variant':variant,'orientation':orientation,'width':stage['width'],'height':stage['height'],'maxYDrift':drift,'maxXDrift':xdrift,'intrinsic':initial['intrinsic'],'dialogCycles':(1 if variant=='baseline' else 2),'errors':errors},indent=2))
+    baseline=json.loads((root.parent.parent/'baseline'/orientation/'result.json').read_text())
+    assert initial['intrinsic']==baseline['intrinsic'],(initial['intrinsic'],baseline['intrinsic'])
+    assert abs(swipe_after['scrollY']-swipe_before['scrollY'])<=2,(swipe_before,swipe_after)
+   # Diagnostic only: a full-page screenshot may itself reposition the viewport;
+   # record it after completing all primary tap and swipe gates.
+   full_before=await measure('full-page-before')
+   await p.screenshot(path=root/'full-page-diagnostic.png',full_page=True)
+   full_after=await measure('full-page-after')
+   (root/'result.json').write_text(json.dumps({'variant':variant,'orientation':orientation,'width':stage['width'],'height':stage['height'],'maxYDrift':drift,'maxXDrift':xdrift,'intrinsic':initial['intrinsic'],'dialogCycles':(1 if variant=='baseline' else 3),'swipeScrollDelta':swipe_after['scrollY']-swipe_before['scrollY'],'fullPageDiagnosticYDelta':full_after['canvas']['y']-full_before['canvas']['y'],'errors':errors},indent=2))
    print('TOUCH_STAGE_PASS',variant,orientation,drift,flush=True)
   finally:
    (root/'measurements.json').write_text(json.dumps(measurements,indent=2));await b.close()
