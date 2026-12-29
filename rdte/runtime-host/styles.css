@@ -157,3 +157,22 @@ body[data-game-active="true"] .monitor-led{background:#5ce68a;box-shadow:0 0 7px
 @media(max-width:650px){.library-grid{grid-template-columns:1fr}.cycle-actions{margin-left:0}.topbar .connection{margin-left:0}}
 /* Keep the monitor effect on the cover. Give stock text and indicators a clear canvas. */
 body[data-game-active="true"] .monitor-scanlines{display:none}
+
+/* Active touch play: spend the small screen on the game, not nested monitor
+   gutters. The shell and its tools remain ordinary scrollable content. */
+@media (pointer:coarse) and (max-width:1000px) {
+  body[data-game-active="true"] { overflow-anchor:none; }
+  body[data-game-active="true"] main { padding-inline:4px; }
+  body[data-game-active="true"] .runtime-panel { padding-inline:0; border-inline:0; }
+  body[data-game-active="true"] .runtime-panel > :not(.monitor) { margin-inline:8px; }
+  body[data-game-active="true"] .monitor { padding:0; border:0; border-radius:0; box-shadow:none; }
+  body[data-game-active="true"] .monitor-screen { border-radius:0; }
+  body[data-game-active="true"] .monitor-badge { display:none; }
+  /* svh is stable when mobile browser controls reveal/hide. Reserve a little
+     vertical space for the surrounding shell instead of changing the game buffer. */
+  body[data-game-active="true"] #game-container:not(:fullscreen) #game-stage {
+    width:min(100%,calc(var(--game-aspect) * max(160px,100vh - 48px)));
+    width:min(100%,calc(var(--game-aspect) * max(160px,100svh - 48px)));
+  }
+  body[data-game-active="true"] #canvas { touch-action:none; overscroll-behavior:contain; }
+}

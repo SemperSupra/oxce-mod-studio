@@ -507,7 +507,7 @@ $('start-runtime').addEventListener('click', () => {
     touchText.setAvailable(mode !== 'validate');
     $('touch-hint').hidden = mode === 'validate' || !observeBrowserHost(window).host.includes('pointer.touch');
     session.start();
-    if (mode !== 'validate') { $('canvas').focus(); $('game-stage').scrollIntoView({ block: 'center' }); }
+    if (mode !== 'validate') { $('canvas').focus({ preventScroll: true }); $('game-stage').scrollIntoView({ block: 'center', behavior: 'instant' }); }
     saveTimer = setInterval(syncSaves, 2000);
   } catch (error) { showError(error); }
 });
@@ -700,4 +700,5 @@ $('offline-pack').addEventListener('click', async () => {
     $('offline-pack').disabled = false;
   }
 });
+
 

@@ -1,0 +1,69 @@
+name: Relay mobile stage A-B experiment
+on:
+  push:
+    branches: ['rdte/relay-mobile-stage-1229']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  touch:
+    strategy:
+      fail-fast: false
+      matrix:
+        cell: [portrait, landscape]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24.22.1'
+      - name: Fetch exact published-alpha source-built stage
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52337968619
+          name: source-built-preview-stage-NOT-DEPLOYED
+          path: seed
+      - name: Fetch public native checkpoint
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          repository: SemperSupra/oxce-mods
+          run-id: 52231179029
+          name: relay-oriented-fresh
+          path: fresh6
+      - name: Repackage only host viewport change
+        run: |
+          set -euo pipefail
+          python3 rdte/relay-mobile-stage/repack.py
+          mkdir -p candidate
+          node rdte/runtime-host/package-app.mjs package.json.tmp
+          python3 rdte/relay-mobile-stage/verify.py
+      - name: A-B fresh stock contexts and actual touch
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr
+          python3 -m venv "$RUNNER_TEMP/relay"
+          source "$RUNNER_TEMP/relay/bin/activate"
+          pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          python -u rdte/relay-mobile-stage/mobile-stage.py ${{ matrix.cell }} baseline > baseline.log 2> baseline-server.log
+          python -u rdte/relay-mobile-stage/mobile-stage.py ${{ matrix.cell }} candidate > candidate.log 2> candidate-server.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: relay-mobile-stage-${{ matrix.cell }}
+          retention-days: 7
+          path: |
+            mobile-stage-evidence/
+            package-comparison.json
+            baseline.log
+            baseline-server.log
+            candidate.log
+            candidate-server.log
+            candidate/preview/release.json
+            seed/preview/release.json
