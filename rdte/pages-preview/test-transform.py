@@ -12,7 +12,7 @@ corr_end = b"  // The host's generic status may still describe the earlier quick
 if raw.count(corr_start) != 1 or raw.count(corr_end) != 1 or raw.index(corr_start) >= raw.index(corr_end):
     raise SystemExit('A05 corrective interaction boundaries missing or ambiguous')
 if (hashlib.sha256(raw[:raw.index(corr_start)]).hexdigest() != '4a3f8555fc4f119812ec0f301329d0167719bc575b978981a8627d726e818f9a' or
-    hashlib.sha256(raw[raw.index(corr_end):]).hexdigest() != '0fd48cd387fdbf709d0257d3ff305038bdd7d2fe67bee60a6539a8b1cb380bcc'):
+    hashlib.sha256(raw[raw.index(corr_end):]).hexdigest() != 'b8561a9e4cacdf88f11935cd1122f515c2b37370bab496c249492766e895b6c0'):
     raise SystemExit('A05-corrective changed the earlier cancel or subsequent save/quit/resume oracle')
 print('PASS A05 corrective preserves cancellation and entire named-save/readback/quit/resume tail')
 # Removing exactly the additive A05 lane must recover byte-identical A04.
@@ -23,7 +23,7 @@ if raw.count(a05_start) != 1 or raw.count(a05_end) != 1 or raw.index(a05_start) 
 a05_lane = raw[raw.index(a05_start):raw.index(a05_end)]
 a04 = raw[:raw.index(a05_start)] + raw[raw.index(a05_end):]
 a04_sha = hashlib.sha1(b'blob '+str(len(a04)).encode()+b'\0'+a04).hexdigest()
-if a04_sha != '164919806e89ab603798d2125313156b21d5a8ee':
+if a04_sha != 'df17f76bbe1801dbbf5e8136a29171e343a1dfbc':
     raise SystemExit(f'Qualified A04 oracle changed: {a04_sha}')
 if a05_lane.count(b'await nativeF5(') != 2 or b"page.keyboard.press('F5')" in a05_lane:
     raise SystemExit('A05 must reuse single-press native F5 only for baseline and subsequent recovery')
@@ -36,7 +36,7 @@ if a04.count(start) != 1 or a04.count(end) != 1 or a04.index(start) >= a04.index
 lane = a04[a04.index(start):a04.index(end)]
 a03 = a04[:a04.index(start)] + a04[a04.index(end):]
 prior = hashlib.sha1(b'blob '+str(len(a03)).encode()+b'\0'+a03).hexdigest()
-if prior != 'c11dcf50a7666d531a056d7d535058181ec693e4':
+if prior != '55a3eb59e1e53cf356d8907f8ea8e40c84bb70d7':
     raise SystemExit(f'Corrected A03 oracle changed: {prior}')
 if lane.count(b"page.keyboard.press('F5')") != 1:
     raise SystemExit('A04 native F5 must be single-press')

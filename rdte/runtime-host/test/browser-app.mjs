@@ -852,6 +852,10 @@ try {
     await expect(profile).toHaveValue(spec.id);
     await selectSavedCampaign(campaignId);
     await expect(page.locator('#save-id')).toHaveValue(campaignId);
+    const originalProfileRows = await savedRows(campaignId);
+    verifyRows(originalProfileRows);
+    assert.deepEqual(originalProfileRows.map(row => ({ name: row.name, sha256: row.sha256 })),
+      [{ name: '_quick_.asav', sha256: saved.sha256 }], `${spec.id} original native save must be present before recovery`);
     await selectSavedSlot('_quick_.asav');
     await expect(page.locator('#resume-copy')).toBeEnabled();
     await page.locator('#resume-copy').click();
@@ -882,6 +886,8 @@ try {
     const reloadExit = await diagnostics(`profile-${spec.id}-cold-reload-normal-exit`);
     assert.equal(reloadExit.exitCode, 0, `${spec.id} cold-reloaded runtime must exit cleanly`);
     assert.equal(reloadExit.receipt.profileId, spec.id);
+    assert.deepEqual(await savedRows(campaignId), originalProfileRows,
+      `${spec.id} cold reload must leave the original profile save byte-for-byte unchanged`);
     lastProfileSave = reloaded;
     lastProfileDiagnostics = reloadExit;
     profileStartEvidence.at(-1).coldReload = {
