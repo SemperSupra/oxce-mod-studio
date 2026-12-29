@@ -5,15 +5,16 @@
 
 /* The DOM viewport must fit the engine's actual drawing ratio, not change its
    pixel buffer or infer device orientation from a user agent. */
-#game-stage{--game-aspect:1.6;aspect-ratio:auto;width:min(100%,calc(var(--game-aspect) * max(160px,100vh - 96px)));width:min(100%,calc(var(--game-aspect) * max(160px,100dvh - 96px)));margin-inline:auto}
+#game-stage{--game-aspect:1.6;--game-height:100vh;--game-visible-height:var(--game-height);aspect-ratio:auto;width:min(100%,calc(var(--game-aspect) * max(1px,min(var(--game-height),var(--game-visible-height)) - 96px)));margin-inline:auto}
+@supports(height:100dvh){#game-stage{--game-height:100dvh}}
 #game-stage canvas{width:100%;height:auto;object-fit:contain}
-#game-container:fullscreen #game-stage{aspect-ratio:auto;max-height:none}
+#game-container:fullscreen #game-stage{aspect-ratio:auto;max-height:none;width:min(100%,calc(var(--game-aspect) * max(1px,min(var(--game-height),var(--game-visible-height)) - 24px)))}
 .session-end{min-height:220px;display:grid;align-content:center;gap:12px;padding:24px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .session-end h3{margin:0;font-size:1.4rem}.session-end p{margin:0;color:var(--muted);max-width:60ch}
 .session-end[data-state=warning],.session-end[data-state=error]{border-color:var(--warn)}
 @media(orientation:landscape) and (max-height:600px){body[data-game-active=true] .runtime-panel{width:100%}}
 
-.touch-typing{margin-top:12px}.touch-typing form{padding:14px;border:1px solid var(--line);border-radius:8px;margin-top:8px}.touch-typing label{display:block;margin-bottom:6px}.touch-typing input{font-size:16px}.touch-typing #game-text-error{color:#f8d3c7}.touch-typing #game-text-error:empty{display:none}#game-container:fullscreen{background:#0f172a;padding:12px;overflow:auto}#game-container:fullscreen .game-stage{max-height:70vh;aspect-ratio:8/5;margin:auto}
+.touch-typing{margin-top:12px}.touch-typing form{padding:14px;border:1px solid var(--line);border-radius:8px;margin-top:8px}.touch-typing label{display:block;margin-bottom:6px}.touch-typing input{font-size:16px}.touch-typing #game-text-error{color:#f8d3c7}.touch-typing #game-text-error:empty{display:none}#game-container:fullscreen{background:#0f172a;padding:12px;overflow:auto}
 
 .load-feedback{border:1px solid #79975b;border-radius:8px;padding:14px 16px;margin:12px 0 18px;background:#1b3030}.load-feedback p{margin:0 0 8px}.load-feedback progress{width:100%;height:12px;accent-color:var(--accent)}.load-feedback[data-state=loading] #load-phase:before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;background:var(--accent);animation:load-pulse 1.4s ease-in-out infinite}.load-feedback[data-state=ready]{border-color:var(--accent)}.load-feedback[data-state=error]{border-color:#915557}.load-feedback button{min-height:48px}.load-feedback[data-state=ready] #load-phase{font-weight:650;color:var(--text)}@keyframes load-pulse{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.load-feedback[data-state=loading] #load-phase:before{animation:none}}@media(pointer:coarse){button,.button{min-height:48px}.touch-typing .button-row>*{min-height:48px}.touch-typing form{padding:16px}}
 
