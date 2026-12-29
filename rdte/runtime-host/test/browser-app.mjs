@@ -183,6 +183,7 @@ try {
   await page.locator('#game-text').fill('Web Base');
   await page.getByRole('button', { name: 'Send and Enter' }).click();
   await expect(page.locator('#text-keyboard')).toBeHidden();
+  await page.locator('#canvas').focus();
   await page.waitForTimeout(1500); await page.keyboard.press('F5');
   await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 15000 });
   const first = await exportedSave('03-native-browser-save');
