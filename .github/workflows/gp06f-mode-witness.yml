@@ -7,7 +7,7 @@ permissions:
   actions: read
 jobs:
   witness:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -25,8 +25,9 @@ jobs:
           echo 'c0397bff3fdafbfcd730319d14064e652b787fd24c2f04d2f10d74c22ed06e12  stage.zip' | sha256sum -c -
           unzip -q stage.zip -d stage
           mkdir evidence
-          python3 -m pip install playwright==1.51.0 pillow pyyaml
-          python3 -m playwright install --with-deps chromium
+          python3 -m venv .venv
+          .venv/bin/python -m pip install playwright==1.51.0 pillow pyyaml
+          .venv/bin/python -m playwright install --with-deps chromium
       - name: Stock native video option and input witness
         env:
           WIDTH: ${{ matrix.width }}
@@ -113,7 +114,7 @@ jobs:
            server.shutdown();(ev/'receipt.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt,indent=2))
           if receipt['status']!='PASS_MODE_REQUEST_AND_AUTO_REVERT_ONLY':raise SystemExit(1)
           PY
-          python3 evidence/witness.py
+          .venv/bin/python evidence/witness.py
       - name: Preserve witness
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
