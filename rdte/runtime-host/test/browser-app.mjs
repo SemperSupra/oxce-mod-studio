@@ -50,6 +50,51 @@ async function clickNative(x, y) {
   await page.waitForTimeout(1000); // native Asyncify SDL frame, not DOM text
 }
 async function screenshot(name) { await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true }); }
+// Exercise the exact packaged host's CSS and mutation observer across a
+// framebuffer/viewport cross-product without pretending to execute OXCE.
+async function qualifyHostGeometry() {
+  const fixture = await context.newPage();
+  const dimensions = [[320,200],[480,300],[640,400],[800,600],[1024,768],
+    [1280,720],[1366,768],[1920,1080],[2560,1440],[3440,1440],[3840,2160],[768,1024],[320,240]];
+  const viewports = [[320,568],[390,844],[844,390],[820,1180],[1024,768],
+    [1280,720],[1920,1080],[3440,1440],[3840,2160],[320,160],[568,240],[320,100]];
+  let cases = 0;
+  try {
+    await fixture.goto(url + 'styles.css');
+    await fixture.setContent('<main><div class="workspace"><section class="runtime-panel"><div class="monitor"><div class="monitor-screen"><div id="game-container"><div id="game-stage" class="game-stage"><canvas id="canvas"></canvas></div></div></div></div></section></div></main>');
+    await fixture.addStyleTag({ content: await readFile(resolve(root,'styles.css'),'utf8') });
+    await fixture.evaluate(async base => {
+      const { bindGameViewport } = await import(base + 'host-feedback.mjs');
+      const host = { visualViewport: { height: innerHeight } };
+      const binding = bindGameViewport(document.querySelector('canvas'),document.querySelector('#game-stage'),MutationObserver,host);
+      window.fixtureFit = { binding, host };
+    }, url);
+    for (const [width,height] of viewports) {
+      await fixture.setViewportSize({ width,height });
+      for (const [w,h] of dimensions) {
+        for (const visibleHeight of [height,Math.max(100,height/2)]) {
+          await fixture.evaluate(({ w,h,visibleHeight }) => {
+            const c = document.querySelector('canvas');
+            c.width=w;c.height=h;window.fixtureFit.host.visualViewport.height=visibleHeight;
+            window.fixtureFit.binding.refresh();
+          }, { w,h,visibleHeight });
+          const measured = await fixture.locator('canvas').evaluate(canvas => {
+            const r = canvas.getBoundingClientRect(), stage = canvas.parentElement.getBoundingClientRect();
+            return { w:canvas.width,h:canvas.height,width:r.width,height:r.height,stageW:stage.width,stageH:stage.height };
+          });
+          assert.deepEqual([measured.w,measured.h],[w,h]);
+          assert.ok(measured.width>0 && measured.height>0);
+          // Pixel-rounding tolerance even for tiny keyboard-reduced areas.
+          assert.ok(Math.abs(measured.width - measured.height*w/h) <= 1);
+          assert.ok(measured.width<=width+1 && measured.height<=visibleHeight+1);
+          assert.ok(measured.width<=measured.stageW+1 && measured.height<=measured.stageH+1);
+          cases++;
+        }
+      }
+    }
+    return { kind:'SYNTHETIC_HOST_GEOMETRY_NOT_ENGINE_MODE_CHANGE', cases, dimensions, viewports };
+  } finally { await fixture.close(); }
+}
 async function prepare(engine = 'stock') {
   // No diagnostic opt-in: the notice must be hidden and the box unchecked.
   await expect(page.locator('#diagnostic-notice')).toBeHidden();
@@ -59,27 +104,40 @@ async function prepare(engine = 'stock') {
   await page.locator('#start-runtime').click();
   await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
   await page.waitForTimeout(1500);
-  if (engine === 'stock' && !observations.viewportFit) {
+  if (!(observations.viewportFit ?? {})[engine]) {
     const original = page.viewportSize();
     const measurements = [];
     // Rotate the rendered browser viewport, not the native framebuffer.
-    for (const viewport of [{ width:390, height:844 }, { width:844, height:390 }, original]) {
+    const nativeSize = await page.locator('#canvas').evaluate(c => [c.width,c.height]);
+    for (const viewport of [
+      { width:320, height:568 }, { width:390, height:844 }, { width:844, height:390 },
+      { width:820, height:1180 }, { width:1024, height:768 },
+      { width:1280, height:720 }, { width:1920, height:1080 },
+      { width:2560, height:1080 }, { width:3440, height:1440 }, original
+    ]) {
       await page.setViewportSize(viewport);
       await expect.poll(async () => page.locator('#canvas').evaluate(canvas => {
         const rect = canvas.getBoundingClientRect();
         return Math.abs(rect.width / rect.height - canvas.width / canvas.height);
       })).toBeLessThan(0.03);
-      const measured = await page.locator('#canvas').evaluate(canvas => ({
-        width: canvas.width, height: canvas.height, renderedWidth: canvas.getBoundingClientRect().width,
-        renderedHeight: canvas.getBoundingClientRect().height, viewportWidth: innerWidth
-      }));
+      await page.locator('#canvas').scrollIntoViewIfNeeded();
+      const measured = await page.locator('#canvas').evaluate(canvas => {
+        const rect = canvas.getBoundingClientRect(), stage = canvas.parentElement.getBoundingClientRect();
+        const centerX = rect.x + rect.width / 2, centerY = rect.y + rect.height / 2;
+        return { width: canvas.width, height: canvas.height, renderedWidth: rect.width,
+          renderedHeight: rect.height, viewportWidth: innerWidth, visibleHeight: visualViewport?.height ?? innerHeight,
+          stageWidth: stage.width, stageHeight: stage.height, centerHitsCanvas: document.elementFromPoint(centerX,centerY) === canvas };
+      });
+      assert.deepEqual([measured.width,measured.height], nativeSize, 'host viewport changed engine buffer');
+      assert.ok(measured.renderedWidth <= measured.stageWidth + 1 && measured.renderedHeight <= measured.stageHeight + 1, 'game stage clipped canvas');
+      assert.ok(measured.centerHitsCanvas, 'game canvas is not pointer-addressable after viewport resize');
       assert.ok(measured.renderedWidth <= viewport.width + 1);
       assert.ok(measured.renderedHeight <= viewport.height + 1);
       measurements.push({ viewport, ...measured });
       await expect(page.locator('#game-stage')).toBeVisible();
       await expect(page.locator('#session-end')).toBeHidden();
     }
-    observations.viewportFit = measurements;
+    (observations.viewportFit ??= {})[engine] = measurements;
   }
 }
 async function exportedSave(name) {
@@ -131,6 +189,7 @@ async function quitCampaign(evidencePrefix = null) {
   await expect(page.locator('#return-to-workshop')).toBeEnabled();
 }
 try {
+  observations.hostGeometry = await qualifyHostGeometry();
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await installAudioCapture(page);
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
@@ -213,6 +272,7 @@ try {
   await expect(page.locator('#offline-state')).toHaveText('Offline ready', { timeout: 90000 });
   observations.offlineCacheReady = true;
   await page.close(); await context.setOffline(true);
+  observations.hostGeometry = await qualifyHostGeometry();
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
   assert.ok(first.game.geoscapeEvents.some(event => event.name === 'STR_SF_CAIRN_DAWN'),
@@ -629,6 +689,7 @@ try {
   // full browser restart. Select the named slot explicitly, into a copy.
   await expect.poll(async () => page.evaluate(() => navigator.serviceWorker.controller?.state ?? null)).toBe('activated');
   await page.close(); await context.setOffline(true);
+  observations.hostGeometry = await qualifyHostGeometry();
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
   assert.equal(await page.evaluate(() => navigator.onLine), false);
