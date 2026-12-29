@@ -1,0 +1,123 @@
+name: GP-06F isolated stock input and video mode witness
+on:
+  push:
+    branches: [rdte/gp06f-mode-input-1229]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  witness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {width: 960, height: 600, dpr: 1.25, touch: false}
+          - {width: 800, height: 600, dpr: 2.625, touch: true}
+    steps:
+      - name: Fetch immutable public stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eux
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/18113929931/zip > stage.zip
+          echo 'c0397bff3fdafbfcd730319d14064e652b787fd24c2f04d2f10d74c22ed06e12  stage.zip' | sha256sum -c -
+          unzip -q stage.zip -d stage
+          mkdir evidence
+          python3 -m pip install playwright==1.51.0 pillow pyyaml
+          python3 -m playwright install --with-deps chromium
+      - name: Stock native video option and input witness
+        env:
+          WIDTH: ${{ matrix.width }}
+          HEIGHT: ${{ matrix.height }}
+          DPR: ${{ matrix.dpr }}
+          TOUCH: ${{ matrix.touch }}
+        run: |
+          cat > evidence/witness.py <<'PY'
+          import json,os,hashlib,yaml,io,re
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          from functools import partial
+          from threading import Thread
+          from playwright.sync_api import sync_playwright,expect
+          from PIL import Image
+          root=Path('stage/preview').resolve(); ev=Path('evidence')
+          w,h=int(os.environ['WIDTH']),int(os.environ['HEIGHT'])
+          dpr=float(os.environ['DPR']); touch=os.environ['TOUCH'].lower()=='true'
+          class Handler(SimpleHTTPRequestHandler):
+           extensions_map={**SimpleHTTPRequestHandler.extensions_map,'.mjs':'text/javascript','.wasm':'application/wasm'}
+           def log_message(self,*a): pass
+          server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(root)))
+          Thread(target=server.serve_forever,daemon=True).start()
+          receipt={'kind':'ACTUAL_STOCK_MODE_UI_WITNESS','artifact':18113929931,'requested':[w,h],'dpr':dpr,'touch_emulated':touch,'rows':[],'errors':[]}
+          try:
+           with sync_playwright() as pw:
+            b=pw.chromium.launch()
+            receipt['browser']=b.version
+            ctx=b.new_context(viewport={'width':1440,'height':1100},device_scale_factor=dpr,has_touch=touch,accept_downloads=True)
+            p=ctx.new_page();p.on('pageerror',lambda e:receipt['errors'].append(str(e)))
+            p.goto(f'http://127.0.0.1:{server.server_port}/',wait_until='domcontentloaded')
+            p.locator('#prepare-stock').click(timeout=90000);p.locator('#start-runtime').wait_for(state='visible',timeout=90000);p.locator('#start-runtime').click()
+            expect(p.locator('#log')).to_contain_text('OpenXcom started successfully!',timeout=60000);p.wait_for_timeout(1200)
+            c=p.locator('#canvas')
+            def snap(label):
+             c.scroll_into_view_if_needed()
+             r=c.evaluate('c=>{let b=c.getBoundingClientRect();return {canvas:[c.width,c.height],rect:[b.x,b.y,b.width,b.height],visual:[visualViewport.width,visualViewport.height,visualViewport.offsetLeft,visualViewport.offsetTop,visualViewport.scale]}}')
+             png=c.screenshot();(ev/(label+'.png')).write_bytes(png)
+             im=Image.open(io.BytesIO(png)).convert('RGB');im.thumbnail((64,64))
+             r.update(label=label,colors=len(im.getcolors(4096) or []),sha256=hashlib.sha256(png).hexdigest())
+             receipt['rows'].append(r);return r
+            def click(nx,ny,mw=640,mh=400):
+             c.scroll_into_view_if_needed();box=c.bounding_box()
+             x=box['x']+nx*box['width']/mw;y=box['y']+ny*box['height']/mh
+             assert p.evaluate('([x,y])=>document.elementFromPoint(x,y)===document.querySelector("#canvas")',[x,y]),'not canvas target'
+             if touch:p.touchscreen.tap(x,y)
+             else:p.mouse.click(x,y)
+             p.wait_for_timeout(650)
+            snap('01-main-menu')
+            click(420,256);snap('02-options')
+            # Stock TextEdit field positions from source, 320x200 base doubled.
+            for x,value in [(228,w),(328,h)]:
+             click(x,68)
+             p.keyboard.press('End')
+             for _ in range(6):p.keyboard.press('Backspace')
+             p.keyboard.type(str(value),delay=60)
+            snap('03-requested')
+            click(116,368);p.wait_for_timeout(1000)
+            snap('04-after-apply')
+            log=p.locator('#log').text_content()
+            receipt['modeLog']=[s for s in log.splitlines() if 'display set to' in s.lower() or 'attempting to set display' in s.lower()]
+            new=[tuple(map(int,m.groups())) for m in re.finditer(r'Display set to (\d+)x(\d+)x(\d+)',log)]
+            assert new and new[-1][:2]==(w,h), f'request not accepted: {new}'
+            receipt['accepted']=new[-1]
+            # Let stock 15-second confirmation roll back rather than assume
+            # geometry of a changed mode; this is a revert witness, not adoption.
+            p.wait_for_timeout(18000)
+            snap('05-after-confirm-timeout')
+            log=p.locator('#log').text_content()
+            receipt['finalModeLog']=[s for s in log.splitlines() if 'display set to' in s.lower() or 'attempting to set display' in s.lower()]
+            new=[tuple(map(int,m.groups())) for m in re.finditer(r'Display set to (\d+)x(\d+)x(\d+)',log)]
+            assert new[-1][:2]==(640,400),f'rollback not observed {new}'
+            receipt['rollback']=new[-1]
+            # Do not infer the final screen after rollback. Only record actual viewport/input addressability.
+            p.set_viewport_size({'width':390,'height':844});p.wait_for_timeout(400);r=snap('06-portrait-after-revert')
+            assert r['colors']>1
+            receipt['status']='PASS_MODE_REQUEST_AND_AUTO_REVERT_ONLY'
+            ctx.close();b.close()
+          except Exception as e:
+           receipt['status']='FAIL_OR_BLOCKED'; receipt['error']=str(e)
+           try: (ev/'failure.png').write_bytes(p.locator('#canvas').screenshot());receipt['log']=p.locator('#log').text_content()
+           except Exception:pass
+          finally:
+           server.shutdown();(ev/'receipt.json').write_text(json.dumps(receipt,indent=2));print(json.dumps(receipt,indent=2))
+          if receipt['status']!='PASS_MODE_REQUEST_AND_AUTO_REVERT_ONLY':raise SystemExit(1)
+          PY
+          python3 evidence/witness.py
+      - name: Preserve witness
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: gp06f-mode-${{ matrix.width }}-by-${{ matrix.height }}
+          path: evidence/
+          retention-days: 7
