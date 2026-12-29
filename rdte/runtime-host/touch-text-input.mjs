@@ -72,6 +72,9 @@ export function bindTouchTextInput(document, send = sequence => dispatchGameKeys
   function flush() {
     try {
       const sequence = textKeySequence(input.value);
+      // Synthetic key events are ignored by some browser/SDL combinations
+      // unless the game canvas owns focus at dispatch time.
+      get('canvas').focus();
       if (sequence.length) send(sequence);
       input.value = ''; error.textContent = ''; return true;
     } catch (e) { error.textContent = e.message; return false; }
