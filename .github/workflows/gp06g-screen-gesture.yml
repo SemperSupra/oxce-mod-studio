@@ -1,0 +1,178 @@
+name: GP-06G G4B stock screen orientation and interrupt witness
+on:
+  push:
+    branches: [rdte/gp06g-screen-gesture-1229]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {dpr: 1.25, touch: false}
+          - {dpr: 1.25, touch: true}
+    steps:
+      - name: Fetch exact public stage and install isolated browser
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eux
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/18113929931/zip > stage.zip
+          echo 'c0397bff3fdafbfcd730319d14064e652b787fd24c2f04d2f10d74c22ed06e12  stage.zip' | sha256sum -c -
+          unzip -q stage.zip -d stage
+          mkdir evidence
+          python3 -m venv .venv
+          .venv/bin/python -m pip install playwright==1.51.0 pillow pyyaml
+          .venv/bin/python -m playwright install --with-deps chromium
+      - name: Execute stock orientation-emulated gameplay
+        env:
+          DPR: ${{ matrix.dpr }}
+          TOUCH: ${{ matrix.touch }}
+        run: |
+          cat > evidence/witness.py <<'PY'
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          from functools import partial
+          from threading import Thread
+          from playwright.sync_api import sync_playwright,expect
+          from PIL import Image
+          import json,hashlib,yaml,os,io
+          root=Path('stage/preview').resolve()
+          out=Path('evidence')
+          class Quiet(SimpleHTTPRequestHandler):
+           def log_message(self,*a): pass
+           extensions_map={**SimpleHTTPRequestHandler.extensions_map,'.mjs':'text/javascript','.wasm':'application/wasm'}
+          server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(root)))
+          Thread(target=server.serve_forever,daemon=True).start()
+          touch=os.environ['TOUCH']=='true'; dpr=float(os.environ['DPR'])
+          P=(390,844); L=(844,390)
+          viewports=[L,P,L,P]
+          r={'kind':'ACTUAL_STOCK_CDP_SCREEN_ORIENTATION_EMULATION','artifact':18113929931,'dpr':dpr,'touch_emulated':touch,'rows':[],'lifecycle':[],'errors':[]}
+          def digest(x):return hashlib.sha256(x).hexdigest()
+          try:
+           with sync_playwright() as pw:
+            b=pw.chromium.launch()
+            r['browser']=b.version
+            ctx=b.new_context(viewport={'width':1440,'height':1100},has_touch=touch,device_scale_factor=dpr,accept_downloads=True)
+            p=ctx.new_page()
+            p.on('pageerror',lambda e:r['errors'].append(str(e)))
+            p.on('crash',lambda _:r['lifecycle'].append({'event':'crash'}))
+            p.on('close',lambda _:r['lifecycle'].append({'event':'close'}))
+            p.on('framenavigated',lambda f:r['lifecycle'].append({'event':'navigate','url':f.url}) if f==p.main_frame else None)
+            p.on('console',lambda m:r['lifecycle'].append({'event':'console-error','text':m.text[:1000]}) if m.type=='error' else None)
+            try:
+             p.goto(f'http://127.0.0.1:{server.server_port}/',wait_until='domcontentloaded')
+             p.locator('#prepare-stock').click(timeout=90000)
+             p.locator('#start-runtime').wait_for(state='visible',timeout=90000)
+             p.locator('#start-runtime').click()
+             expect(p.locator('#log')).to_contain_text('OpenXcom started successfully!',timeout=60000)
+             p.wait_for_timeout(1200)
+             c=p.locator('#canvas')
+             session=ctx.new_cdp_session(p)
+             def orient(vw,vh):
+              session.send('Emulation.setDeviceMetricsOverride',{'width':vw,'height':vh,'deviceScaleFactor':dpr,'mobile':False,'screenWidth':vw,'screenHeight':vh,'screenOrientation':{'type':'portraitPrimary' if vw<vh else 'landscapePrimary','angle':0 if vw<vh else 90}})
+              p.wait_for_timeout(650)
+             p.evaluate("""() => {let c=document.querySelector('#canvas');window.__gpCanvas=c;window.__gpEvents=[];window.__gpGen=0;let m=matchMedia('(orientation: portrait)');let rec=(e,k)=>{let q=e.changedTouches?.[0]??e;let z=c.getBoundingClientRect();window.__gpEvents.push({kind:k,type:e.type,gen:window.__gpGen,trusted:e.isTrusted,time:performance.now(),clientX:q.clientX??null,clientY:q.clientY??null,rect:[z.x,z.y,z.width,z.height],pointerType:e.pointerType??null,key:e.key??null})};for(const t of ['pointerdown','pointerup','pointercancel','mousedown','mouseup','touchstart','touchend','touchcancel','keydown','keyup'])c.addEventListener(t,e=>rec(e,'input'),{capture:true,passive:true});for(let [o,t] of [[window,'resize'],[visualViewport,'resize'],[m,'change'],[screen.orientation,'change']])if(o)o.addEventListener(t,e=>{window.__gpGen++;rec(e,'geometry')});}""")
+             def geometry():
+              return c.evaluate("""c=>{let b=c.getBoundingClientRect();return {identity:c===window.__gpCanvas,backing:[c.width,c.height],rect:[b.x,b.y,b.width,b.height],viewport:[innerWidth,innerHeight],visual:[visualViewport.width,visualViewport.height,visualViewport.offsetLeft,visualViewport.offsetTop,visualViewport.scale],portrait:matchMedia('(orientation: portrait)').matches,screenOrientation:screen.orientation?.type??null,screenAngle:screen.orientation?.angle??null,gen:window.__gpGen}}""")
+             def snap(label):
+              c.scroll_into_view_if_needed(timeout=10000)
+              png=c.screenshot(timeout=10000);(out/(label+'.png')).write_bytes(png)
+              g=geometry();im=Image.open(io.BytesIO(png)).convert('RGB');im.thumbnail((64,64))
+              g['colors']=len(im.getcolors(4096) or []);g['pngSHA']=digest(png)
+              assert g['identity'] and g['colors']>1,g
+              assert g['backing']==[round(640*dpr),round(400*dpr)],g
+              x,y,width,height=g['rect'];vw,vh,ox,oy,_=g['visual'];assert x>=ox-1 and y>=oy-1 and x+width<=ox+vw+1 and y+height<=oy+vh+1,g
+              return g
+             r['initial']=snap('00-initial')
+             orient(*P)
+             before=snap('00-gesture-portrait')
+             bx,by,bw,bh=before['rect'];x=bx+10*bw/640;y=by+10*bh/400
+             start=p.evaluate('()=>window.__gpEvents.length')
+             if touch:session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':1}]})
+             else:p.mouse.move(x,y);p.mouse.down()
+             p.wait_for_timeout(200)
+             orient(*L)
+             if touch:session.send('Input.dispatchTouchEvent',{'type':'touchCancel','touchPoints':[]})
+             else:p.mouse.move(2,2);p.mouse.up()
+             p.wait_for_timeout(500)
+             after=snap('00-gesture-landscape')
+             r['gesture']={'before':before,'after':after,'events':p.evaluate('i=>window.__gpEvents.slice(i)',start),'kind':'CDP touch cancel' if touch else 'mouse release outside canvas'}
+             assert before['screenOrientation']=='portrait-primary' and before['screenAngle']==0 and after['screenOrientation']=='landscape-primary' and after['screenAngle']==90,r['gesture']
+             assert any(e['type']=='pointerdown' and e['trusted'] for e in r['gesture']['events']),r['gesture']
+             if touch:assert any(e['type'] in ('pointercancel','touchcancel') and e['trusted'] for e in r['gesture']['events']),r['gesture']
+             for i,((nx,ny),(vw,vh)) in enumerate(zip([(220,200),(320,82),(238,344),(320,205)],viewports)):
+              orient(vw,vh)
+              g=snap(f'{i+1:02}-pre-input')
+              assert g['portrait']==(vw<vh) and g['screenOrientation']==('portrait-primary' if vw<vh else 'landscape-primary') and g['screenAngle']==(0 if vw<vh else 90),g
+              bx,by,bw,bh=g['rect'];x=bx+nx*bw/640;y=by+ny*bh/400
+              assert p.evaluate('([x,y])=>document.elementFromPoint(x,y)===document.querySelector("#canvas")',[x,y]),g
+              start=p.evaluate('()=>window.__gpEvents.length')
+              if touch:p.touchscreen.tap(x,y)
+              else:p.mouse.click(x,y)
+              p.wait_for_timeout(1100)
+              ev=p.evaluate('i=>window.__gpEvents.slice(i)',start)
+              assert any(e['trusted'] and e['type'] in ['pointerdown','mousedown','touchstart'] for e in ev),ev
+              assert all(e['gen']==g['gen'] for e in ev if e['kind']=='input'),ev
+              row={'step':i,'target':[nx,ny],'geometry':g,'events':ev}
+              r['rows'].append(row)
+             # Complete base setup, then rotate twice while campaign is active.
+             c.scroll_into_view_if_needed()
+             if touch:
+              p.locator('#text-keyboard-toggle').click(timeout=10000)
+              p.locator('#game-text').fill('Web Base')
+              p.get_by_role('button',name='Send and Enter').click()
+              expect(p.locator('#text-keyboard')).to_be_hidden()
+             else:
+              c.focus();p.keyboard.type('Web Base',delay=60);p.keyboard.press('Enter')
+             p.wait_for_timeout(1400)
+             r['campaignRotations']=[]
+             for vw,vh in [viewports[-2],viewports[-1]]:
+              orient(vw,vh)
+              g=snap(f'campaign-{len(r["campaignRotations"])}')
+              assert g['portrait']==(vw<vh) and g['screenOrientation']==('portrait-primary' if vw<vh else 'landscape-primary') and g['screenAngle']==(0 if vw<vh else 90),g
+              r['campaignRotations'].append(g)
+             c.focus();p.keyboard.press('F5')
+             expect(p.locator('#save-status')).to_contain_text('Saved in this browser',timeout=15000)
+             if not p.locator('#library-tools').evaluate('el=>el.open'):p.locator('#library-tools > summary').click()
+             with p.expect_download(timeout=15000) as d:p.locator('#export-saves').click()
+             dest=out/'orientation.asav';d.value.save_as(dest)
+             raw=dest.read_bytes()
+             games=[x for x in yaml.safe_load_all(raw.decode()) if isinstance(x,dict) and isinstance(x.get('bases'),list)]
+             assert len(games)==1
+             game=games[0];base=game['bases'][0]
+             r['save']={'sha256':digest(raw),'bases':len(game['bases']),'base':base['name'],'facilities':len(base['facilities']),'soldiers':len(base['soldiers']),'scientists':base['scientists'],'crafts':len(base['crafts']),'lon':base['lon'],'lat':base['lat'],'funds':game.get('funds')}
+             assert (r['save']['bases'],r['save']['base'],r['save']['facilities'],r['save']['soldiers'],r['save']['scientists'],r['save']['crafts'])==(1,'Web Base',5,4,4,1),r['save']
+             assert not any(e['event']=='crash' for e in r['lifecycle'])
+             assert len([e for e in r['lifecycle'] if e['event']=='navigate'])==1,r['lifecycle']
+             r['status']='PASS_CDP_SCREEN_ORIENTATION_SEQUENCE_ONLY'
+            except Exception as e:
+             r['status']='FAIL_OR_BLOCKED';r['failure']=str(e)
+             # Capture before leaving the page/browser context.
+             try:r['failurePage']={'url':p.url,'canvasCount':p.locator('#canvas').count(),'body':p.locator('body').inner_text(timeout=3000)[:4000]}
+             except Exception as e:r['captureError']=str(e)
+             try:p.screenshot(path=str(out/'failure-page.png'),timeout=5000)
+             except Exception:pass
+            finally:
+             try:r['log']=p.locator('#log').text_content(timeout=3000)
+             except Exception:pass
+             try:r['events']=p.evaluate('()=>window.__gpEvents??[]')
+             except Exception:pass
+             (out/'receipt.json').write_text(json.dumps(r,indent=2))
+             print(json.dumps({k:v for k,v in r.items() if k not in ('events','log')},indent=2),flush=True)
+             ctx.close();b.close()
+          finally:server.shutdown()
+          if r.get('status')!='PASS_CDP_SCREEN_ORIENTATION_SEQUENCE_ONLY':raise SystemExit(1)
+          PY
+          .venv/bin/python evidence/witness.py
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: gp06g-screen-gesture-dpr${{ matrix.dpr }}-touch${{ matrix.touch }}
+          path: evidence/
+          retention-days: 7
