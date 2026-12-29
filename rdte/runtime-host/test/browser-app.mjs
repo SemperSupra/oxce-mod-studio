@@ -851,6 +851,7 @@ try {
     // The host's default campaign-1 already belongs to the earlier baseline
     // replay and is correctly profile-locked. Select this saved campaign ID
     // first so profile discovery uses its own namespace on the new page.
+    await openSavedGames();
     await page.locator('#save-id').fill(campaignId);
     await page.locator('#save-id').dispatchEvent('change');
     await profile.selectOption(spec.id);
