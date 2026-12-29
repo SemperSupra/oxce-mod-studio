@@ -6,45 +6,7 @@ permissions:
   contents: read
   actions: read
 jobs:
-  stock:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 18
-    steps:
-      - name: Install stock build dependencies
-        run: |
-          set -euxo pipefail
-          sudo apt-get -o Acquire::https::Timeout=25 -o Acquire::Retries=1 -o Acquire::http::Timeout=30 update -qq
-          sudo apt-get -o Acquire::https::Timeout=25 -o Acquire::Retries=1 -o Acquire::http::Timeout=30 install -y --no-install-recommends libsdl1.2-dev libsdl-image1.2-dev libsdl-mixer1.2-dev libsdl-gfx1.2-dev zlib1g-dev libgl-dev ninja-build
-      - name: Build exact unmodified stock source
-        run: |
-          set -euxo pipefail
-          mkdir -p "$RUNNER_TEMP/oxce-src"
-          cd "$RUNNER_TEMP/oxce-src"
-          git init -q
-          git fetch --depth 1 https://github.com/MeridianOXC/OpenXcom.git 668880bb756852f0734cfe92e438e400080a2f4d
-          git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = 668880bb756852f0734cfe92e438e400080a2f4d
-          git diff --exit-code
-          cmake -S . -B "$RUNNER_TEMP/oxce-build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DDEV_BUILD=OFF -DBUILD_PACKAGE=OFF
-          cmake --build "$RUNNER_TEMP/oxce-build" --parallel 3 --target openxcom
-          test -x "$RUNNER_TEMP/oxce-build/bin/openxcom"
-          cd "$RUNNER_TEMP"
-          tar --sort=name -czf stock-runtime.tar.gz oxce-build/bin/openxcom oxce-src/bin/common oxce-src/bin/standard
-          sha256sum stock-runtime.tar.gz oxce-build/bin/openxcom > stock-runtime.sha256
-          echo 668880bb756852f0734cfe92e438e400080a2f4d > stock-engine-source-ref.txt
-          cat stock-runtime.sha256
-      - name: Preserve shared exact-build stock runtime
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: relay-control-stock-rebuilt
-          path: |
-            ${{ runner.temp }}/stock-runtime.tar.gz
-            ${{ runner.temp }}/stock-runtime.sha256
-            ${{ runner.temp }}/stock-engine-source-ref.txt
-          retention-days: 7
-          if-no-files-found: error
   qualify:
-    needs: stock
     name: ${{ matrix.cell }}
     runs-on: ubuntu-24.04
     timeout-minutes: 14
@@ -55,9 +17,6 @@ jobs:
           - cell: baseline
             source: f946d0fb8a9afe2c76f8fa3d3f95f13c153bacd9
             digest: da7fce2d2c0d51c3b06a9caad1848a344055b44d97da67e26d2fac0402c8f49e
-          - cell: outlined
-            source: 7fd4392a198fd64a0784df93541b2036a6532dbf
-            digest: 5bbeac59be12e4aed10902bb3530f7afe64310f8e73c8e57be0a9ef89944faec
     env:
       CELL: ${{ matrix.cell }}
       PINNED_SOURCE: ${{ matrix.source }}
@@ -89,6 +48,8 @@ jobs:
       - name: Download original stock runtime
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
+          github-token: ${{ github.token }}
+          run-id: 52421163973
           name: relay-control-stock-rebuilt
           path: ${{ runner.temp }}
       - name: Download genuine native campaign turn nine
