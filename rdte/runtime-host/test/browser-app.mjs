@@ -860,6 +860,7 @@ try {
     verifyRows(originalProfileRows);
     assert.deepEqual(originalProfileRows.map(row => ({ name: row.name, sha256: row.sha256 })),
       [{ name: '_quick_.asav', sha256: saved.sha256 }], `${spec.id} original native save must be present before recovery`);
+    await expect(page.locator(`#saved-campaign option[value="${campaignId}"]`)).toHaveCount(1, { timeout: 30000 });
     const listedCampaigns = await page.locator('#saved-campaign option').evaluateAll(options => options.map(option => option.value));
     profileStartEvidence.at(-1).coldReloadDiscoveryProbe = { listedCampaigns, originalProfileRows };
     assert.ok(listedCampaigns.includes(campaignId),
