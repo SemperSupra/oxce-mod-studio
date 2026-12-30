@@ -29,7 +29,7 @@ The Apple macOS HIG pass found no native AppKit, Swift, or Xcode product in this
 
 ## Product gates still open
 
-1. PR #219: run Node tests, package checks, and Chromium, Firefox, and WebKit browser replay.
+1. PR #219: run Node tests, package checks, Chromium, Firefox, and WebKit browser replay. The Visual Editors workflow now invokes `npm run test:standalone` on each OS runner so coarse-pointer targets and pressed states are exercised, not just built.
 2. Synchronized product build: qualify both VSIX packages and the local project packer on Ubuntu, Windows, and macOS runners.
 3. Game: exact-source stock and ModLab engine replay, save/resume checks, captured audio integrity, then human listening and gameplay feedback.
 4. Desktop: Windows Application Foundry acceptance and macOS/Windows package launch checks. This repository has no native Mac UI target; the macOS artifact is the VS Code extension and packer.
@@ -40,7 +40,7 @@ Draft PRs #209–#212 are older snapshots and must not be merged wholesale. Thei
 ## Resume procedure
 
 1. Refresh `gh pr checks 219 --repo SemperSupra/oxce-mod-studio` and the run list. If still queued, leave the state unverified and continue permitted local/static checks; do not weaken the Linux symlink test or use the host browser/desktop.
-2. Run the Visual Editors instructions in `tools/visual-editors/AGENTS.md` when dependency installation is available: `npm ci`, `npm test`, `npm run package`, and `npm run test:web -- --ui` from `tools/visual-editors`.
+2. Run the Visual Editors instructions in `tools/visual-editors/AGENTS.md` when dependency installation is available: `npm ci`, `npm test`, `npm run package`, `npm run test:standalone`, and `npm run test:web -- --ui` from `tools/visual-editors`.
 3. Fix failures on the candidate branch, rerun the affected checks, and append their run IDs and outcomes here.
 4. Keep release publication and promotion separate from QA. Do not mark the synchronized alpha ready until cross-platform packaging, browser replay, game, desktop, and human acceptance gates have evidence.
 

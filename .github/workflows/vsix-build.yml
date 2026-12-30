@@ -67,6 +67,8 @@ jobs:
       - name: Install Chromium
         if: runner.os != 'Linux'
         run: npx playwright install chromium
+      - name: Exercise standalone browser and coarse-pointer controls
+        run: npm run test:standalone
       - name: Exercise packaged extension in VS Code Web
         run: npm run test:web
       - name: Exercise webview edits and saved document bytes

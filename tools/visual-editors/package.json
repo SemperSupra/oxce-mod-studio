@@ -7,6 +7,7 @@
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.js",
     "serve": "node scripts/serve.mjs",
+    "test:standalone": "node scripts/test-standalone.mjs",
     "package": "npm run build && node scripts/package.mjs",
     "test:web": "node scripts/test-web.mjs",
     "verify:workspace": "npm run build && node scripts/check-workspace-release.mjs && node --test integration/install.test.mjs"
