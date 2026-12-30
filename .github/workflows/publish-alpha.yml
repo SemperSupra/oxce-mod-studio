@@ -1,0 +1,236 @@
+name: Publish synchronized OXCE alpha through Windows Application Foundry
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Immutable alpha tag (example: v0.1.0-alpha.1)"
+        required: true
+        type: string
+        default: v0.1.0-alpha.1
+      source_run_id:
+        description: Successful main source-build run with deploy=true and verify-live success
+        required: true
+        type: string
+      vsix_run_id:
+        description: Successful main VSIX build and platform qualification run
+        required: true
+        type: string
+      packer_run_id:
+        description: Successful main Local project packer checks run
+        required: true
+        type: string
+      portable_run_id:
+        description: Successful main Portable workspace checks run
+        required: true
+        type: string
+      selective_run_id:
+        description: Successful main Local files and selective delivery checks run
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  publish:
+    if: github.repository == 'SemperSupra/oxce-mod-studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: oxce-alpha-release-${{ inputs.release_tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Validate exact main build and live deployment receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          VSIX_RUN_ID: ${{ inputs.vsix_run_id }}
+          PACKER_RUN_ID: ${{ inputs.packer_run_id }}
+          PORTABLE_RUN_ID: ${{ inputs.portable_run_id }}
+          SELECTIVE_RUN_ID: ${{ inputs.selective_run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v0\.1\.0-alpha\.[0-9]+$ ]]
+          for run_id in "$SOURCE_RUN_ID" "$VSIX_RUN_ID" "$PACKER_RUN_ID" "$PORTABLE_RUN_ID" "$SELECTIVE_RUN_ID"; do
+            [[ "$run_id" =~ ^[0-9]+$ ]]
+          done
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          validate_run() {
+            local run_id="$1" expected_name="$2" run_json
+            run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")"
+            test "$(jq -r .name <<<"$run_json")" = "$expected_name"
+            test "$(jq -r .head_sha <<<"$run_json")" = "$GITHUB_SHA"
+            test "$(jq -r .head_branch <<<"$run_json")" = main
+            test "$(jq -r .event <<<"$run_json")" = workflow_dispatch
+            test "$(jq -r .status <<<"$run_json")" = completed
+            test "$(jq -r .conclusion <<<"$run_json")" = success
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" > "$RUNNER_TEMP/jobs-$run_id.json"
+          }
+          validate_run "$SOURCE_RUN_ID" 'Source-build OXCE preview (deploy only on manual dispatch from main)'
+          validate_run "$VSIX_RUN_ID" 'VSIX build and platform qualification'
+          validate_run "$PACKER_RUN_ID" 'Local project packer checks'
+          validate_run "$PORTABLE_RUN_ID" 'Portable workspace checks'
+          validate_run "$SELECTIVE_RUN_ID" 'Local files and selective delivery checks'
+          jq -e '[.jobs[] | select(.name == "deploy" and .conclusion == "success")]|length == 1' "$RUNNER_TEMP/jobs-$SOURCE_RUN_ID.json" >/dev/null
+          jq -e '[.jobs[] | select(.name == "verify-live" and .conclusion == "success")]|length == 1' "$RUNNER_TEMP/jobs-$SOURCE_RUN_ID.json" >/dev/null
+          for run_id in "$VSIX_RUN_ID" "$PACKER_RUN_ID" "$PORTABLE_RUN_ID" "$SELECTIVE_RUN_ID"; do
+            jq -e '[.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled")]|length == 0' "$RUNNER_TEMP/jobs-$run_id.json" >/dev/null
+          done
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release tag already exists: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          printf 'release=%s\nsource=%s\nvsix=%s\npacker=%s\nportable=%s\nselective=%s\n' \
+            "$RELEASE_TAG" "$SOURCE_RUN_ID" "$VSIX_RUN_ID" "$PACKER_RUN_ID" "$PORTABLE_RUN_ID" "$SELECTIVE_RUN_ID" \
+            >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: visual-editors-web-vsix-windows-2025
+          path: ${{ runner.temp }}/incoming/visual-editors
+          run-id: ${{ inputs.vsix_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: oxce-ruleset-web-vsix-windows-2025
+          path: ${{ runner.temp }}/incoming/ruleset-web
+          run-id: ${{ inputs.vsix_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: local-project-packer-windows-2025
+          path: ${{ runner.temp }}/incoming/packer-windows
+          run-id: ${{ inputs.packer_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: local-project-packer-ubuntu-24.04
+          path: ${{ runner.temp }}/incoming/packer-linux
+          run-id: ${{ inputs.packer_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: local-project-packer-macos-26-intel
+          path: ${{ runner.temp }}/incoming/packer-macos
+          run-id: ${{ inputs.packer_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Assemble versioned release assets and source receipt
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          VSIX_RUN_ID: ${{ inputs.vsix_run_id }}
+          PACKER_RUN_ID: ${{ inputs.packer_run_id }}
+          PORTABLE_RUN_ID: ${{ inputs.portable_run_id }}
+          SELECTIVE_RUN_ID: ${{ inputs.selective_run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          incoming="$RUNNER_TEMP/incoming"
+          assets="$RUNNER_TEMP/release-assets"
+          mkdir -p "$assets"
+          copy_one() {
+            local source_dir="$1" pattern="$2" destination="$3" found
+            mapfile -t found < <(find "$source_dir" -type f -name "$pattern" -print)
+            if [[ "${#found[@]}" -ne 1 ]]; then
+              echo "Expected exactly one $pattern under $source_dir, found ${#found[@]}" >&2
+              exit 1
+            fi
+            cp -- "${found[0]}" "$assets/$destination"
+          }
+          copy_one "$incoming/visual-editors" 'visual-editors-web-0.1.0.vsix' 'Visual-Editors-0.1.0.vsix'
+          copy_one "$incoming/ruleset-web" 'ruleset-web.vsix' 'OXCE-Ruleset-Web-0.1.0.vsix'
+          copy_one "$incoming/packer-windows" 'local-project-packer.exe' "oxce-local-project-packer-${RELEASE_TAG}-windows-x64.exe"
+          copy_one "$incoming/packer-linux" 'local-project-packer' "oxce-local-project-packer-${RELEASE_TAG}-linux-x64"
+          copy_one "$incoming/packer-macos" 'local-project-packer' "oxce-local-project-packer-${RELEASE_TAG}-macos-x64"
+          cp README.md "$assets/OXCE-Mod-Studio-README.md"
+          cp docs/source-build-preview.md "$assets/Signal-Frontier-Source-and-Licensing.md"
+          cp tools/visual-editors/extension/THIRD_PARTY_NOTICES.txt "$assets/Visual-Editors-Third-Party-Notices.txt"
+          cp tools/oxce-ruleset-web/LICENSE "$assets/OXCE-Ruleset-MIT-License.txt"
+          jq -n \
+            --arg release_tag "$RELEASE_TAG" \
+            --arg product_source_sha "$GITHUB_SHA" \
+            --arg source_run_id "$SOURCE_RUN_ID" \
+            --arg vsix_run_id "$VSIX_RUN_ID" \
+            --arg packer_run_id "$PACKER_RUN_ID" \
+            --arg portable_run_id "$PORTABLE_RUN_ID" \
+            --arg selective_run_id "$SELECTIVE_RUN_ID" \
+            --arg pages_url 'https://sempersupra.github.io/oxce-mod-studio/' \
+            '{schema_version:1,release_tag:$release_tag,product_source_sha:$product_source_sha,pages_url:$pages_url,qualification_runs:{source_and_live:$source_run_id,vsix:$vsix_run_id,packer:$packer_run_id,portable:$portable_run_id,selective_delivery:$selective_run_id}}' \
+            > "$assets/oxce-alpha-build-context.json"
+          (cd "$assets" && sha256sum * | sort -k2) > "$RUNNER_TEMP/release-assets.sha256"
+          cat "$RUNNER_TEMP/release-assets.sha256" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Generate the Windows Application Foundry trust bundle
+        uses: SemperSupra/windows-package-foundry/actions/release-trust@923d004bec24fa4f85bfce13b82701080661c09d
+        with:
+          artifact-root: ${{ runner.temp }}/release-assets
+          subject-path: |
+            ${{ runner.temp }}/release-assets/Visual-Editors-0.1.0.vsix
+            ${{ runner.temp }}/release-assets/OXCE-Ruleset-Web-0.1.0.vsix
+            ${{ runner.temp }}/release-assets/oxce-local-project-packer-${{ inputs.release_tag }}-windows-x64.exe
+            ${{ runner.temp }}/release-assets/oxce-local-project-packer-${{ inputs.release_tag }}-linux-x64
+            ${{ runner.temp }}/release-assets/oxce-local-project-packer-${{ inputs.release_tag }}-macos-x64
+            ${{ runner.temp }}/release-assets/oxce-alpha-build-context.json
+          output-directory: ${{ runner.temp }}/foundry-trust
+          trust-artifact-name: oxce-foundry-trust-${{ inputs.release_tag }}
+          attest: 'true'
+
+      - name: Draft, verify, then publish the synchronized alpha release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          assets="$RUNNER_TEMP/release-assets"
+          trust="$RUNNER_TEMP/foundry-trust"
+          trust_archive="$RUNNER_TEMP/oxce-foundry-trust-${RELEASE_TAG}.tar.gz"
+          tar -czf "$trust_archive" -C "$trust" .
+          notes="$RUNNER_TEMP/release-notes.md"
+          cat > "$notes" <<EOF
+          # OXCE Mod Studio / Signal Frontier ${RELEASE_TAG} (alpha)
+
+          This synchronized alpha includes the OXCE browser product and Signal Frontier web/WASM game at https://sempersupra.github.io/oxce-mod-studio/, two VS Code extension packages, and the offline Local Project Packer for Windows, Linux, and macOS.
+
+          ## Install and limitations
+
+          - Visual Editors and OXCE Ruleset Web are supplied as manual VSIX downloads. Use VS Code's Install from VSIX flow; the extensions are not on the Marketplace. Native Windows desktop install/update/uninstall was not qualified in this alpha; the tested extension path was VS Code Web on public runners.
+          - The Local Project Packer is a portable CLI. It has no installer or automatic updater; update by replacing the executable and uninstall by deleting it.
+          - Signal Frontier is published as a browser/WASM game. This release has no native Windows game executable.
+          - The five strategic profiles and their start/save/cold-reload/exit paths passed automated cross-platform replay. Full campaign progression, balance, and human audience acceptance remain open for alpha feedback.
+
+          Licensing and attribution: the attached README records the repository's software licensing scope and links the Signal Frontier code/content terms and full texts. The source/licensing note, Visual Editors third-party notices, and Ruleset MIT license are also attached. Source commit: `$GITHUB_SHA`.
+          EOF
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "OXCE Mod Studio / Signal Frontier ${RELEASE_TAG}" --notes-file "$notes" --prerelease --draft
+          gh release upload "$RELEASE_TAG" "$assets"/* "$trust_archive" --repo "$GITHUB_REPOSITORY"
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq .id)"
+          expected_assets="$(find "$assets" -maxdepth 1 -type f -printf '%f\n' | sort; basename "$trust_archive")"
+          actual_assets="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" --jq '.[].name' | sort)"
+          diff -u <(printf '%s\n' "$expected_assets" | sort) <(printf '%s\n' "$actual_assets" | sort)
+          mkdir -p "$RUNNER_TEMP/release-readback"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release-readback" --clobber
+          (cd "$RUNNER_TEMP/release-readback" && sha256sum * | sort -k2) > "$RUNNER_TEMP/release-readback.sha256"
+          diff -u "$RUNNER_TEMP/release-assets.sha256" <(grep -v 'oxce-foundry-trust-' "$RUNNER_TEMP/release-readback.sha256")
+          local_trust_hash="$(sha256sum "$trust_archive" | cut -d' ' -f1)"
+          remote_trust_hash="$(sha256sum "$RUNNER_TEMP/release-readback/$(basename "$trust_archive")" | cut -d' ' -f1)"
+          test "$local_trust_hash" = "$remote_trust_hash"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -F draft=false -F prerelease=true >/dev/null
+          release_url="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)"
+          printf '\nPublished synchronized alpha: %s\n' "$release_url" >> "$GITHUB_STEP_SUMMARY"
