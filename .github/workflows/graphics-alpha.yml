@@ -13,8 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {dpr: 1.25, touch: false}
-          - {dpr: 1.25, touch: true}
+          - {dpr: 1.25, touch: true, sample: auto}
+          - {dpr: 1.25, touch: false, sample: auto}
+          - {dpr: 1.25, touch: true, sample: pixelated}
+          - {dpr: 1.25, touch: false, sample: pixelated}
     steps:
       - name: Fetch exact public stage and install isolated browser
         env:
@@ -32,6 +34,7 @@ jobs:
       - name: Execute stock orientation-emulated gameplay
         env:
           DPR: ${{ matrix.dpr }}
+          SAMPLE: ${{ matrix.sample }}
           TOUCH: ${{ matrix.touch }}
         run: |
           cat > evidence/witness.py <<'PY'
@@ -98,8 +101,13 @@ jobs:
               def shot(key):
                g=snap(label+'-'+key)
                x,y,w,h=g['rect']
-               raw=session.send('Page.captureScreenshot',{'format':'png','clip':{'x':x+p.evaluate('scrollX'),'y':y+p.evaluate('scrollY'),'width':w,'height':h,'scale':1}})['data']
-               (out/(label+'-'+key+'-crop.png')).write_bytes(base64.b64decode(raw))
+               import subprocess
+               src=out/(label+'-'+key+'.png')
+               with Image.open(src) as frame:
+                sx=frame.width/g['viewport'][0]; sy=frame.height/g['viewport'][1]
+               crop=f'{round(w*sx)}x{round(h*sy)}+{round(x*sx)}+{round(y*sy)}'
+               subprocess.run(['convert',str(src),'-crop',crop,'+repage',str(out/(label+'-'+key+'-crop.png'))],check=True)
+               assert geometry()==g,('post-capture drift',g,geometry())
                return g
               a=shot('stock')
               c.evaluate("(c,v)=>c.style.setProperty('image-rendering',v,'important')",alt)
@@ -112,7 +120,8 @@ jobs:
              for label,v in [('wide',L),('phone',P)]:
               orient(*v)
               compare(label)
-             c.evaluate("c=>c.style.setProperty('image-rendering',getComputedStyle(c).imageRendering=='auto'?'pixelated':'auto','important')")
+             r['sample']=os.environ['SAMPLE']
+             c.evaluate("(c,v)=>c.style.setProperty('image-rendering',v,'important')",r['sample'])
              orient(*P)
              before=snap('00-gesture-portrait')
              bx,by,bw,bh=before['rect'];x=bx+10*bw/640;y=by+10*bh/400
@@ -143,6 +152,7 @@ jobs:
               ev=p.evaluate('i=>window.__gpEvents.slice(i)',start)
               assert any(e['trusted'] and e['type'] in ['pointerdown','mousedown','touchstart'] for e in ev),ev
               assert all(e['gen']==g['gen'] for e in ev if e['kind']=='input'),ev
+              assert c.evaluate("c=>getComputedStyle(c).imageRendering")==r['sample']
               row={'step':i,'target':[nx,ny],'geometry':g,'events':ev}
               r['rows'].append(row)
              # Complete base setup, then rotate twice while campaign is active.
@@ -178,7 +188,7 @@ jobs:
              assert len([e for e in r['lifecycle'] if e['event']=='navigate'])==1,r['lifecycle']
              r['status']='PASS_CDP_SCREEN_ORIENTATION_SEQUENCE_ONLY'
             except Exception as e:
-             r['status']='FAIL_OR_BLOCKED';r['failure']=str(e)
+             r['status']='FAIL_OR_BLOCKED';import traceback;r['failure']=traceback.format_exc()
              # Capture before leaving the page/browser context.
              try:r['failurePage']={'url':p.url,'canvasCount':p.locator('#canvas').count(),'body':p.locator('body').inner_text(timeout=3000)[:4000]}
              except Exception as e:r['captureError']=str(e)
@@ -212,6 +222,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: graphics-display-dpr${{ matrix.dpr }}-touch${{ matrix.touch }}
+          name: graphics-${{ matrix.sample }}-dpr${{ matrix.dpr }}-touch${{ matrix.touch }}
           path: evidence/
           retention-days: 7
