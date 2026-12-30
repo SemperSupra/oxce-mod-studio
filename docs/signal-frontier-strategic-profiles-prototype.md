@@ -1,11 +1,10 @@
-# Signal Frontier strategic profiles (prototype)
+# Signal Frontier strategic profiles (alpha prototype)
 
-Status: isolated prototype work. The current game release does not yet have
-these profiles. Public GHA source run `52563442481` on exact head
-`3d3822a9deca0ee6a1b0e6501efc6e29855f8e83` passed the source-built OXCE
-start, save, cold-reload and normal-exit matrix for all five non-default
-profiles. The profiles are still not release-qualified: follow-on event
-delivery, native desktop use and independent review remain open.
+Status: included in the next alpha candidate. The five profile overlays are
+qualified for opening configuration, native save, cold reload, and normal
+exit in source-built OXCE. Their follow-on campaign effects remain unqualified:
+the profile events and research hooks are authored, but delivery in an actual
+campaign has not been run. This is not a complete-campaign claim.
 
 ## Product decision
 
@@ -20,104 +19,49 @@ the campaign start and later progression:
 | Undersea | Quiet, protected listening and sample work | Deeper signal and stealth observation opportunities, with slower recovery and resupply |
 | Orbital | Wide-area sensing and remote analysis | Remote signal survey opportunities, with high upkeep and limited direct field capacity |
 
-These are design directions, not adopted numerical balance or content canon.
-Exact facilities, crew, funds, research prerequisites, mission definitions,
-costs, maps, and art must be validated against OXCE 8.6.5 before the profile
-variants are called playable.
+These are prototype design directions. They do not represent validated
+balance, a complete campaign path, or final content canon.
 
-## Current implementation seam
+## Current implementation
 
-The release still has one fixed `startingBase`. Progression is authored with
-events and research hooks in `Ruleset/30-strategy.rul`. The local prototype now
-adds a Studio runtime selector; this is not yet a shipped game or launcher
-feature.
+The standard campaign keeps the existing `startingBase` and existing campaign
+rules. Five opt-in overlay mods require the Signal Frontier master. The runtime
+activates one configured profile, records its ID and overlay digest, and uses a
+profile-specific save namespace. A profile locks after a native save exists in
+that namespace; other profile choices use separate namespaces.
 
-Keep the current default `startingBase` intact. The open draft PR #76 verifies
-second-base and inter-base logistics against that baseline. Profile variants
-should be opt-in overlays and must not silently change existing saves or the
-default campaign.
+The workshop reveals profile information progressively: a short summary is
+visible in the selector, and expanded details show starting assets, later
+effects, and trade-offs before selection. Profile overlays retain the Aster
+site and facilities while changing opening crew and supplies. Authored relay
+research hooks lead to one-time events with their assigned operating cost,
+staffing effect, resupply grant, or follow-on survey lead. Those follow-on
+events have not yet been observed in a played campaign.
 
-## Prototype implementation
+## Qualification evidence
 
-1. Define versioned profile records with a stable ID, display name,
-   concise opening summary, explicit start delta, progression hooks, and
-   explicit trade-offs.
-2. Package each profile as one OXCE overlay mod that requires the Signal
-   Frontier master. The runtime must activate exactly one profile overlay.
-3. Add a pre-campaign selector to Studio. The prototype shows a profile name
-   and short summary; expanding its details reveals starting assets, later
-   effects, and trade-offs before the player chooses.
-4. Bind the profile ID and overlay digest to the runtime receipt, campaign
-   identity, and save namespace. The prototype locks a campaign to its first
-   profile once a native save exists in that profile's namespace.
-5. Verify all five overlay merges and native starting saves, then exercise each
-   profile's actual follow-on campaign event and cold reload before release
-   qualification.
-
-## Current vertical slice
-
-The isolated branch now contains five opt-in overlays. They keep the existing
-Aster site and facilities and change the opening crew and supplies. After relay
-research, each overlay adds a one-time event with its assigned operating cost,
-staffing effect, resupply grant, or follow-on survey lead. The standard profile
-retains the existing `startingBase` and existing campaign rules.
-
-The source packager and browser staging include all five declared overlays.
-The runtime host activates one configured overlay and records the profile ID,
-overlay file-tree digest, and profile-specific save namespace. The workshop
-exposes the profile choice with collapsed details for starting assets, later
-effects, and trade-offs. A campaign locks to its first profile after a native
-save exists; other profile choices use separate campaign namespaces and native
-game settings.
-
-Exact-head run `52563442481` built and replayed the actual compiled OXCE engine.
-For all five non-default profiles it verified the loaded overlay, declared
-starting crew, engineers, shells, facilities and craft, overlay in the native
-save header, profile hash and isolated save namespace in the runtime receipt,
-normal engine exit, and profile lock after saving. It then cold-reloaded each
-native save in a fresh host page, verified the profile-specific picker
-discovered the stored campaign, resumed the exact source save into a separate
-continuation campaign, checked the exact starting state and overlay, exited
+Exact-head source-built browser replay verified all five profile starts in the
+compiled OXCE engine: overlay selection, declared crew, engineers, shells,
+facilities and craft; native save header; profile hash and isolated save
+namespace; normal exit; and lock after saving. Fresh-page cold reloads found
+each profile's saved campaign, resumed the exact source save into a distinct
+continuation namespace, checked its profile overlay and opening state, exited
 normally, and confirmed the original save remained byte-for-byte unchanged.
-The same run verified that the baseline and five profile summaries, starting
-assets, follow-on effects and trade-offs stay aligned as the user changes
-posture. Portable Chromium, Firefox and WebKit checks passed in run
-`52563442444`.
+The baseline and all five profile summaries, starting assets, follow-on
+summaries, and trade-offs also remained aligned while switching choices.
 
-This is not yet a complete-campaign or release-qualified claim. The actual
-one-time follow-on events have not been delivered in a campaign; their rule
-definitions and trigger shape were inspected only. Selector accessibility and
-interaction in native desktop/VSIX hosts, balance, and independent review
-remain open. Keep this branch as a prototype and separate from the frozen
-operational content candidate.
+These checks qualify profile starts and persistence in the browser-hosted
+engine. They do not qualify native desktop/VSIX interaction, assistive
+technology, balance, event delivery, or the full campaign. Public GHA exact-head
+replay evidence is linked from [PR #214](https://github.com/SemperSupra/oxce-mod-studio/pull/214)
+and the [product DLE #27](https://github.com/SemperSupra/oxce-mods-private/issues/27).
 
-## Acceptance checks
+## Next acceptance steps
 
-- The default campaign remains byte-identical and starts with its current
-  assets when no profile is selected.
-- **PASS, implementation commit `b87dbae`:** each selected profile loads exactly one
-  overlay and starts with the declared facilities, crew, craft and survey
-  supplies. The exact native save and profile receipt record the overlay and
-  isolated namespace; each session exits normally and remains locked to its
-  profile after saving.
-- Each profile has a reachable, testable later research or mission consequence
-  and an observable trade-off; no profile is only a cosmetic label.
-- **PASS, exact-head source run `52563442481`:** all five profile saves were
-  discovered after a fresh host-page reload, continued from the exact selected
-  native save in a distinct campaign namespace, retained the expected profile
-  overlay and opening state, exited normally, and left each original save
-  byte-for-byte unchanged. Follow-on campaign consequence delivery remains
-  NOT_RUN.
-- The UI explains each profile progressively and exposes all material effects
-  before selection, at desktop and phone widths, with keyboard access.
-- All five variants pass source build, browser replay, native campaign replay,
-  and independent review before any release integration.
-
-## Release boundary
-
-This branch is based on main for isolated prototyping. It must remain separate
-from PR #201 and must not be merged or promoted while the controlling DLE keeps
-the operational content candidate frozen. The DLE's demo-hire-cost and
-test-terrain dispositions remain independent release inputs. The exact-run
-status and remaining profile gates are recorded in [DLE #27 comment
-8193339097](https://github.com/SemperSupra/oxce-mods-private/issues/27#issuecomment-8193339097).
+1. Play through relay research for each profile and observe the authored event,
+   its trade-off, and the intended later campaign effect.
+2. Verify balance and event reachability across representative campaign states.
+3. Test the progressive selector in supported desktop and VSIX hosts, including
+   keyboard and assistive-technology paths.
+4. Review the exact release candidate independently and keep claims limited to
+   the evidence above until the follow-on and audience checks pass.
