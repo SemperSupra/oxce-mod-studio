@@ -24,8 +24,8 @@ The Apple macOS HIG pass found no native AppKit, Swift, or Xcode product in this
 - Preview promotion contracts: 4/4 passed.
 - JavaScript syntax and diff checks passed for the workshop changes.
 - Windows-local Pages boundary probe could not create a symlink (WinError 1314). Its security assertion remains intact for Linux CI.
-- GitHub Actions for PR #219 and the cross-platform mainline qualification runs have remained queued without starting a runner. Treat them as `NOT_EXECUTED_RESOURCE_GATE`, not as passed.
-- Current PR checks: VSIX `52799897289`, Chromium/Firefox/WebKit `52799897337`, general checks `52799897319`, and source-build `52799897344`; all are queued or pending with no job evidence yet.
+- At the last refresh, GitHub Actions for PR #219 and the cross-platform mainline qualification runs had no runner evidence and were queued or pending. Treat them as `NOT_EXECUTED_RESOURCE_GATE`, not as passed. Earlier queued PR runs from superseded commits were canceled to keep the queue focused on the branch tip.
+- Action status is volatile. Refresh it with `gh pr checks 219 --repo SemperSupra/oxce-mod-studio`; don’t carry a prior run ID forward as current evidence.
 - No isolated browser or desktop MCP backend is available in this session. Host GUI use is prohibited by workspace instructions.
 - Game audio’s technical browser capture requires the source-build replay. Human listening is still `NOT_RUN`.
 
