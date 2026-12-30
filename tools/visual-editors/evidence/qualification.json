@@ -1,6 +1,6 @@
 {
-  "version": "0.1.1",
-  "vsixSha256": "6ff67f5210aa9e086d945202452c6c16fbe256e33bb1e1d0f8271f787db62b31",
+  "version": "0.1.2",
+  "vsixSha256": "ae30596f178336a9518c2e0cc4bd9509beb0b60c27a2a71c2d1b78ec1d2188af",
   "buildNode": "26.13.1",
   "ciNode": "24.24.0",
   "vscodeWebCommit": "5333c1dd678257d8b3d71cbd683e0923ad2d3d0d",

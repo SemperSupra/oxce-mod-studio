@@ -20,11 +20,11 @@ function Require-Extension([string]$Expected) {
 }
 try {
     $previous = 'sempersupra.visual-editors-web@0.1.0'
-    $current = 'sempersupra.visual-editors-web@0.1.1'
+    $current = 'sempersupra.visual-editors-web@0.1.2'
     $rules = 'sempersupra.oxce-ruleset-web@0.1.0'
     Invoke-Code @('--install-extension', (Join-Path $Packages 'visual-editors-web-0.1.0.vsix'), '--force')
     Require-Extension $previous
-    Invoke-Code @('--install-extension', (Join-Path $Packages 'visual-editors-web-0.1.1.vsix'), '--force')
+    Invoke-Code @('--install-extension', (Join-Path $Packages 'visual-editors-web-0.1.2.vsix'), '--force')
     Require-Extension $current
     Invoke-Code @('--install-extension', (Join-Path $Packages 'oxce-ruleset-web-0.1.0.vsix'), '--force')
     Require-Extension $rules

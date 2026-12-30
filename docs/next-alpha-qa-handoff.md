@@ -42,6 +42,14 @@ The graphics workstream observed a 66 CSS pixel canvas shift when the last runti
 
 The staged front page now leads with Play and discloses first-launch instructions, project editing, desktop downloads, feedback and licensing on demand. The 320 px isolated Chromium check found no horizontal overflow, loaded the existing Cairn art, opened the authoring links and reported zero console warnings or errors. At the live public root the previous page had only a game link.
 
+## Latest tester-facing corrections
+
+Visual Editors 0.1.2 keeps file actions and the canvas visible on first use. Open **Export** for output formats and **Frames and layers** for timeline controls. Animation opens those controls immediately. Verify that duplicating a frame keeps its controls open and that Enter opens Export from the keyboard. The packaged editor includes a favicon and uses the existing project artwork. Its SHA-256 is `ae30596f178336a9518c2e0cc4bd9509beb0b60c27a2a71c2d1b78ec1d2188af`.
+
+The preceding candidate passed the Windows desktop CLI install, update and removal path and all three packer builds. Downloaded packages from the three VSIX runners were byte-identical to their installer copies. Recheck these same paths for the new version. [Windows and VSIX qualification](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52833042935) · [Packer qualification](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52833047738)
+
+A fresh isolated Chromium profile reached the stock main menu from the published alpha. The first launch took about 103 seconds on this connection. The staged canvas hides the redundant transparent SDL browser pointer while preserving the game-drawn pointer. The isolated cursor check reproduced the original image, reported zero image-policy violations and retained the normal pointer on host controls. The published engine reported a deprecated SDL audio API and GPU readback diagnostics. VSCE also reports an upstream Secretlint dependency deprecation during installation.
+
 ## Remaining acceptance
 
 - Automated qualification covers standalone browsers, the VS Code webview and cross-platform packages. Use the source-build artifacts for exact-engine saves, continuation, and technical audio capture.

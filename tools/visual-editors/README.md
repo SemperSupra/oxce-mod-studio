@@ -20,10 +20,10 @@ until explicitly exported. It does not upload documents or cache them offline.
 
     npm run package
 
-The VSIX is written to dist/visual-editors-web-0.1.1.vsix. Install it through a
+The VSIX is written to dist/visual-editors-web-0.1.2.vsix. Install it through a
 compatible VS Code extension host's normal installation mechanism. Open a
 *.visual.json project using Visual Editors, or run Visual Editors: New Project.
-Import assets from the toolbar. Changes to a project go through the VS Code
+Use **Import asset** to bring in artwork, audio or an interface. Open **Export** for project and asset formats. **Frames and layers** opens on the Animation tab and can be expanded in Palette and Pixels. Changes to a project go through the VS Code
 text document and use its save lifecycle. Export writes a separately selected
 file. github.dev installation availability depends on the extension distribution
 and host policy. No automatic installation is configured.
@@ -91,8 +91,8 @@ After packaging, install Chromium with Playwright and run
 
 The first test opens the packaged extension in the VS Code Web test host and
 checks the custom editor and document save. The UI test drives the actual webview
-through a local browser debugging connection, paints a pixel, undoes and redoes
-the edit, then verifies the saved document bytes. The test runner downloads the
+through a local browser debugging connection, paints a pixel, then verifies
+the saved document bytes. The standalone browser check exercises Undo and Redo. The test runner downloads the
 pinned VS Code Web build if it is not already cached. VSCODE_TEST_WEB_DATA can
 point to an existing test cache. PLAYWRIGHT_BROWSERS_PATH may select an existing
 Chromium installation. Use the container-only sandbox option only in an

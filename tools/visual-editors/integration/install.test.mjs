@@ -13,7 +13,7 @@ function fixture(){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'visual-install-'));
   const bin=path.join(dir,'bin'),ext=path.join(dir,'.vscode/extensions');
   fs.mkdirSync(bin);fs.mkdirSync(ext,{recursive:true});
-  const visual='visual-editors-web-0.1.1.vsix';
+  const visual='visual-editors-web-0.1.2.vsix';
   fs.copyFileSync(path.join(root,'.vscode/extensions',visual),path.join(ext,visual));
   const rules=Buffer.from('synthetic ruleset'),studio=Buffer.from('synthetic studio');
   fs.writeFileSync(path.join(ext,'oxce-ruleset-web-0.1.0.vsix'),rules);
@@ -35,7 +35,7 @@ function fixture(){
     '    redhat.vscode-yaml) id=redhat.vscode-yaml@1.24.0 ;;',
     '    */oxce-ruleset-web-0.1.0.vsix) id=sempersupra.oxce-ruleset-web@0.1.0 ;;',
     '    */studio.vsix) id=sempersupra.oxce-mod-studio@0.0.1 ;;',
-    '    */visual-editors-web-0.1.1.vsix) id=sempersupra.visual-editors-web@0.1.1 ;;',
+    '    */visual-editors-web-0.1.2.vsix) id=sempersupra.visual-editors-web@0.1.2 ;;',
     '    *) exit 3 ;;',
     '  esac',
     '  printf "%s\\n" "$id" >> "$TEST_DIR/installed"',
@@ -52,7 +52,7 @@ function fixture(){
 test('installs the visual editor and skips its already installed version on reattach',()=>{
   const f=fixture();try{
     let r=f.run();assert.equal(r.status,0,r.stderr);
-    assert.deepEqual(f.installed(),['redhat.vscode-yaml@1.24.0','sempersupra.oxce-ruleset-web@0.1.0','sempersupra.oxce-mod-studio@0.0.1','sempersupra.visual-editors-web@0.1.1']);
+    assert.deepEqual(f.installed(),['redhat.vscode-yaml@1.24.0','sempersupra.oxce-ruleset-web@0.1.0','sempersupra.oxce-mod-studio@0.0.1','sempersupra.visual-editors-web@0.1.2']);
     r=f.run();assert.equal(r.status,0,r.stderr);
     assert.equal(f.installed().filter(x=>x.startsWith('sempersupra.visual-editors-web@')).length,1);
   }finally{f.close();}

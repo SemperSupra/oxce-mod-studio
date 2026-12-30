@@ -19,3 +19,11 @@ body.vscode-dark,body.vscode-high-contrast{color-scheme:dark}
   .swatch{forced-color-adjust:none}
   .swatch[aria-pressed=true],#cell-cursor{outline:2px solid Highlight}
 }
+
+summary{cursor:pointer;padding:6px;border-radius:4px}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#file-exports{min-width:0}
+#file-exports>summary{border:1px solid var(--line);background:var(--vscode-input-background,var(--panel))}
+.export-formats{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0}
+#frame-tools{margin-top:8px;border-top:1px solid var(--line)}
+@media(pointer:coarse){summary{min-height:44px;align-content:center}}

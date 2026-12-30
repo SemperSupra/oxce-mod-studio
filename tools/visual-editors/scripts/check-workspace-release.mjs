@@ -6,7 +6,7 @@ import yauzl from 'yauzl';
 
 const project=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const root=resolve(project,'../..');
-const vsix=resolve(root,'.vscode/extensions/visual-editors-web-0.1.1.vsix');
+const vsix=resolve(root,'.vscode/extensions/visual-editors-web-0.1.2.vsix');
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const evidence=JSON.parse(await readFile(resolve(project,'evidence/qualification.json'),'utf8'));
 const bytes=await readFile(vsix);

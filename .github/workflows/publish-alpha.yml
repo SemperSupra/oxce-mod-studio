@@ -161,12 +161,12 @@ jobs:
             fi
             cp -- "${found[0]}" "$assets/$destination"
           }
-          copy_one "$incoming/visual-editors" 'visual-editors-web-0.1.1.vsix' 'Visual-Editors-0.1.1.vsix'
+          copy_one "$incoming/visual-editors" 'visual-editors-web-0.1.2.vsix' 'Visual-Editors-0.1.2.vsix'
           copy_one "$incoming/ruleset-web" 'oxce-ruleset-web-0.1.0.vsix' 'OXCE-Ruleset-Web-0.1.0.vsix'
           copy_one "$incoming/packer-windows" 'local-project-packer.exe' "oxce-local-project-packer-${RELEASE_TAG}-windows-x64.exe"
           copy_one "$incoming/packer-linux" 'local-project-packer' "oxce-local-project-packer-${RELEASE_TAG}-linux-x64"
           copy_one "$incoming/packer-macos" 'local-project-packer' "oxce-local-project-packer-${RELEASE_TAG}-macos-x64"
-          git show "$PRODUCT_SOURCE_SHA:.vscode/extensions/visual-editors-web-0.1.1.vsix" | cmp - "$assets/Visual-Editors-0.1.1.vsix"
+          git show "$PRODUCT_SOURCE_SHA:.vscode/extensions/visual-editors-web-0.1.2.vsix" | cmp - "$assets/Visual-Editors-0.1.2.vsix"
           git show "$PRODUCT_SOURCE_SHA:.vscode/extensions/oxce-ruleset-web-0.1.0.vsix" | cmp - "$assets/OXCE-Ruleset-Web-0.1.0.vsix"
           cp README.md "$assets/OXCE-Mod-Studio-README.md"
           cp docs/source-build-preview.md "$assets/Signal-Frontier-Source-and-Licensing.md"
@@ -191,7 +191,7 @@ jobs:
         with:
           artifact-root: ${{ runner.temp }}/release-assets
           subject-path: |
-            ${{ runner.temp }}/release-assets/Visual-Editors-0.1.1.vsix
+            ${{ runner.temp }}/release-assets/Visual-Editors-0.1.2.vsix
             ${{ runner.temp }}/release-assets/OXCE-Ruleset-Web-0.1.0.vsix
             ${{ runner.temp }}/release-assets/oxce-local-project-packer-${{ inputs.release_tag }}-windows-x64.exe
             ${{ runner.temp }}/release-assets/oxce-local-project-packer-${{ inputs.release_tag }}-linux-x64
@@ -225,7 +225,7 @@ jobs:
 
           ## Install and limitations
 
-          - Visual Editors and OXCE Ruleset Web are supplied as manual VSIX downloads. Use VS Code's Install from VSIX flow; the extensions are not on the Marketplace. Native Windows desktop install/update/uninstall was not qualified in this alpha; the tested extension path was VS Code Web on public runners.
+          - Visual Editors and OXCE Ruleset Web are supplied as manual VSIX downloads. Use VS Code's Install from VSIX flow; the extensions are not on the Marketplace. The linked VSIX qualification run records the Windows desktop install, Visual Editors upgrade and uninstall checks, alongside VS Code Web editing and save checks.
           - The Local Project Packer is a portable CLI. It has no installer or automatic updater; update by replacing the executable and uninstall by deleting it.
           - Signal Frontier is published as a browser/WASM game. This release has no native Windows game executable.
           - The five strategic profiles and their start/save/cold-reload/exit paths passed automated cross-platform replay. Full campaign progression, balance, and human audience acceptance remain open for alpha feedback.

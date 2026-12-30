@@ -14,6 +14,12 @@ try{
     assert.ok(await page.locator('canvas').evaluate(c=>c.width>0&&c.height>0));
   }
   await page.getByRole('button',{name:'Pixels',exact:true}).click();
+  const frameTools=page.locator('#frame-tools');
+  assert.equal(await frameTools.evaluate(el=>el.open),false);
+  await frameTools.locator('summary').click();
+  await page.getByRole('button',{name:'Duplicate frame',exact:true}).click();
+  assert.equal(await frameTools.evaluate(el=>el.open),true);
+  await page.getByRole('button',{name:'Remove frame',exact:true}).click();
   const canvas=page.locator('canvas');
   assert.ok(await canvas.getAttribute('aria-describedby'));
   await canvas.focus();
@@ -36,6 +42,11 @@ try{
   await page.mouse.click(box.x+box.width*.1,box.y+box.height*.1);
   await page.getByRole('button',{name:'Undo',exact:true}).click();
   await page.getByRole('button',{name:'Redo',exact:true}).click();
+  const exports = page.locator('#file-exports');
+  assert.equal(await exports.evaluate(el=>el.open),false);
+  assert.equal(await page.getByRole('button',{name:'Export PNG'}).count(),0);
+  await exports.locator('summary').focus();
+  await page.keyboard.press('Enter');
   const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export PNG'}).click();
   assert.equal((await download).suggestedFilename(),'frame.png');
   const chooser=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Import asset'}).click();

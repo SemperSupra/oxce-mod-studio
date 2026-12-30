@@ -11,5 +11,5 @@ await cp('dist/web',stage+'/dist/web',{recursive:true});
 await cp('README.md',stage+'/README.md');
 await cp('THIRD_PARTY_NOTICES.txt',stage+'/THIRD_PARTY_NOTICES.txt');
 const vsce=resolve('node_modules/@vscode/vsce/vsce');
-execFileSync(process.execPath,[vsce,'package','--target','web','--no-dependencies','--no-rewrite-relative-links','--allow-missing-repository','--skip-license','--out',resolve('dist/visual-editors-web-0.1.1.vsix')],{cwd:stage,stdio:'inherit'});
+execFileSync(process.execPath,[vsce,'package','--target','web','--no-dependencies','--no-rewrite-relative-links','--allow-missing-repository','--skip-license','--out',resolve('dist/visual-editors-web-0.1.2.vsix')],{cwd:stage,stdio:'inherit'});
 await rm(stage,{recursive:true,force:true});

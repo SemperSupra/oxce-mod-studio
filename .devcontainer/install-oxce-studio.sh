@@ -24,8 +24,8 @@ printf '%s  %s\n' "$digest" "$tmp/studio.vsix" | sha256sum --check --status || {
   echo 'OXCE Studio VSIX digest mismatch. Nothing was installed.' >&2
   exit 1
 }
-visual="$root/.vscode/extensions/visual-editors-web-0.1.1.vsix"
-visual_digest='6ff67f5210aa9e086d945202452c6c16fbe256e33bb1e1d0f8271f787db62b31'
+visual="$root/.vscode/extensions/visual-editors-web-0.1.2.vsix"
+visual_digest='ae30596f178336a9518c2e0cc4bd9509beb0b60c27a2a71c2d1b78ec1d2188af'
 printf '%s  %s\n' "$visual_digest" "$visual" | sha256sum --check --status || {
   echo 'Visual Editors VSIX digest mismatch. Nothing was installed.' >&2
   exit 1
@@ -34,10 +34,10 @@ printf '%s  %s\n' "$visual_digest" "$visual" | sha256sum --check --status || {
 code --install-extension redhat.vscode-yaml --force
 code --install-extension "$ruleset" --force
 code --install-extension "$tmp/studio.vsix" --force
-if ! code --list-extensions --show-versions | grep -Fxi 'sempersupra.visual-editors-web@0.1.1' >/dev/null; then
+if ! code --list-extensions --show-versions | grep -Fxi 'sempersupra.visual-editors-web@0.1.2' >/dev/null; then
   code --install-extension "$visual" --force
 fi
-for expected in 'redhat.vscode-yaml' 'sempersupra.oxce-ruleset-web@0.1.0' 'sempersupra.oxce-mod-studio@0.0.1' 'sempersupra.visual-editors-web@0.1.1'; do
+for expected in 'redhat.vscode-yaml' 'sempersupra.oxce-ruleset-web@0.1.0' 'sempersupra.oxce-mod-studio@0.0.1' 'sempersupra.visual-editors-web@0.1.2'; do
   code --list-extensions --show-versions | grep -iq "^$(printf '%s' "$expected" | sed 's/\./\\./g')\(@.*\)\?$" || {
     echo "VS Code did not report $expected after installation." >&2
     exit 1
