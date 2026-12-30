@@ -1,0 +1,71 @@
+name: Fixed alpha frame and indexed controls
+on:
+  push:
+    branches: [rdte/graphics-index-1230]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  fixed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [phone, globe]
+    steps:
+      - name: Fetch pinned public alpha observation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/SemperSupra/oxce-mod-studio/actions/artifacts/18269921504/zip > frame.zip
+          echo '077c726ebbf768850f84343de5af6ec715a61b4f23d2fc4fa982fe4c8544f70f  frame.zip' | sha256sum -c -
+          mkdir out
+          unzip -p frame.zip ${{ matrix.label }}-stock-crop.png > out/source.png
+          sudo apt-get update -qq && sudo apt-get install -y imagemagick
+      - name: Compare exact pixels and reject mask errors
+        run: |
+          cd out
+          convert source.png -depth 8 rgb:input.bin
+          cat > scale.cjs <<'JS'
+          const fs=require('fs'), assert=require('node:assert/strict')
+          const src=fs.readFileSync('input.bin'), w=368,h=229
+          assert.equal(src.length,w*h*3)
+          function scale(data,w,h,protect=false){
+            let changed=0, out=new Uint32Array(4*w*h)
+            for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+              const at=(i,j)=>data[Math.min(h-1,Math.max(0,j))*w+Math.min(w-1,Math.max(0,i))]
+              let e=at(x,y),u=at(x,y-1),d=at(x,y+1),l=at(x-1,y),r=at(x+1,y)
+              let a=u!==d&&l!==r?[l===u?l:e,r===u?r:e,l===d?l:e,r===d?r:e]:[e,e,e,e]
+              a.forEach((v,k)=>{
+                if(protect && (v>>4)!==(e>>4))v=e
+                if(v!==e)changed++
+                out[(2*y+(k>>1))*2*w+2*x+(k&1)]=v
+              })
+            }
+            return {out,changed}
+          }
+          let rgb=Array.from({length:w*h},(_,i)=>src.readUIntBE(3*i,3))
+          let {out,changed}=scale(rgb,w,h), palette=new Set(rgb),buf=Buffer.alloc(3*out.length)
+          assert(changed>0)
+          out.forEach((v,i)=>{assert(palette.has(v));buf.writeUIntBE(v,3*i,3)})
+          fs.writeFileSync('result.bin',buf)
+          const ids=[0,0,0,0,17,18,0,33,34]
+          function valid(arr){
+            return arr.every((v,i)=>(v>>4)===(ids[Math.floor(i/12)*3+Math.floor(i%6/2)]>>4))
+          }
+          assert(!valid(scale(ids,3,3).out))
+          assert(valid(scale(ids,3,3,true).out))
+          assert.equal(scale([17,17,17,17],2,2).changed,0)
+          console.log(JSON.stringify({changed,total:out.length,colors:palette.size,syntheticRampGuard:true}))
+          JS
+          node scale.cjs | tee receipt.json
+          convert -size 736x458 -depth 8 rgb:result.bin scale2x.png
+          convert source.png -sample 200% nearest.png
+          rm input.bin result.bin
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: fixed-${{ matrix.label }}
+          path: out/
+          retention-days: 7
