@@ -107,7 +107,7 @@ jobs:
                 sx=frame.width/g['viewport'][0]; sy=frame.height/g['viewport'][1]
                crop=f'{round(w*sx)}x{round(h*sy)}+{round(x*sx)}+{round(y*sy)}'
                subprocess.run(['convert',str(src),'-crop',crop,'+repage',str(out/(label+'-'+key+'-crop.png'))],check=True)
-               assert geometry()==g,('post-capture drift',g,geometry())
+               assert geometry()=={k:v for k,v in g.items() if k not in ('colors','pngSHA')},('post-capture drift',g,geometry())
                return g
               a=shot('stock')
               c.evaluate("(c,v)=>c.style.setProperty('image-rendering',v,'important')",alt)
