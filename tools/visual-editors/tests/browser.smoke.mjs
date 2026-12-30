@@ -6,8 +6,10 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(process.env.EDITOR_URL||'http://127.0.0.1:4173/');
   await page.getByRole('heading',{name:'Visual Editors'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Palette',exact:true}).getAttribute('aria-pressed'),'true');
   for(const tab of ['Pixels','Animation','Interface','Tiles','Scene','Audio','Palette']){
     await page.getByRole('button',{name:tab,exact:true}).click();
+    assert.equal(await page.getByRole('button',{name:tab,exact:true}).getAttribute('aria-pressed'),'true');
     assert.ok(await page.locator('canvas').evaluate(c=>c.width>0&&c.height>0));
   }
   await page.getByRole('button',{name:'Pixels',exact:true}).click();
@@ -27,5 +29,15 @@ try{
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   await context.setOffline(true);await page.reload();await page.getByRole('heading',{name:'Visual Editors'}).waitFor();
   assert.deepEqual(errors,[]);
+  const touch=await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:390,height:844}}),touchPage=await touch.newPage();
+  await touchPage.goto(process.env.EDITOR_URL||'http://127.0.0.1:4173/');
+  await touchPage.getByRole('heading',{name:'Visual Editors'}).waitFor();
+  assert.equal(await touchPage.evaluate(()=>matchMedia('(pointer:coarse)').matches),true);
+  for(const selector of ['.toolbar button','.swatch','nav button','.side select']){
+    const height=await touchPage.locator(selector).first().evaluate(element=>element.getBoundingClientRect().height);
+    assert.ok(height>=44,`${selector} touch target is ${height}px, expected at least 44px`);
+  }
+  assert.equal(await touchPage.getByRole('button',{name:'Color 1, #20283c'}).getAttribute('aria-pressed'),'true');
+  await touch.close();
   console.log('Standalone browser smoke and offline reload PASS');
 }finally{await browser.close();}
