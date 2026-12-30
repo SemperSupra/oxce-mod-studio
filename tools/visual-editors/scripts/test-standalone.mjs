@@ -11,7 +11,9 @@ const server = spawn(process.execPath, ['scripts/serve.mjs'], {
   windowsHide: true
 });
 let serverError;
+let serverClosed = false;
 server.on('error', error => { serverError = error; });
+server.on('close', () => { serverClosed = true; });
 
 try {
   let ready = false;
@@ -34,8 +36,8 @@ try {
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`Standalone browser smoke exited with ${result.status}`);
 } finally {
-  if (server.exitCode === null && server.signalCode === null) {
-    const stopped = new Promise(resolve => server.once('exit', resolve));
+  if (!serverClosed) {
+    const stopped = new Promise(resolve => server.once('close', resolve));
     server.kill();
     await stopped;
   }
