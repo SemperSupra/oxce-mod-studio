@@ -6,7 +6,7 @@ Updated: 2026-12-30
 
 - PR: [#219, workshop and Visual Editors UI fixes](https://github.com/SemperSupra/oxce-mod-studio/pull/219)
 - Branch: `work/qa-next-alpha-2026-12-30`
-- Current head: `1a33909`
+- Refresh the branch tip with `gh pr view 219 --repo SemperSupra/oxce-mod-studio --json headRefOid` before acting.
 - Base: `main`; do not merge or publish while required checks are pending.
 - Owner: Codex is making the current bounded fixes. No OXCE/Signal Frontier DLE assignment or Coordination ask is active.
 
