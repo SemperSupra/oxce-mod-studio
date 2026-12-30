@@ -202,12 +202,16 @@ jobs:
 
       - name: Draft, verify, then publish the synchronized alpha release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.OXCE_RELEASE_TOKEN }}
           RELEASE_TAG: ${{ inputs.release_tag }}
           PRODUCT_SOURCE_SHA: ${{ inputs.product_source_sha }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo 'Missing repository secret OXCE_RELEASE_TOKEN (Contents: write for this repository).' >&2
+            exit 1
+          fi
           assets="$RUNNER_TEMP/release-assets"
           trust="$RUNNER_TEMP/foundry-trust"
           trust_archive="$RUNNER_TEMP/oxce-foundry-trust-${RELEASE_TAG}.tar.gz"
