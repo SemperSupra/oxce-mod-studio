@@ -17,6 +17,23 @@ export async function checkShortViewport(page) {
   try {
     await page.setViewportSize({ width: 320, height: 240 });
     await expect.poll(() => stage.evaluate(el => el.style.getPropertyValue('--game-visible-height'))).toBe('240px');
+    const messageBounds = await canvas.evaluate(el => {
+      const bounds = () => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return { x, y, width, height };
+      };
+      const before = bounds();
+      const message = document.createElement('div');
+      message.className = 'toast toast-info';
+      message.textContent = 'Layout check';
+      try {
+        document.querySelector('#runtime-toasts').append(message);
+        return { before, during: bounds() };
+      } finally {
+        message.remove();
+      }
+    });
+    assert.deepEqual(messageBounds.during, messageBounds.before, 'A runtime message must leave the game under the pointer');
     const short = await measureFit(240);
     // Reduce just the visible height, as when an on-screen keyboard opens.
     // Restore the measured value even when an assertion fails.

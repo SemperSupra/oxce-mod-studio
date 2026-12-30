@@ -8,14 +8,14 @@ Updated: 2026-12-30
 - Branch: `work/qa-next-alpha-2026-12-30`
 - Refresh the branch tip with `gh pr view 219 --repo SemperSupra/oxce-mod-studio --json headRefOid` before acting.
 - Base: `main`; do not merge or publish while required checks are pending.
-- Owner: Codex is making the current bounded fixes. No OXCE/Signal Frontier DLE assignment or Coordination ask is active.
+- Codex owns this candidate. The Coordination ask view returned no open asks for Codex on December 30. The DLE graphics experiment is active and its results are recorded below.
 
 ## Corrections in this candidate
 
 - Workshop game canvas now fits short viewports and the visible area above an on-screen keyboard. Fullscreen changes refresh the fit, and unsupported or rejected fullscreen calls produce a recoverable UI message.
 - Visual Editors touch controls now use 44 px minimum targets on coarse pointers. Active editor and palette buttons expose `aria-pressed` rather than `aria-selected`; palette names include their color value.
 - The Visual Editors canvas now describes its keyboard controls. Arrow keys move a visible cursor; Space/Enter applies the current pixel tool or tile; arrow keys move the selected interface element, with Shift moving 10 px. The canvas keeps focus through edits.
-- The Visual Editors bundle is minified (156 KB to 75 KB), and its staged extension manifest now declares included package files so VSCE can omit its missing `.vscodeignore` warning.
+- The Visual Editors bundle is minified (75,334 bytes), and its staged extension manifest now declares included package files so VSCE can omit its missing `.vscodeignore` warning.
 - Real-browser smoke coverage now checks short and keyboard-reduced workshop viewports, mobile touch target sizes, pressed-state semantics, and keyboard pixel/tile/interface operations.
 
 The Apple macOS HIG pass found no native AppKit, Swift, or Xcode product in this repository. Visual Editors runs inside VS Code or a browser, so its primary desktop shell guidance is VS Code UX. The touch target correction follows Apple’s current macOS guidance for touch input; it is in the editor shell, outside the OXCE engine. If a separate native Mac shell is intended, its source is not present in this checkout.
@@ -34,12 +34,20 @@ The compiled game replay still starts from the original pinned input blob. The s
 2. Run `python3 rdte/pages-preview/test-transform.py` before compiling either engine. This checks preservation of the historical replay and rejects altered inputs. For full gameplay results, inspect the Linux and macOS replay artifacts in the source-build workflow.
 3. Refresh current checks with `gh pr checks 219 --repo SemperSupra/oxce-mod-studio`. Match the commit before attributing results. Local evidence for this correction includes 127 runtime tests, four editor tests, all three installer tests, four promotion tests, and the replay transformation checks. The installer and the fresh build matched VSIX SHA-256 `6ff67f5210aa9e086d945202452c6c16fbe256e33bb1e1d0f8271f787db62b31`.
 
+## Cross-platform results and actor readback
+
+At `fde70f6`, both VSIX products passed on Ubuntu, Windows and macOS, including standalone Visual Editors, VS Code Web edit/save and the Linux installer comparison. Chromium, Firefox and WebKit portable-workspace checks also passed. [VSIX matrix](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52830172185) · [Portable matrix](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52830172009)
+
+The graphics workstream observed a 66 CSS pixel canvas shift when the last runtime message expired. In a separate 844 × 390 isolated Chromium shell check, one shorter message moved the canvas 54.875 px at constant scroll. Moving messages below the session controls gave identical canvas position and size before, during and after the message. The compiled replay checks this condition alongside the keyboard viewport. The graphics workstream's DPR/raster, held-input, real-device and cold-review experiments remain independent. [Published RDTE run](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52821492052)
+
+The staged front page now leads with Play and discloses first-launch instructions, project editing, desktop downloads, feedback and licensing on demand. The 320 px isolated Chromium check found no horizontal overflow, loaded the existing Cairn art, opened the authoring links and reported zero console warnings or errors. At the live public root the previous page had only a game link.
+
 ## Remaining acceptance
 
 - Automated qualification covers standalone browsers, the VS Code webview and cross-platform packages. Use the source-build artifacts for exact-engine saves, continuation, and technical audio capture.
-- Native Windows desktop distribution uses Windows Application Foundry. A Windows Sandbox reviewer must launch the actual product and exercise the published entry point. The macOS product in this checkout is the extension and project packer.
+- Native Windows desktop distribution uses Windows Application Foundry. A Windows Sandbox reviewer must launch the actual product and exercise the published entry point. The macOS products in this checkout are the extensions and project packer.
 - Record a tester's screen-reader, listening and gameplay observations against the actual candidate. A browser screenshot or a valid WAV file alone cannot establish those outcomes.
-- The current public release is `v0.1.0-alpha.1`. Build the next synchronized alpha from one accepted revision. Older draft PRs 209–212 contain obsolete snapshots. Compare individual requested changes before porting them.
+- The current public release is `v0.1.0-alpha.1`. Build the next synchronized alpha from one accepted revision. Release inputs now use the same checked-in VSIX bytes installed by Codespaces. The publisher compares those bytes against the exact product revision before handing the assets to Windows Application Foundry. Older draft PRs 209–212 contain obsolete snapshots. Compare individual requested changes before porting them.
 
 ## Design references
 

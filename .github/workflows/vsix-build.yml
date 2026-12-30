@@ -69,20 +69,32 @@ jobs:
         run: npx playwright install chromium
       - name: Exercise standalone browser and coarse-pointer controls
         run: npm run test:standalone
-      - name: Exercise packaged extension in VS Code Web
-        run: npm run test:web
-      - name: Exercise webview edits and saved document bytes
-        run: npm run test:web -- --ui
+      - name: Exercise distribution VSIX in VS Code Web
+        env:
+          VISUAL_EDITORS_VSIX: ../../.vscode/extensions/visual-editors-web-0.1.1.vsix
+        run: |
+          npm run test:web
+          npm run test:web -- --ui
       - name: Verify sealed package and workspace installer
         if: runner.os == 'Linux'
         run: npm run verify:workspace
-      - name: Repackage after workspace verification
-        if: runner.os == 'Linux'
-        run: npm run package
+      - name: Install, upgrade and remove the shipped VSIX packages in Windows desktop VS Code
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'vscode-desktop.zip'
+          $install = Join-Path $env:RUNNER_TEMP 'desktop-code'
+          $commit = '5333c1dd678257d8b3d71cbd683e0923ad2d3d0d'
+          curl.exe --fail --location --retry 2 --silent --show-error --output $archive "https://update.code.visualstudio.com/commit:${commit}/win32-x64-archive/stable"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash $archive).Hash -ne '4e6ab3d7468ea9c0aeb743c81a38af44031605be9e410f62d6f830ed5e46d75a') { throw 'Unexpected desktop archive digest' }
+          Expand-Archive -LiteralPath $archive -DestinationPath $install
+          ./integration/desktop-lifecycle.ps1 -CodeCli (Join-Path $install 'bin/code.cmd') -Packages (Join-Path $env:GITHUB_WORKSPACE '.vscode/extensions') -Profile (Join-Path $env:RUNNER_TEMP 'desktop-extension-profile')
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: visual-editors-web-vsix-${{ matrix.runner }}
-          path: tools/visual-editors/dist/visual-editors-web-0.1.1.vsix
+          path: .vscode/extensions/visual-editors-web-0.1.1.vsix
+          include-hidden-files: true
           if-no-files-found: error
 
   ruleset-web:
@@ -114,5 +126,6 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: oxce-ruleset-web-vsix-${{ matrix.runner }}
-          path: ruleset-web.vsix
+          path: .vscode/extensions/oxce-ruleset-web-0.1.0.vsix
+          include-hidden-files: true
           if-no-files-found: error

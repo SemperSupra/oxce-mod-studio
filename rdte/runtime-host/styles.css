@@ -28,7 +28,7 @@
 }
 /* Runtime message toasts: transient, level-coded replacements for the old
    persistent warning counter bar. The log below remains the full record. */
-.runtime-toasts{display:grid;gap:8px}.runtime-toasts:not(:empty){margin-bottom:12px}
+.runtime-toasts{display:grid;gap:8px}.runtime-toasts:not(:empty){margin-top:12px}
 .toast{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);border-left:4px solid var(--line);background:var(--surface);border-radius:8px;padding:10px 12px;font-size:.87rem;animation:toast-in .18s ease-out}
 .toast-level{font-weight:700;font-size:.68rem;letter-spacing:.09em;text-transform:uppercase;padding-top:3px;white-space:nowrap;color:var(--muted)}
 .toast-message{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
@@ -164,3 +164,5 @@ body[data-game-active="true"] .monitor-scanlines{display:none}
 @supports(height:100dvh){#game-stage{--game-height:100dvh}}
 #game-container:fullscreen #game-stage{width:min(100%,calc(var(--game-aspect) * max(1px,min(var(--game-height),var(--game-visible-height)) - 24px)))}
 @media(pointer:coarse){main{padding-inline:4px}.runtime-panel{padding:0;border:0;background:transparent}.runtime-panel>.monitor{margin-inline:8px}.monitor{padding:4px 4px 8px;border-radius:8px;box-shadow:none}.monitor-badge{display:none}.monitor-screen{border-radius:4px}}
+
+@media (pointer:coarse){.toast-close,.toast-view-log{min-height:44px;min-width:44px}}
