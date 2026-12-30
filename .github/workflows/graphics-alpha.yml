@@ -98,6 +98,15 @@ jobs:
               assert g['backing']==[round(640*dpr),round(400*dpr)],g
               x,y,width,height=g['rect'];vw,vh,ox,oy,_=g['visual'];assert x>=ox-1 and y>=oy-1 and x+width<=ox+vw+1 and y+height<=oy+vh+1,g
               return g
+             orient(*L)
+             c.evaluate("c=>c.scrollIntoView({block:'center',behavior:'instant'})")
+             r['layout']=[]
+             for step in range(90):
+              rec=c.evaluate("""c=>{let t=document.querySelector('#runtime-toasts'),b=t.getBoundingClientRect();return [t.childElementCount,b.height,getComputedStyle(t).marginBottom,c.getBoundingClientRect().y,scrollY,window.__gpGen]}""")
+              if not r['layout'] or rec!=r['layout'][-1]:r['layout'].append(rec)
+              if rec[0]==0 and step>3:break
+              p.wait_for_timeout(225)
+             assert rec[0]==0,r['layout']
              r['pairs']=[]
              def compare(label):
               mode=c.evaluate("c=>getComputedStyle(c).imageRendering")
