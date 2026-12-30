@@ -34,7 +34,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
@@ -225,7 +225,7 @@ jobs:
           - Signal Frontier is published as a browser/WASM game. This release has no native Windows game executable.
           - The five strategic profiles and their start/save/cold-reload/exit paths passed automated cross-platform replay. Full campaign progression, balance, and human audience acceptance remain open for alpha feedback.
 
-          Licensing and attribution: the attached README records the repository's software licensing scope and links the Signal Frontier code/content terms and full texts. The source/licensing note, Visual Editors third-party notices, and Ruleset MIT license are also attached. Product source commit: `$PRODUCT_SOURCE_SHA`. Publisher workflow commit: `$GITHUB_SHA`.
+          Licensing and attribution: the attached README records the repository's software licensing scope and links the Signal Frontier code/content terms and full texts. The source/licensing note, Visual Editors third-party notices, and Ruleset MIT license are also attached. Product source commit: $PRODUCT_SOURCE_SHA. Publisher workflow commit: $GITHUB_SHA.
           EOF
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$PRODUCT_SOURCE_SHA" \
             --title "OXCE Mod Studio / Signal Frontier ${RELEASE_TAG}" --notes-file "$notes" --prerelease --draft
