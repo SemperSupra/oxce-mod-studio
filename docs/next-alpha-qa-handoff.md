@@ -14,17 +14,22 @@ Updated: 2026-12-30
 
 - Workshop game canvas now fits short viewports and the visible area above an on-screen keyboard. Fullscreen changes refresh the fit, and unsupported or rejected fullscreen calls produce a recoverable UI message.
 - Visual Editors touch controls now use 44 px minimum targets on coarse pointers. Active editor and palette buttons expose `aria-pressed` rather than `aria-selected`; palette names include their color value.
-- Real-browser smoke coverage now checks short and keyboard-reduced workshop viewports, mobile touch target sizes, and pressed-state semantics.
+- The Visual Editors canvas now describes its keyboard controls. Arrow keys move a visible cursor; Space/Enter applies the current pixel tool or tile; arrow keys move the selected interface element, with Shift moving 10 px. The canvas keeps focus through edits.
+- The Visual Editors bundle is minified (156 KB to 75 KB), and its staged extension manifest now declares included package files so VSCE can omit its missing `.vscodeignore` warning.
+- Real-browser smoke coverage now checks short and keyboard-reduced workshop viewports, mobile touch target sizes, pressed-state semantics, and keyboard pixel/tile/interface operations.
 
 The Apple macOS HIG pass found no native AppKit, Swift, or Xcode product in this repository. Visual Editors runs inside VS Code or a browser, so its primary desktop shell guidance is VS Code UX. The touch target correction follows Apple’s current macOS guidance for touch input; it is in the editor shell, outside the OXCE engine. If a separate native Mac shell is intended, its source is not present in this checkout.
 
 ## Evidence and current state
 
 - Runtime-host unit suite: 139/139 passed before the latest Visual Editors changes.
+- Visual Editors unit suite: 4/4 passed after the keyboard work. The local browser smoke remains unrun because the isolated browser backend is unavailable.
+- Visual Editors bundle build passed; minified `dist/web/app.js` is 74,717 bytes and passes `node --check`.
 - Preview promotion contracts: 4/4 passed.
 - JavaScript syntax and diff checks passed for the workshop changes.
 - Windows-local Pages boundary probe could not create a symlink (WinError 1314). Its security assertion remains intact for Linux CI.
-- At the last refresh, GitHub Actions for PR #219 and the cross-platform mainline qualification runs had no runner evidence and were queued or pending. Treat them as `NOT_EXECUTED_RESOURCE_GATE`, not as passed. Earlier queued PR runs from superseded commits were canceled to keep the queue focused on the branch tip.
+- GitHub Actions for PR #219 remain queued or pending with no runner evidence. Treat them as `NOT_EXECUTED_RESOURCE_GATE`, not as passed. Earlier queued PR runs from superseded commits were canceled to keep the queue focused on the branch tip.
+- Local VSIX packaging could not be completed after a cancelled dependency install left `node_modules` incomplete (`binaryextensions/index.js` missing). The clean-install packaging check remains open for CI; no dependency or source workaround was added.
 - Action status is volatile. Refresh it with `gh pr checks 219 --repo SemperSupra/oxce-mod-studio`; don’t carry a prior run ID forward as current evidence.
 - No isolated browser or desktop MCP backend is available in this session. Host GUI use is prohibited by workspace instructions.
 - Game audio’s technical browser capture requires the source-build replay. Human listening is still `NOT_RUN`.

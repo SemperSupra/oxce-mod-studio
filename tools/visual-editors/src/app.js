@@ -6,6 +6,7 @@ const vscode=typeof acquireVsCodeApi==='function'?acquireVsCodeApi():null;
 const root=document.querySelector('#app'),history=new History(createProject());
 const tabs=['Palette','Pixels','Animation','Interface','Tiles','Scene','Audio'];
 let tab='Palette',index=1,frame=0,layer=0,mapLayer=0,tile=0,element=0,tool='brush',zoom=1,playing=false,timer,drag=null,version=0,inflight=false,pending=false,ready=!vscode,view={};
+let keyboardX=0,keyboardY=0;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hex=c=>'#'+c.slice(0,3).map(n=>n.toString(16).padStart(2,'0')).join('');
 const rgb=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
@@ -21,8 +22,12 @@ function edit(fn){try{if(history.edit(fn)){notifyChange();render();}}catch(e){st
 function undo(redo){if(redo?history.redo():history.undo()){notifyChange();render();}}
 function stop(){playing=false;clearTimeout(timer);}
 function render(){
+  const restoreCanvasFocus=document.activeElement?.id==='canvas';
   clampUI();const d=p(),l=d.layout,m=d.map;
-  root.innerHTML='<h1>Visual Editors</h1><div class="toolbar">'+btn('new','New')+btn('open','Open project')+btn('import','Import asset')+btn('project','Export project')+btn('png','Export PNG')+btn('sheet','Export sheet')+btn('wav','Export WAV')+btn('layoutyaml','Export interface YAML')+btn('undo','Undo',history.past.length?'':'disabled')+btn('redo','Redo',history.future.length?'':'disabled')+'</div><nav aria-label="Editors">'+tabs.map(t=>btn('tab:'+t,t,'aria-pressed="'+(tab===t)+'"')).join('')+'</nav><div class="workspace"><section class="stage"><canvas id="canvas" tabindex="0" aria-label="'+esc(tab)+' preview"></canvas></section><aside class="side" id="side"></aside></div><div id="status" role="status" aria-live="polite"></div>';
+  if(tab==='Tiles'){keyboardX=Math.min(keyboardX,m.width-1);keyboardY=Math.min(keyboardY,m.height-1);}
+  else{keyboardX=Math.min(keyboardX,d.width-1);keyboardY=Math.min(keyboardY,d.height-1);}
+  const keyboardHelp=tab==='Interface'?'Use the arrow keys to move the selected element. Hold Shift to move 10 pixels.':tab==='Tiles'?'Use the arrow keys to choose a tile cell. Press Space or Enter to place the selected tile.':tab==='Audio'?'Use the Play and Stop buttons to preview audio.':tab==='Scene'?'Scene is a read-only preview. Edit tiles in the Tiles editor.':'Use the arrow keys to choose a pixel. Press Space or Enter to apply the selected tool.';
+  root.innerHTML='<h1>Visual Editors</h1><div class="toolbar">'+btn('new','New')+btn('open','Open project')+btn('import','Import asset')+btn('project','Export project')+btn('png','Export PNG')+btn('sheet','Export sheet')+btn('wav','Export WAV')+btn('layoutyaml','Export interface YAML')+btn('undo','Undo',history.past.length?'':'disabled')+btn('redo','Redo',history.future.length?'':'disabled')+'</div><nav aria-label="Editors">'+tabs.map(t=>btn('tab:'+t,t,'aria-pressed="'+(tab===t)+'"')).join('')+'</nav><div class="workspace"><section class="stage"><canvas id="canvas" tabindex="0" aria-label="'+esc(tab)+' preview" aria-describedby="canvas-help"></canvas><p class="visually-hidden" id="canvas-help">'+keyboardHelp+'</p></section><aside class="side" id="side"></aside></div><div id="status" role="status" aria-live="polite"></div>';
   const side=document.querySelector('#side');let html='';
   if(tab==='Palette'||tab==='Pixels'||tab==='Animation'){
     html='<fieldset><legend>Palette</legend><div class="swatches">'+d.palette.map((c,i)=>btn('swatch:'+i,'','class="swatch" aria-label="Color '+i+', '+hex(c)+'" aria-pressed="'+(i===index)+'" style="background:'+hex(c)+'"')).join('')+'</div><label>Color '+index+' <input id="color" type="color" value="'+hex(d.palette[index])+'"></label>'+number('alpha','Alpha',d.palette[index][3],0,255)+btn('addcolor','Add color',d.palette.length>=256?'disabled':'')+'</fieldset>';
@@ -41,7 +46,7 @@ function render(){
     const a=d.audio,dur=a.samples.length/a.channels/a.rate;
     html='<small>'+a.rate+' Hz · '+a.channels+' channel(s) · '+dur.toFixed(3)+' s</small>'+number('start','Trim start (ms)',0,0,Math.ceil(dur*1000))+number('end','Trim end (ms)',Math.ceil(dur*1000),0,Math.ceil(dur*1000))+btn('trim','Trim')+number('gain','Gain (dB)',0,-24,24)+btn('applygain','Apply gain')+btn('playaudio','Play')+btn('stopaudio','Stop');
   }
-  side.innerHTML=html;draw();
+  side.innerHTML=html;draw();if(restoreCanvasFocus)canvas().focus({preventScroll:true});
 }
 function canvas(){return document.querySelector('#canvas');}
 function setup(w,h,scale){const c=canvas();c.width=w;c.height=h;c.style.width=Math.round(w*scale)+'px';c.style.height='auto';return c.getContext('2d');}
@@ -67,7 +72,40 @@ function draw(){
     const ctx=setup(600,180,1),a=d.audio;ctx.fillStyle='#202838';ctx.fillRect(0,0,600,180);ctx.strokeStyle='#78bbef';ctx.beginPath();const count=a.samples.length/a.channels;
     for(let x=0;x<600;x++){let peak=0;const start=Math.floor(x*count/600),end=Math.max(start+1,Math.floor((x+1)*count/600));for(let i=start;i<end&&i<count;i++)peak=Math.max(peak,Math.abs(a.samples[i*a.channels]));const v=peak/32768*85;ctx.moveTo(x,90-v);ctx.lineTo(x,90+v);}ctx.stroke();view={};
   }
+  if(document.activeElement===c&&['Palette','Pixels','Animation','Tiles'].includes(tab)){
+    const tw=tab==='Tiles'?d.map.tileWidth:1,th=tab==='Tiles'?d.map.tileHeight:1,x=keyboardX*tw,y=keyboardY*th;
+    const ctx=c.getContext('2d');ctx.save();ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.strokeRect(x+.5,y+.5,tw-1,th-1);ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.strokeRect(x+1.5,y+1.5,Math.max(0,tw-3),Math.max(0,th-3));ctx.restore();
+  }
 }
+function keyboardEdit(e){
+  if(e.target!==canvas()||tab==='Audio'||tab==='Scene')return;
+  const dx=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0,dy=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;
+  if(dx||dy){
+    e.preventDefault();
+    if(tab==='Interface'&&p().layout.elements.length){
+      const step=e.shiftKey?10:1;
+      edit(d=>{const el=d.layout.elements[element];el.x=Math.max(0,Math.min(d.layout.width-el.width,el.x+dx*step));el.y=Math.max(0,Math.min(d.layout.height-el.height,el.y+step*dy));});
+      status('Moved '+p().layout.elements[element]?.id+' to '+(p().layout.elements[element]?.x+1)+', '+(p().layout.elements[element]?.y+1)+'.');
+    }else{
+      const maxX=tab==='Tiles'?Math.max(0,p().map.width-1):view.w-1;
+      const maxY=tab==='Tiles'?Math.max(0,p().map.height-1):view.h-1;
+      keyboardX=Math.max(0,Math.min(maxX,keyboardX+dx));keyboardY=Math.max(0,Math.min(maxY,keyboardY+dy));
+      status(tab==='Tiles'?'Tile cell '+(keyboardX+1)+', '+(keyboardY+1)+'.':'Pixel '+(keyboardX+1)+', '+(keyboardY+1)+'.');
+    }
+    return;
+  }
+  if(e.key!==' '&&e.key!=='Enter')return;
+  if(tab==='Interface'||!['Palette','Pixels','Animation','Tiles'].includes(tab))return;
+  e.preventDefault();
+  if(tab!=='Tiles'&&tool==='pick'){
+    index=Math.max(0,composite(p(),frame)[keyboardY*p().width+keyboardX]);render();status('Picked color '+index+'.');return;
+  }
+  if(tab==='Tiles')edit(d=>{d.map.layers[mapLayer].tiles[keyboardY*d.map.width+keyboardX]=tile;});
+  else edit(d=>paint(d,keyboardX,keyboardY));
+  status(tab==='Tiles'?'Placed tile at '+(keyboardX+1)+', '+(keyboardY+1)+'.':'Applied '+tool+' at '+(keyboardX+1)+', '+(keyboardY+1)+'.');
+}
+root.addEventListener('keydown',keyboardEdit);
+root.addEventListener('focusin',e=>{if(e.target===canvas())draw();});
 function coords(e){const r=canvas().getBoundingClientRect();return [Math.max(0,Math.min(view.w-1,Math.floor((e.clientX-r.left)*view.w/r.width))),Math.max(0,Math.min(view.h-1,Math.floor((e.clientY-r.top)*view.h/r.height)))];}
 function paint(d,x,y){const a=d.frames[frame].layers[layer].pixels,k=y*d.width+x;if(tool==='pick'){index=Math.max(0,composite(d,frame)[k]);return;}if(tool==='fill'){const old=a[k],v=index;if(old===v)return;const stack=[k];a[k]=v;while(stack.length){const q=stack.pop(),qx=q%d.width;for(const n of [qx?q-1:-1,qx<d.width-1?q+1:-1,q-d.width,q+d.width])if(n>=0&&n<a.length&&a[n]===old){a[n]=v;stack.push(n);}}}else a[k]=tool==='erase'?-1:index;}
 root.addEventListener('pointerdown',e=>{

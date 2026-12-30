@@ -13,6 +13,17 @@ try{
     assert.ok(await page.locator('canvas').evaluate(c=>c.width>0&&c.height>0));
   }
   await page.getByRole('button',{name:'Pixels',exact:true}).click();
+  const canvas=page.locator('canvas');
+  assert.ok(await canvas.getAttribute('aria-describedby'));
+  await canvas.focus();await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('#status').textContent(),'Pixel 2, 1.');
+  await page.keyboard.press('Space');
+  assert.equal(await page.locator('#status').textContent(),'Applied brush at 2, 1.');
+  await page.getByRole('button',{name:'Interface',exact:true}).click();await canvas.focus();await page.keyboard.press('ArrowRight');
+  assert.match(await page.locator('#status').textContent(),/^Moved title to 18, 13\.$/);
+  await page.getByRole('button',{name:'Tiles',exact:true}).click();await canvas.focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('Space');
+  assert.equal(await page.locator('#status').textContent(),'Placed tile at 3, 1.');
+  await page.getByRole('button',{name:'Pixels',exact:true}).click();
   const box=await page.locator('canvas').boundingBox();
   await page.mouse.click(box.x+box.width*.1,box.y+box.height*.1);
   await page.getByRole('button',{name:'Undo',exact:true}).click();

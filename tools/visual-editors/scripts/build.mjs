@@ -7,7 +7,7 @@ process.chdir(fileURLToPath(root));
 await rm('dist',{recursive:true,force:true});
 await mkdir('dist/web',{recursive:true});
 await cp('web','dist/web',{recursive:true});
-await build({entryPoints:['src/app.js'],bundle:true,format:'iife',platform:'browser',target:'es2022',outfile:'dist/web/app.js'});
+await build({entryPoints:['src/app.js'],bundle:true,minify:true,format:'iife',platform:'browser',target:'es2022',outfile:'dist/web/app.js'});
 await build({entryPoints:['extension/extension.js'],bundle:true,format:'cjs',platform:'browser',target:'es2022',external:['vscode'],outfile:'dist/extension.js'});
 const hash=createHash('sha256');
 for(const f of ['index.html','app.js','style.css','standalone.js','manifest.webmanifest','icon-192.png','icon-512.png'])hash.update(await readFile('dist/web/'+f));
