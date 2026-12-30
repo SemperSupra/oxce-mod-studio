@@ -85,7 +85,11 @@ jobs:
               return c.evaluate("""c=>{let b=c.getBoundingClientRect();return {identity:c===window.__gpCanvas,backing:[c.width,c.height],rect:[b.x,b.y,b.width,b.height],viewport:[innerWidth,innerHeight],visual:[visualViewport.width,visualViewport.height,visualViewport.offsetLeft,visualViewport.offsetTop,visualViewport.scale],portrait:matchMedia('(orientation: portrait)').matches,screenOrientation:screen.orientation?.type??null,screenAngle:screen.orientation?.angle??null,gen:window.__gpGen}}""")
              def snap(label):
               c.scroll_into_view_if_needed(timeout=10000)
+              c.evaluate("c=>c.scrollIntoView({block:'center',inline:'center',behavior:'instant'})")
+              p.wait_for_timeout(450)
               g=geometry()
+              p.wait_for_timeout(200)
+              assert geometry()==g,('unsettled',g,geometry())
               png=base64.b64decode(session.send('Page.captureScreenshot',{'format':'png','fromSurface':True})['data']);(out/(label+'.png')).write_bytes(png)
               assert geometry()==g,('geometry changed during screenshot',g,geometry())
               im=Image.open(io.BytesIO(png)).convert('RGB');sx=im.width/g['viewport'][0];sy=im.height/g['viewport'][1];x,y,width,height=g['rect'];im=im.crop((max(0,round(x*sx)),max(0,round(y*sy)),min(im.width,round((x+width)*sx)),min(im.height,round((y+height)*sy))));im.thumbnail((64,64))
