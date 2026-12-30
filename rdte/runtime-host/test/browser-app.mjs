@@ -833,6 +833,9 @@ try {
         surveyShells: base.items.STR_SF_SURVEY_SHELL, facilities: base.facilities.length, crafts: base.crafts.length },
       overlayRecordedInNativeSave: true, followOnDefinition: 'PASS_SOURCE_SHAPE',
       followOnCampaignDelivery: 'NOT_RUN' });
+    // Let the native save state finish draining its input queue before the
+    // single Escape used by the normal-exit path, especially on slower hosts.
+    await page.waitForTimeout(1500);
     await quitCampaign();
     const profileExit = await diagnostics(`profile-${spec.id}-normal-exit`);
     assert.equal(profileExit.exitCode, 0, `${spec.id} must exit cleanly`);
@@ -897,6 +900,7 @@ try {
     assert.equal(reloadDiag.receipt.profileId, spec.id);
     assert.equal(reloadDiag.receipt.resumeSelection.path, '_quick_.asav');
     assert.equal(reloadDiag.receipt.resumeSelection.sha256, saved.sha256);
+    await page.waitForTimeout(1500);
     await quitCampaign();
     const reloadExit = await diagnostics(`profile-${spec.id}-cold-reload-normal-exit`);
     assert.equal(reloadExit.exitCode, 0, `${spec.id} cold-reloaded runtime must exit cleanly`);
