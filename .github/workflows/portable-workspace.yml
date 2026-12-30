@@ -1,5 +1,6 @@
 name: Portable workspace checks
 on:
+  workflow_dispatch:
   push:
     branches: [rdte/portable-workspace-20261221]
     paths: ['rdte/runtime-host/**', '.github/workflows/portable-workspace.yml']

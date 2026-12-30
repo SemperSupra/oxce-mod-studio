@@ -1,5 +1,6 @@
 name: Local files and selective delivery checks
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - 'rdte/runtime-host/**'
