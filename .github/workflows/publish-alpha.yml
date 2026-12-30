@@ -160,7 +160,7 @@ jobs:
           copy_one "$incoming/packer-macos" 'local-project-packer' "oxce-local-project-packer-${RELEASE_TAG}-macos-x64"
           cp README.md "$assets/OXCE-Mod-Studio-README.md"
           cp docs/source-build-preview.md "$assets/Signal-Frontier-Source-and-Licensing.md"
-          cp tools/visual-editors/extension/THIRD_PARTY_NOTICES.txt "$assets/Visual-Editors-Third-Party-Notices.txt"
+          cp tools/visual-editors/THIRD_PARTY_NOTICES.txt "$assets/Visual-Editors-Third-Party-Notices.txt"
           cp tools/oxce-ruleset-web/LICENSE "$assets/OXCE-Ruleset-MIT-License.txt"
           jq -n \
             --arg release_tag "$RELEASE_TAG" \
