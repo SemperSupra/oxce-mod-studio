@@ -6,6 +6,7 @@ Updated: 2026-12-30
 
 - PR: [#219, workshop and Visual Editors UI fixes](https://github.com/SemperSupra/oxce-mod-studio/pull/219)
 - Branch: `work/qa-next-alpha-2026-12-30`
+- Current head: `1a33909`
 - Base: `main`; do not merge or publish while required checks are pending.
 - Owner: Codex is making the current bounded fixes. No OXCE/Signal Frontier DLE assignment or Coordination ask is active.
 
@@ -24,6 +25,7 @@ The Apple macOS HIG pass found no native AppKit, Swift, or Xcode product in this
 - JavaScript syntax and diff checks passed for the workshop changes.
 - Windows-local Pages boundary probe could not create a symlink (WinError 1314). Its security assertion remains intact for Linux CI.
 - GitHub Actions for PR #219 and the cross-platform mainline qualification runs have remained queued without starting a runner. Treat them as `NOT_EXECUTED_RESOURCE_GATE`, not as passed.
+- Current PR checks: VSIX `52799897289`, Chromium/Firefox/WebKit `52799897337`, general checks `52799897319`, and source-build `52799897344`; all are queued or pending with no job evidence yet.
 - No isolated browser or desktop MCP backend is available in this session. Host GUI use is prohibited by workspace instructions.
 - Game audio’s technical browser capture requires the source-build replay. Human listening is still `NOT_RUN`.
 
