@@ -246,14 +246,23 @@ test('end feedback distinguishes normal exits, no saves, validation, failure and
 });
 test('viewport follows native drawing dimensions without changing the engine buffer', () => {
   const canvas = { width:640, height:400 };
-  let aspect, callback, options, disconnected = false;
-  const stage = { style: { setProperty(name, value) { assert.equal(name, '--game-aspect'); aspect = value; } } };
+  let aspect, visible, callback, options, disconnected = false;
+  const stage = { style: {
+    setProperty(name, value) {
+      if (name === '--game-aspect') aspect = value;
+      else if (name === '--game-visible-height') visible = value;
+    },
+    removeProperty(name) { if (name === '--game-visible-height') visible = undefined; }
+  } };
   class Observer { constructor(fn) { callback = fn; } observe(target, opts) { assert.equal(target, canvas); options = opts; } disconnect() { disconnected = true; } }
-  const fitted = bindGameViewport(canvas, stage, Observer);
+  const host = { visualViewport: { height: 520 } };
+  const fitted = bindGameViewport(canvas, stage, Observer, host);
   assert.equal(aspect, '1.6');
+  assert.equal(visible, '520px');
   assert.deepEqual(options.attributeFilter, ['width', 'height']);
   canvas.width = 800; canvas.height = 600; callback();
   assert.equal(aspect, String(800/600)); assert.deepEqual(canvas, { width:800,height:600 });
   canvas.height = 0; assert.equal(fitted.refresh(), false); assert.equal(aspect, String(800/600));
+  host.visualViewport.height = 0; canvas.height = 600; fitted.refresh(); assert.equal(visible, undefined);
   fitted.disconnect(); assert.equal(disconnected, true);
 });

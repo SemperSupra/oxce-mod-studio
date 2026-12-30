@@ -159,3 +159,8 @@ body[data-game-active="true"] .monitor-led{background:#5ce68a;box-shadow:0 0 7px
 @media(max-width:650px){.library-grid{grid-template-columns:1fr}.cycle-actions{margin-left:0}.topbar .connection{margin-left:0}}
 /* Keep the monitor effect on the cover. Give stock text and indicators a clear canvas. */
 body[data-game-active="true"] .monitor-scanlines{display:none}
+/* Fit the game inside short viewports and the area left by an on-screen keyboard. */
+#game-stage{--game-height:100vh;--game-visible-height:var(--game-height);width:min(100%,calc(var(--game-aspect) * max(1px,min(var(--game-height),var(--game-visible-height)) - 96px)))}
+@supports(height:100dvh){#game-stage{--game-height:100dvh}}
+#game-container:fullscreen #game-stage{width:min(100%,calc(var(--game-aspect) * max(1px,min(var(--game-height),var(--game-visible-height)) - 24px)))}
+@media(pointer:coarse){main{padding-inline:4px}.runtime-panel{padding:0;border:0;background:transparent}.runtime-panel>.monitor{margin-inline:8px}.monitor{padding:4px 4px 8px;border-radius:8px;box-shadow:none}.monitor-badge{display:none}.monitor-screen{border-radius:4px}}
