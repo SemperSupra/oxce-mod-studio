@@ -50,6 +50,24 @@ The preceding candidate passed the Windows desktop CLI install, update and remov
 
 A fresh isolated Chromium profile reached the stock main menu from the published alpha. The first launch took about 103 seconds on this connection. The staged canvas hides the redundant transparent SDL browser pointer while preserving the game-drawn pointer. The isolated cursor check reproduced the original image, reported zero image-policy violations and retained the normal pointer on host controls. The published engine reported a deprecated SDL audio API and GPU readback diagnostics. VSCE also reports an upstream Secretlint dependency deprecation during installation.
 
+## December 30 workload and game text correction
+
+The candidate at `f7982a0` passed Visual Editors and Ruleset VSIX qualification on all three
+operating systems. Each runner produced the same sealed VSIX bytes. Windows Sandbox also
+installed, upgraded and removed the editors, and its candidate packer restored all 137 Signal
+Frontier project files with matching paths and hashes. The Linux packer restored the same project.
+The isolated guest produced a health screenshot locally, but the reviewer connection timed out.
+[VSIX results](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52836260799) ·
+[Packer results](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52836362736)
+
+A fresh subsurface campaign reached the February reward and increased the base from six to
+seven scientists. Its event title exposed an internal string key. The five profile language
+files now provide player-facing event names. Reproduce the research route and acceptance
+checks in the [strategic profiles playthrough](signal-frontier-strategic-profiles-prototype.md#subsurface-research-playthrough).
+The pre-event autosave SHA-256 was `efe375d5285b587624eb50da5178da690c564d856be1552f9be8c1098c90d9cf`.
+The post-reward quicksave SHA-256 was `f9648eb40ce259652dba0e7a4aac208debff05bdf0683211eb39bce4f86d9da7`.
+[Game build used for the playthrough](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52836260769)
+
 ## Remaining acceptance
 
 - Automated qualification covers standalone browsers, the VS Code webview and cross-platform packages. Use the source-build artifacts for exact-engine saves, continuation, and technical audio capture.

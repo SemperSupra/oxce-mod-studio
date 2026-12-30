@@ -1,2 +1,3 @@
 en-US:
-  STR_SF_AGGRESSIVE_RELAY_RESPONSE_TEXT: "After relay research, the aggressive surface response follows its assigned signal lead and applies its agreed supply and operating plan."
+  STR_SF_AGGRESSIVE_RELAY_RESPONSE: "Surface response mobilized"
+  STR_SF_AGGRESSIVE_RELAY_RESPONSE_TEXT: "The surface team spends 25,000 credits to pursue a fresh lead at the first relay."
