@@ -6,6 +6,13 @@ work=Path(sys.argv[1]).resolve();stage=Path(sys.argv[2]).resolve();dist=work/'di
 source_commit=sys.argv[3] if len(sys.argv)>3 else 'af3f9ec846c5745f756ae6041ba5977e4116411d'
 assert re.fullmatch('[a-f0-9]{40}',source_commit)
 receipt=json.loads((stage/'pipeline-receipt.json').read_text())
+project=json.loads((Path(__file__).resolve().parents[2]/'signal-frontier/modstudio.project.json').read_text())
+mods=project.get('runtime',{}).get('strategicProfiles',[])
+overlay_ids={p.get('overlayMod') for p in mods if p.get('overlayMod')}
+master_id=project.get('runtime',{}).get('activeMaster')
+assert re.fullmatch('[a-z0-9][a-z0-9._-]{0,127}',master_id or '')
+assert all(re.fullmatch('[a-z0-9][a-z0-9._-]{0,127}',mod or '') for mod in overlay_ids)
+allowed_roots=('data/SF_ORIGINAL/',f'user/mods/{master_id}/')+tuple(f'user/mods/{mod}/' for mod in sorted(overlay_ids))
 archive=stage/'signal-frontier-source.zip';b=archive.read_bytes()
 assert receipt['sourceArchiveSHA256']==hashlib.sha256(b).hexdigest()
 game=dist/'game';game.mkdir()
@@ -13,7 +20,7 @@ with zipfile.ZipFile(archive) as z:
  assert z.testzip() is None
  for info in z.infolist():
   p=(game/info.filename).resolve();assert p.is_relative_to(game)
-  assert info.filename.startswith(('data/SF_ORIGINAL/','user/mods/signal-frontier/')),info.filename
+  assert info.filename.startswith(allowed_roots),info.filename
   z.extract(info,game)
 entries=[]
 for base,prefix in [(dist/'stock/data','data'),(game,'')]:

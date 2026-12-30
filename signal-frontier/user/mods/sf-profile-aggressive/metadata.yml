@@ -1,0 +1,9 @@
+id: sf-profile-aggressive
+name: "Signal Frontier: Aggressive surface response"
+version: "0.1.0"
+author: "Signal Frontier original development project"
+description: "Opt-in strategic profile overlay for Signal Frontier."
+isMaster: false
+master: signal-frontier
+reservedSpace: 1
+requiredExtendedVersion: "8.6"

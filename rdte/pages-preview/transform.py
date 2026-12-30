@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1])
 raw=p.read_bytes()
-expected = '98c25ffb548c96e162667abfa1741bfd09d39ead'
+expected = 'debba546d3d79292583fb8c93f0b23cea2aa25a2'
 actual = hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
 if actual != expected:
     raise SystemExit(f'Oracle input blob mismatch: expected {expected}, observed {actual}')
@@ -18,7 +18,7 @@ def one(a,b):
     s=s.replace(a,b)
 one("import { chromium, expect }", "import { chromium, firefox, webkit, expect }")
 one("const server = createServer", """const prefix=process.env.PWA_PATH_PREFIX??'/';
-assert.ok(['/', '/oxce-mod-studio/preview/'].includes(prefix));
+assert.ok(['/', '/oxce-mod-studio/preview/'].includes(prefix), `unsupported PWA_PATH_PREFIX: ${JSON.stringify(prefix)}`);
 const browserName=process.env.PWA_BROWSER??'chromium';
 const engineType={chromium,firefox,webkit}[browserName];
 assert.ok(engineType,'unsupported test browser');

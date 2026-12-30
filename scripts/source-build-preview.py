@@ -2,8 +2,8 @@
 """Fail-closed checks, receipt and readback plan for the source-built preview.
 
 This script never deploys and grants no authority. The content pins below are
-the owner-approved 117-file Signal Frontier chapters I-IV snapshot in
-signal-frontier/ (see signal-frontier.snapshot.json for the code/content license notice). A newer
+the combined 137-file Signal Frontier source and strategic-profile prototype in
+signal-frontier/ (license boundary documented in signal-frontier.snapshot.json). A newer
 game snapshot is an owner-gated promotion that must update these pins in the
 same reviewed change, not slip past them.
 """
@@ -12,12 +12,12 @@ import json
 import sys
 from pathlib import Path
 
-GAME_SOURCE_FILES = 117
-GAME_BUILD_FILES = 135
-GAME_ARCHIVE_SHA256 = "c061f2026a662d9414ad2305b2e82de999f9a9bcbb8c0d95fe9851bcd797c81b"
-GAME_ARCHIVE_SIZE = 12341447
-GAME_SOURCE_TREE_SHA256 = "ae1911072c87cc53960f614b2670354abadf937f89954446d3d4dd3aa5156044"
-GAME_CONTENT_TREE_SHA256 = "7ac80be0ffc68dc84a82646cf61d7e7fb35de9833539ae4dc54b0fc8762ab0a6"
+GAME_SOURCE_FILES = 137
+GAME_BUILD_FILES = 155
+GAME_ARCHIVE_SHA256 = "915e7752a34646bc1f0683dc4d56195a19db7b2410cad65ad542914a29cf985b"
+GAME_ARCHIVE_SIZE = 12354253
+GAME_SOURCE_TREE_SHA256 = "cbdff60154ae0682a4e5a8078c1672e573024b404c8eb9eccc460d42b8cf39a3"
+GAME_CONTENT_TREE_SHA256 = "7c3478b6e7c0252bd74db3c6785904f8f5cd38802575b22629558f51d06b7c82"
 GAME_GATE = "PASS_RUNTIME_UNVERIFIED"
 STOCK_COMMIT = "668880bb756852f0734cfe92e438e400080a2f4d"
 MODLAB_COMMIT = "e9b79d6ebb76f1a14425f841736ffc874bd13baa"
@@ -155,7 +155,7 @@ def receipt(content, dist, stage, output, expected_commit):
             "modlab": {"repository": "SemperSupra/OpenXcom", "commit": MODLAB_COMMIT},
             "game": {"repository": "SemperSupra/oxce-mod-studio", "commit": expected_commit,
                      "path": "signal-frontier", "treeSha256": GAME_SOURCE_TREE_SHA256,
-                     "note": "chapters I-IV development preview snapshot; see snapshot licenseNotice"},
+                     "note": "chapters I-IV and strategic-profile development prototype; see snapshot licenseNotice"},
         },
         "content": {
             "sourceFiles": len(snapshot["files"]),

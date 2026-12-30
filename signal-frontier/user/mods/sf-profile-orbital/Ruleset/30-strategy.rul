@@ -1,0 +1,11 @@
+# One-time follow-on consequence for orbital signal observatory.
+events:
+  - name: STR_SF_ORBITAL_SIGNAL_WINDOW
+    description: STR_SF_ORBITAL_SIGNAL_WINDOW_TEXT
+    background: BACK01.SCR
+    funds: -50000
+    adhocMissionScriptTags: [sfRelayResurvey, sfSecondSignal]
+eventScripts:
+  - type: STR_SF_ORBITAL_SIGNAL_WINDOW_TRIGGER
+    researchTriggers: {STR_SF_RELAY_RESEARCH: true}
+    oneTimeSequentialEvents: [STR_SF_ORBITAL_SIGNAL_WINDOW]

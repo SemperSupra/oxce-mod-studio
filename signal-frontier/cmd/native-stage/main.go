@@ -22,13 +22,15 @@ import (
 )
 
 const (
-	contract     = "signal-frontier/native-stage/v0.1"
-	pinnedEngine = "MeridianOXC/OpenXcom@668880bb756852f0734cfe92e438e400080a2f4d"
-	masterID     = "signal-frontier"
-	masterPrefix = "user/mods/signal-frontier/"
+	contract      = "signal-frontier/native-stage/v0.1"
+	pinnedEngine  = "MeridianOXC/OpenXcom@668880bb756852f0734cfe92e438e400080a2f4d"
+	masterID      = "signal-frontier"
+	masterPrefix  = "user/mods/signal-frontier/"
+	profilePrefix = "user/mods/sf-profile-"
 )
 
 var shaPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
 // Windows reserves device aliases regardless of filename extensions.
 var reservedDOS = regexp.MustCompile(`(?i)^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?$`)
 
@@ -47,17 +49,17 @@ type manifest struct {
 }
 
 type receipt struct {
-	Format         string `json:"format"`
-	Engine         string `json:"engine"`
-	MasterID       string `json:"masterId"`
-	CandidateZIP   string `json:"candidateZip"`
-	SHA256         string `json:"sha256"`
-	Files          int    `json:"files"`
-	TotalBytes     int64  `json:"totalBytes"`
-	StagingGrade   string `json:"stagingGrade"`
-	DynamicVFS     string `json:"dynamicVfsClosure"`
-	NativeGameplay string `json:"nativeGameplay"`
-	MissionBindingGrade string `json:"missionBindingGrade"`
+	Format                 string   `json:"format"`
+	Engine                 string   `json:"engine"`
+	MasterID               string   `json:"masterId"`
+	CandidateZIP           string   `json:"candidateZip"`
+	SHA256                 string   `json:"sha256"`
+	Files                  int      `json:"files"`
+	TotalBytes             int64    `json:"totalBytes"`
+	StagingGrade           string   `json:"stagingGrade"`
+	DynamicVFS             string   `json:"dynamicVfsClosure"`
+	NativeGameplay         string   `json:"nativeGameplay"`
+	MissionBindingGrade    string   `json:"missionBindingGrade"`
 	MissingMissionBindings []string `json:"missingMissionBindings,omitempty"`
 }
 
@@ -68,27 +70,41 @@ func rejectDuplicateKeys(d *json.Decoder) error {
 	var walk func() error
 	walk = func() error {
 		token, err := d.Token()
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		delim, ok := token.(json.Delim)
-		if !ok { return nil }
+		if !ok {
+			return nil
+		}
 		switch delim {
 		case '{':
 			seen := make(map[string]struct{})
 			for d.More() {
 				keyToken, err := d.Token()
-				if err != nil { return err }
+				if err != nil {
+					return err
+				}
 				key, ok := keyToken.(string)
-				if !ok { return errors.New("non-string JSON object key") }
+				if !ok {
+					return errors.New("non-string JSON object key")
+				}
 				if _, exists := seen[key]; exists {
 					return fmt.Errorf("duplicate admission manifest JSON key: %s", key)
 				}
 				seen[key] = struct{}{}
-				if err := walk(); err != nil { return err }
+				if err := walk(); err != nil {
+					return err
+				}
 			}
 			_, err := d.Token()
 			return err
 		case '[':
-			for d.More() { if err := walk(); err != nil { return err } }
+			for d.More() {
+				if err := walk(); err != nil {
+					return err
+				}
+			}
 			_, err := d.Token()
 			return err
 		default:
@@ -109,8 +125,12 @@ func loadManifest(p string) (manifest, error) {
 	// passes see exactly the same bytes. The extra byte detects truncated
 	// oversized JSON (including otherwise-valid trailing whitespace).
 	raw, err := io.ReadAll(io.LimitReader(f, (8<<20)+1))
-	if err != nil { return m, err }
-	if len(raw) > 8<<20 { return m, errors.New("admission manifest exceeds 8MiB") }
+	if err != nil {
+		return m, err
+	}
+	if len(raw) > 8<<20 {
+		return m, errors.New("admission manifest exceeds 8MiB")
+	}
 	if err = rejectDuplicateKeys(json.NewDecoder(bytes.NewReader(raw))); err != nil {
 		return m, fmt.Errorf("invalid admission manifest: %w", err)
 	}
@@ -321,7 +341,7 @@ func validate(root string, m manifest) (map[string][]byte, int64, error) {
 		if !shaPattern.MatchString(f.SHA256) || f.Approval != "APPROVED_ORIGINAL" || strings.TrimSpace(f.SourceRef) == "" {
 			return nil, 0, fmt.Errorf("unadmitted rights, source or hash: %s", f.Path)
 		}
-		if !strings.HasPrefix(f.Path, masterPrefix) && !strings.HasPrefix(f.Path, "data/") {
+		if !strings.HasPrefix(f.Path, masterPrefix) && !strings.HasPrefix(f.Path, profilePrefix) && !strings.HasPrefix(f.Path, "data/") {
 			return nil, 0, fmt.Errorf("out-of-scope source path: %s", f.Path)
 		}
 		if strings.HasPrefix(f.Path, "data/UFO/") || strings.HasPrefix(f.Path, "data/TFTD/") {
@@ -447,10 +467,14 @@ func stageWithMissionGate(source, admission, out string, requireMission bool) (r
 	// carry minimally complete mission declarations before emitting any ZIP.
 	missionDiag := inspectMissionBindings(files)
 	if requireMission {
-		if _, gateErr := requireMissionBindings(files); gateErr != nil { return result, gateErr }
+		if _, gateErr := requireMissionBindings(files); gateErr != nil {
+			return result, gateErr
+		}
 		// The named original tactical files must exist and pass bounded
 		// structural canaries before an MVP candidate can be published.
-		if gateErr := requireMissionResourceClosure(files); gateErr != nil { return result, gateErr }
+		if gateErr := requireMissionResourceClosure(files); gateErr != nil {
+			return result, gateErr
+		}
 	}
 	zipBytes, err := createCandidate(files)
 	if err != nil {

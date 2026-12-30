@@ -172,6 +172,7 @@ function controls() {
   $('prepare-debug').disabled = !allowed('debug') || !workspace || isBusy() || !has('modlab') || !diagnosticAllowed;
   $('prepare-validate').disabled = !allowed('validate') || !workspace || isBusy() || !has('modlab') || !diagnosticAllowed;
   $('save-id').disabled = !launchReady || !!isBusy();
+  $('strategic-profile').disabled = !launchReady || !!isBusy();
   $('import-save').disabled = !launchReady || !workspace || !!isBusy();
   $('export-saves').disabled = !launchReady || !workspace || bundleLoader.busy || preparing || finalizing;
   $('save-source').disabled = !!isBusy();
@@ -193,8 +194,45 @@ function campaign() {
   if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(id)) throw new Error('Use a campaign name with lowercase letters, numbers, dots, underscores or dashes.');
   return id;
 }
+function showStrategicProfile() {
+  const profiles = project?.runtime?.strategicProfiles ?? [{ id: 'baseline', name: 'Standard expedition',
+    summary: 'The current balanced campaign opening.', startingAssets: 'Current starting assets.',
+    followOn: 'Current campaign progression.', tradeoff: 'No profile-specific changes.' }];
+  const profile = profiles.find(value => value.id === selectedProfile()) ?? profiles[0];
+  if (!profile) return;
+  $('profile-summary').textContent = profile.summary;
+  $('profile-starting-assets').textContent = profile.startingAssets;
+  $('profile-follow-on').textContent = profile.followOn;
+  $('profile-tradeoff').textContent = profile.tradeoff;
+}
+function populateStrategicProfiles(value) {
+  const profiles = value.runtime?.strategicProfiles ?? [{ id: 'baseline', name: 'Standard expedition',
+    summary: 'The current balanced campaign opening.', startingAssets: 'Current starting assets.',
+    followOn: 'Current campaign progression.', tradeoff: 'No profile-specific changes.' }];
+  const select = $('strategic-profile');
+  select.replaceChildren();
+  for (const profile of profiles) select.add(new Option(profile.name, profile.id));
+  select.value = profiles.some(profile => profile.id === 'baseline') ? 'baseline' : profiles[0]?.id ?? '';
+  showStrategicProfile();
+}
 function saveRoot() { return localContext && localBuild ? localBuild.saveRoot : project.state.saveNamespace; }
-function namespace(id) { return `${saveRoot()}.${id}`; }
+function selectedProfile() { return $('strategic-profile').value || 'baseline'; }
+function campaignRootForProfile(profileId) {
+  const profiles = project?.runtime?.strategicProfiles ?? [];
+  const profile = profiles.find(value => value.id === profileId);
+  return profile?.overlayMod ? `${saveRoot()}.${profile.id}` : saveRoot();
+}
+function campaignSaveRoot() { return campaignRootForProfile(selectedProfile()); }
+function namespace(id) { return `${campaignSaveRoot()}.${id}`; }
+async function startedProfileForCampaign(id) {
+  if (!workspace) return null;
+  const profiles = project?.runtime?.strategicProfiles ?? [{ id: 'baseline', overlayMod: null }];
+  for (const profile of profiles) {
+    const entries = await workspace.listSaves(`${campaignRootForProfile(profile.id)}.${id}`);
+    if (entries.some(entry => !entry.name.includes('/') && /\.(?:a?sav)$/.test(entry.name))) return profile;
+  }
+  return null;
+}
 function selectLibrary(local) {
   localContext = local;
   $('save-source-row').hidden = !localBuild;
@@ -219,10 +257,10 @@ async function refreshSavedGames() {
   try {
     const id = campaign();
     const [namespaces, entries] = await Promise.all([
-      listNativeSaveNamespaces(store, project.id, saveRoot()), workspace.listSaves(namespace(id))
+      listNativeSaveNamespaces(store, project.id, campaignSaveRoot()), workspace.listSaves(namespace(id))
     ]);
     if (generation !== saveListGeneration) return;
-    const prefix = saveRoot() + '.';
+    const prefix = campaignSaveRoot() + '.';
     const campaigns = namespaces.map(value => value.slice(prefix.length)).filter(value => /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value));
     const campaignList = $('saved-campaign');
     campaignList.replaceChildren(new Option('Choose a saved campaign', ''));
@@ -246,6 +284,22 @@ $('save-id').addEventListener('input', () => {
   ++saveListGeneration; saveEntries = []; $('saved-slot').replaceChildren(); controls();
 });
 $('save-id').addEventListener('change', refreshSavedGames);
+$('strategic-profile').addEventListener('change', async () => {
+  const requested = selectedProfile();
+  // Keep the progressive disclosure in step with the user's current selection
+  // while the save namespace lookup runs. If this campaign is already locked,
+  // the existing branch below restores and explains its authoritative profile.
+  showStrategicProfile();
+  try {
+    const locked = await startedProfileForCampaign(campaign());
+    if (locked && locked.id !== requested) {
+      $('strategic-profile').value = locked.id;
+      status(`This campaign is already saved with “${locked.name}”. Its strategic profile is locked.`);
+    }
+  } catch (error) { showError(error); }
+  showStrategicProfile();
+  refreshSavedGames();
+});
 $('saved-campaign').addEventListener('change', () => {
   if (!$('saved-campaign').value) return;
   $('save-id').value = $('saved-campaign').value; refreshSavedGames();
@@ -369,13 +423,19 @@ async function prepare(engineId, requestedMode, { resumeSelection = null, local 
     requireCurrentBuild(snapshot, local ? local.build : build);
     selectedSaveId = campaign();
     if (localContext !== !!local) await selectLibrary(!!local);
-    const storage = campaignStorage(saveRoot(), selectedSaveId, engineId, !!local);
+    const storage = campaignStorage(campaignSaveRoot(), selectedSaveId, engineId, !!local);
     sessionNamespace = storage.namespace;
     $('session-end').hidden = true; $('empty-stage').hidden = false; sessionStarted = false;
     const graphicsAvailable = probeWebGL(document);
+    const lockedProfile = await startedProfileForCampaign(selectedSaveId);
+    if (lockedProfile && lockedProfile.id !== selectedProfile()) {
+      $('strategic-profile').value = lockedProfile.id;
+      showStrategicProfile();
+      throw new Error(`This campaign already has a saved game with “${lockedProfile.name}”. Continue it under that profile or start a new campaign name.`);
+    }
     saveConflict = false; latestCapture = null;
     output.length = 0; $('log').textContent = ''; toasts.clear(); $('runtime-details').open = false;
-    preferenceNamespace = storage.preferences; preferenceConflict = false;
+    preferenceNamespace = `${storage.preferences}.${selectedProfile()}`; preferenceConflict = false;
     const preferencesFile = await workspace.readSave(preferenceNamespace, 'options.cfg');
     preferenceHash = preferencesFile?.sha256 ?? null;
     $('save-status').textContent = ''; $('start-runtime').hidden = true;
@@ -401,7 +461,8 @@ async function prepare(engineId, requestedMode, { resumeSelection = null, local 
     feedback.phase('Verifying the project and preparing the engine…');
     activePrepared = await prepareRuntime({ snapshot, build: local ? local.build : build, pipelineReceipt: receipt, stagedFiles: staged,
       engine: engine.identity, engineFiles: resources, saveFiles: saves, saveId: selectedSaveId,
-      preferencesFile, runId: crypto.randomUUID(), mode, allowDiagnostic: $('allow-diagnostic').checked, resumeSelection });
+      preferencesFile, runId: crypto.randomUUID(), mode, allowDiagnostic: $('allow-diagnostic').checked, resumeSelection,
+      profileId: selectedProfile() });
     feedback.phase('Downloading and checking the engine…');
     const [factoryBytes, wasmBinary] = await Promise.all([
       fetchChecked(engine.factory, engineBase), fetchChecked(engine.wasm, engineBase)]);
@@ -625,6 +686,7 @@ try {
   build = await checkedJSON(release.gameBuild);
   const sourceFiles = await hydrate(sourceManifest.files, new URL('./', localURL(release.sourceSnapshot.url)), () => {}, 'source-snapshot');
   project = JSON.parse(decoder.decode(sourceFiles.find(file => file.path === 'modstudio.project.json').bytes));
+  populateStrategicProfiles(project);
   store = await openIndexedStore();
   const incoming = { store, projectId: project.id, repository: sourceManifest.repository,
     commit: sourceManifest.commit, files: sourceFiles, origin: 'published-project-snapshot' };

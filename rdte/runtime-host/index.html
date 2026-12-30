@@ -33,6 +33,14 @@
       <section class="runtime-panel" aria-labelledby="runtime-title">
         <div class="status-row"><h2 id="runtime-title">Ready when you are</h2><p id="status" role="status" aria-live="polite">Verifying project files…</p></div>
         <p class="play-note subtle">The game itself is a visual canvas game; keyboard/screen-reader play is not yet supported.</p>
+        <section class="profile-picker" aria-labelledby="profile-title">
+          <label id="profile-title" for="strategic-profile">Campaign posture</label>
+          <select id="strategic-profile" aria-describedby="profile-summary"></select>
+          <p id="profile-summary" class="subtle" role="status" aria-live="polite"></p>
+          <details id="profile-details"><summary>Starting assets, later effects, and trade-offs</summary>
+            <dl><dt>Starting assets</dt><dd id="profile-starting-assets"></dd><dt>Follow-on campaign</dt><dd id="profile-follow-on"></dd><dt>Trade-off</dt><dd id="profile-tradeoff"></dd></dl>
+          </details>
+        </section>
         <section id="local-build-label" class="notice" hidden><p>Local build · <span id="local-build-project">—</span> · not the qualified release</p></section>
         <div class="monitor" id="monitor">
           <div class="monitor-screen">

@@ -20,8 +20,9 @@ import (
 )
 
 const (
-	mod  = "user/mods/signal-frontier/"
-	data = "data/SF_ORIGINAL/"
+	mod           = "user/mods/signal-frontier/"
+	profilePrefix = "user/mods/sf-profile-"
+	data          = "data/SF_ORIGINAL/"
 )
 
 var rootKey = regexp.MustCompile(`(?m)^([A-Za-z][A-Za-z0-9]*):`)
@@ -95,7 +96,7 @@ func audit(archive []byte) Receipt {
 	folds := map[string]bool{}
 	for _, f := range z.File {
 		n := f.Name
-		if f.FileInfo().IsDir() || f.Mode()&os.ModeSymlink != 0 || strings.Contains(n, "\\") || path.IsAbs(n) || path.Clean(n) != n || strings.HasPrefix(n, "../") || !(strings.HasPrefix(n, mod) || strings.HasPrefix(n, data)) {
+		if f.FileInfo().IsDir() || f.Mode()&os.ModeSymlink != 0 || strings.Contains(n, "\\") || path.IsAbs(n) || path.Clean(n) != n || strings.HasPrefix(n, "../") || !(strings.HasPrefix(n, mod) || strings.HasPrefix(n, profilePrefix) || strings.HasPrefix(n, data)) {
 			return fail("unexpected_or_unsafe_path: " + n)
 		}
 		if folds[strings.ToLower(n)] {

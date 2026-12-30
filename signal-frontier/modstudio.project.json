@@ -9,7 +9,14 @@
   },
   "source": {
     "metadata": "user/mods/signal-frontier/metadata.yml",
-    "modRoots": ["user/mods/signal-frontier"],
+    "modRoots": [
+      "user/mods/signal-frontier",
+      "user/mods/sf-profile-aggressive",
+      "user/mods/sf-profile-research",
+      "user/mods/sf-profile-seabased",
+      "user/mods/sf-profile-undersea",
+      "user/mods/sf-profile-orbital"
+    ],
     "generatorRoots": ["cmd", "pkg/oxceasset", "tools/planet-layout", "tools/frontier-archive"]
   },
   "build": {
@@ -31,11 +38,72 @@
       "artifact": "standalone",
       "mappings": [
         {"from": "data/SF_ORIGINAL", "to": "data/SF_ORIGINAL"},
-        {"from": "user/mods/signal-frontier", "to": "user/mods/signal-frontier"}
+        {"from": "user/mods/signal-frontier", "to": "user/mods/signal-frontier"},
+        {"from": "user/mods/sf-profile-aggressive", "to": "user/mods/sf-profile-aggressive"},
+        {"from": "user/mods/sf-profile-research", "to": "user/mods/sf-profile-research"},
+        {"from": "user/mods/sf-profile-seabased", "to": "user/mods/sf-profile-seabased"},
+        {"from": "user/mods/sf-profile-undersea", "to": "user/mods/sf-profile-undersea"},
+        {"from": "user/mods/sf-profile-orbital", "to": "user/mods/sf-profile-orbital"}
       ]
     },
     "engineResourceRoots": ["data/common", "data/standard"],
-    "activeMaster": "signal-frontier"
+    "activeMaster": "signal-frontier",
+    "strategicProfiles": [
+      {
+        "id": "aggressive-above-ground",
+        "name": "Aggressive / above-ground response",
+        "summary": "Put the larger field team on an exposed, higher-tempo response plan.",
+        "startingAssets": "Six surveyors, two scientists, and eight survey shells at the same Aster outpost.",
+        "followOn": "Relay completion funds a resurvey response and applies a 25,000-credit operating cost.",
+        "tradeoff": "Fewer researchers and a direct operating cost after the first relay report.",
+        "overlayMod": "sf-profile-aggressive"
+      },
+      {
+        "id": "baseline",
+        "name": "Standard expedition",
+        "summary": "The current balanced opening at the Aster outpost.",
+        "startingAssets": "Four surveyors, four scientists, a responder craft, and the existing supply kit.",
+        "followOn": "The existing relay and Cairn research path.",
+        "tradeoff": "No profile-specific research or staffing advantage.",
+        "overlayMod": null
+      },
+      {
+        "id": "research-subsurface",
+        "name": "Subsurface research",
+        "summary": "Move capacity from field response into analysis and sample work.",
+        "startingAssets": "Two surveyors, six scientists, and two additional survey shells at the same Aster outpost.",
+        "followOn": "Completing the relay research triggers a subsurface methods review and adds a scientist.",
+        "tradeoff": "Two fewer opening field specialists; resurvey missions have less immediate crew depth.",
+        "overlayMod": "sf-profile-research"
+      },
+      {
+        "id": "seabased",
+        "name": "Seabased survey network",
+        "summary": "Keep a balanced crew at the common base and reserve extra capacity for mobile survey work.",
+        "startingAssets": "Three surveyors, four scientists, one engineer, eight survey shells, and the same responder craft.",
+        "followOn": "Relay completion launches a resurvey lead and adds a 15,000-credit resupply grant.",
+        "tradeoff": "One fewer field specialist and more starting capacity assigned to engineering and supply.",
+        "overlayMod": "sf-profile-seabased"
+      },
+      {
+        "id": "undersea",
+        "name": "Undersea listening station",
+        "summary": "Favor quiet analysis and a smaller sample team over immediate field response.",
+        "startingAssets": "Two surveyors, five scientists, one engineer, and six survey shells at the same base.",
+        "followOn": "Relay completion opens a second-signal investigation lead.",
+        "tradeoff": "Two fewer opening field specialists, balanced by six survey shells for passive sampling.",
+        "overlayMod": "sf-profile-undersea"
+      },
+      {
+        "id": "orbital",
+        "name": "Orbital signal observatory",
+        "summary": "Prioritize wide-area sensing and remote analysis from the same supported base site.",
+        "startingAssets": "Two surveyors, six scientists, and eight survey shells; no additional site or craft is required.",
+        "followOn": "Relay completion opens both resurvey and second-signal leads and applies a 50,000-credit operations cost.",
+        "tradeoff": "A small opening field team and the highest explicit operating cost.",
+        "overlayMod": "sf-profile-orbital"
+      }
+    ]
   },
   "state": {
     "saveNamespace": "signal-frontier",

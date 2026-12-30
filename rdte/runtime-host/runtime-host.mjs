@@ -37,6 +37,82 @@ function repository(value) {
     'IDENTITY', 'Repository identity must be an HTTPS URL without credentials');
   return url.href.replace(/\/$/, '');
 }
+function yamlScalar(value, code, label) {
+  const raw = value.trim();
+  let parsed = raw;
+  if (raw.startsWith("'") && raw.endsWith("'")) parsed = raw.slice(1, -1).replace(/''/g, "'");
+  else if (raw.startsWith('"') && raw.endsWith('"')) {
+    try { parsed = JSON.parse(raw); } catch { throw new RuntimeInputError(code, `${label} is malformed`); }
+  } else requireValue(!/[#\[\]{}&,*!|>'"%@`]/u.test(raw), code, `${label} uses unsupported YAML syntax`);
+  requireValue(typeof parsed === 'string' && parsed.length > 0 && !/[\r\n\u0000-\u001f]/u.test(parsed),
+    code, `${label} is malformed`);
+  return parsed;
+}
+function yamlSectionLines(text, key, code, label) {
+  const rows = text.split(/\r?\n/), starts = [];
+  for (let i = 0; i < rows.length; i++) if (rows[i] === `${key}:`) starts.push(i);
+  requireValue(starts.length === 1, code, `${label} must contain exactly one ${key} list`);
+  const values = [];
+  for (let i = starts[0] + 1; i < rows.length; i++) {
+    const line = rows[i];
+    if (line === '---' || (/^[^\s#]/u.test(line))) break;
+    if (!line.trim() || /^\s+#/u.test(line)) continue;
+    values.push(line);
+  }
+  return values;
+}
+function activeModIdsFromOptions(bytes) {
+  const text = decoder.decode(bytes);
+  const rows = yamlSectionLines(text, 'mods', 'PROFILE', 'Stored settings');
+  const mods = new Map(); let current = null;
+  const finish = () => {
+    if (!current) return;
+    requireValue(current.id && typeof current.active === 'boolean', 'PROFILE',
+      'Stored settings contain an incomplete mod selection');
+    requireValue(!mods.has(current.id), 'PROFILE', 'Stored settings repeat a mod selection');
+    mods.set(current.id, current.active); current = null;
+  };
+  const assign = (name, value) => {
+    if (name === 'id') {
+      requireValue(current.id === undefined, 'PROFILE', 'Stored settings repeat a mod id');
+      current.id = yamlScalar(value, 'PROFILE', 'Stored mod id');
+    } else if (name === 'active') {
+      requireValue(current.active === undefined, 'PROFILE', 'Stored settings repeat a mod activation field');
+      requireValue(value === 'true' || value === 'false', 'PROFILE', 'Stored mod activation is invalid');
+      current.active = value === 'true';
+    }
+  };
+  for (const line of rows) {
+    const item = /^  - ([a-zA-Z][a-zA-Z0-9_-]*):\s*(.*?)\s*$/u.exec(line);
+    if (item) { finish(); current = {}; assign(item[1], item[2]); continue; }
+    const field = /^    ([a-zA-Z][a-zA-Z0-9_-]*):\s*(.*?)\s*$/u.exec(line);
+    requireValue(!!field && current, 'PROFILE', 'Stored settings contain an unsupported mod list');
+    assign(field[1], field[2]);
+  }
+  finish();
+  return [...mods].filter(([, active]) => active).map(([id]) => id).sort();
+}
+function modIdsFromSave(bytes) {
+  const text = decoder.decode(bytes);
+  const firstDocument = text.split(/^---\s*$/mu, 1)[0];
+  const rows = yamlSectionLines(firstDocument, 'mods', 'SAVE', 'Selected save');
+  const ids = [];
+  for (const line of rows) {
+    const item = /^  -\s+(.+?)\s*$/u.exec(line);
+    requireValue(!!item, 'SAVE', 'Selected save contains an unsupported mod list');
+    const name = yamlScalar(item[1], 'SAVE', 'Saved mod id');
+    const id = name.split(' ver: ', 1)[0];
+    requireValue(ID.test(id), 'SAVE', 'Selected save contains an invalid mod id');
+    ids.push(id);
+  }
+  requireValue(new Set(ids).size === ids.length, 'SAVE', 'Selected save repeats a mod id');
+  return ids.sort();
+}
+function requireProfileModSet(actual, expected, code, label) {
+  const normalized = [...expected].sort();
+  requireValue(actual.length === normalized.length && actual.every((id, i) => id === normalized[i]),
+    code, `${label} does not match the selected campaign posture`);
+}
 export async function sha256(bytes) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), x => x.toString(16).padStart(2, '0')).join('');
 }
@@ -164,6 +240,22 @@ export function readProject(bytes) {
   return project;
 }
 
+function strategicProfile(project, profileId = 'baseline') {
+  const profiles = project.runtime.strategicProfiles ?? [{ id: 'baseline', overlayMod: null }];
+  requireValue(Array.isArray(profiles) && profiles.length > 0, 'PROFILE', 'Strategic profile catalog is empty');
+  const ids = new Set();
+  for (const profile of profiles) {
+    requireValue(profile && typeof profile.id === 'string' && ID.test(profile.id) && !ids.has(profile.id),
+      'PROFILE', 'Strategic profile IDs must be unique identifiers');
+    ids.add(profile.id);
+    requireValue(profile.overlayMod === null || typeof profile.overlayMod === 'string' && ID.test(profile.overlayMod),
+      'PROFILE', 'Strategic profile overlay ID is invalid');
+  }
+  const selected = profiles.find(profile => profile.id === profileId);
+  requireValue(!!selected, 'PROFILE', 'Choose a supported strategic profile before starting this campaign');
+  return selected;
+}
+
 /** Cheap identity preflight. This does not authenticate bytes or admit a
  * runtime: prepareRuntime still verifies source, content, receipt and engine. */
 export function requireCurrentBuild(snapshot, build) {
@@ -219,7 +311,8 @@ export async function copySaveForResume(workspace, { sourceNamespace, targetName
 
 /** Prepare and verify an immutable launch input before creating any runtime. */
 export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedFiles, engine, engineFiles,
-  saveFiles = [], preferencesFile = null, saveId, runId, mode = 'play', allowDiagnostic = false, resumeSelection = null }) {
+  saveFiles = [], preferencesFile = null, saveId, runId, mode = 'play', allowDiagnostic = false, resumeSelection = null,
+  profileId = 'baseline' }) {
   requireValue(snapshot && COMMIT.test(snapshot.commit) && Number.isSafeInteger(snapshot.generation) && snapshot.generation >= 0,
     'IDENTITY', 'An exact checkout and working-copy generation are required');
   const sourceRepository = repository(snapshot.repository);
@@ -229,6 +322,7 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
   const descriptor = sourceFiles.find(file => file.path === 'modstudio.project.json');
   requireValue(!!descriptor, 'PROJECT', 'Open the directory containing modstudio.project.json');
   const project = readProject(descriptor.bytes);
+  const profile = strategicProfile(project, profileId);
   requireValue(snapshot.projectId === project.id, 'PROJECT', 'Snapshot project identity differs from its descriptor');
   identifier(saveId); identifier(runId);
   requireValue(['play', 'debug', 'validate'].includes(mode), 'MODE', 'Unknown runtime mode');
@@ -276,15 +370,26 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
       saves[0].path === resumeSelection.path && saves[0].sha256 === resumeSelection.sha256,
       'SAVE', 'Resume requires exactly the selected verified save in an isolated campaign');
   }
+  const profileScoped = Array.isArray(project.runtime.strategicProfiles) && project.runtime.strategicProfiles.length > 1;
+  const expectedMods = [project.runtime.activeMaster, ...(profile.overlayMod ? [profile.overlayMod] : [])];
+  if (profileScoped && resumeSelection !== null)
+    requireProfileModSet(modIdsFromSave(saves[0].bytes), expectedMods, 'SAVE', 'Selected save');
   requireValue(mounted.some(file => file.path === `user/mods/${project.runtime.activeMaster}/metadata.yml`),
     'PROJECT', 'The staged active master metadata is missing');
+  const profileFiles = profile.overlayMod
+    ? mounted.filter(file => under(file.path, `user/mods/${profile.overlayMod}`)) : [];
+  if (profile.overlayMod) requireValue(profileFiles.some(file => file.path === `user/mods/${profile.overlayMod}/metadata.yml`),
+    'PROFILE', 'The selected strategic profile overlay is missing from this build');
+  const profileOverlaySha256 = profile.overlayMod ? await fileTreeHash(profileFiles) : null;
   const environment = { LANG: 'en_US.UTF-8' };
   if (mode !== 'play') {
     environment.OXCE_COMPILE_TRACE = '/runtime/diagnostics/compile.jsonl';
     environment.OXCE_CORRELATION_ID = runId;
     if (mode === 'validate') environment.OXCE_VALIDATE_RULESETS = '1';
   }
-  const defaultOptions = ['mods:', `  - id: ${project.runtime.activeMaster}`, '    active: true', 'options:',
+  const modOptions = [`  - id: ${project.runtime.activeMaster}`, '    active: true'];
+  if (profile.overlayMod) modOptions.push(`  - id: ${profile.overlayMod}`, '    active: true');
+  const defaultOptions = ['mods:', ...modOptions, 'options:',
     '  playIntro: false', '  lazyLoadResources: true', '  displayWidth: 640', '  displayHeight: 400',
     '  fullscreen: false', '  geoscapeScale: 0', '  customInitialBase: false', '  mute: false', ''].join('\n');
   let options = encoder.encode(defaultOptions);
@@ -293,6 +398,7 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
     requireValue(options.length > 0 && options.length <= 1024 * 1024, 'PREFERENCES', 'Game settings exceed their byte budget');
     requireValue(HASH.test(preferencesFile.sha256) && await sha256(options) === preferencesFile.sha256,
       'HASH', 'Stored game settings digest mismatch');
+    if (profileScoped) requireProfileModSet(activeModIdsFromOptions(options), expectedMods, 'PROFILE', 'Stored settings');
   }
   return {
     project, files: mounted.map(file => ({ ...file, bytes: file.bytes.slice() })), saves,
@@ -301,7 +407,8 @@ export async function prepareRuntime({ snapshot, build, pipelineReceipt, stagedF
     receipt: { format: 'oxce-mod-studio/runtime-session/v0.1', runId, mode, projectId: project.id,
       source: { repository: sourceRepository, commit: snapshot.commit, generation: snapshot.generation, treeSha256 },
       archiveSha256: build.archive.sha256, pipelineReceiptSha256: build.pipeline.receiptSha256,
-      engine: structuredClone(engine), saveId, saveNamespace: project.state.saveNamespace,
+      engine: structuredClone(engine), saveId, profileId, profileOverlaySha256,
+      saveNamespace: profile.overlayMod ? `${project.state.saveNamespace}.${profile.id}` : project.state.saveNamespace,
       ...(resumeSelection ? { resumeSelection: { path: saves[0].path, sha256: saves[0].sha256 } } : {}),
       preferences: { origin: preferencesFile ? 'stored-native-options' : 'defaults', sha256: await sha256(options), variant: engine.variant },
       diagnostic, sourceGate: receipt.missionSourceGate, nativeGameplay: 'NOT_QUALIFIED_BY_LAUNCHER' },

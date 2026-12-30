@@ -1,0 +1,10 @@
+# One-time follow-on consequence for undersea listening station.
+events:
+  - name: STR_SF_UNDERSEA_SECOND_SIGNAL
+    description: STR_SF_UNDERSEA_SECOND_SIGNAL_TEXT
+    background: BACK01.SCR
+    adhocMissionScriptTags: [sfSecondSignal]
+eventScripts:
+  - type: STR_SF_UNDERSEA_SECOND_SIGNAL_TRIGGER
+    researchTriggers: {STR_SF_RELAY_RESEARCH: true}
+    oneTimeSequentialEvents: [STR_SF_UNDERSEA_SECOND_SIGNAL]

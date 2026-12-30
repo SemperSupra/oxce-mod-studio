@@ -5,8 +5,9 @@ name: Source-build OXCE preview (deploy only on manual dispatch from main)
 #   stock OXCE 8.6.5  668880bb756852f0734cfe92e438e400080a2f4d (MeridianOXC)
 #   ModLab overlay    e9b79d6ebb76f1a14425f841736ffc874bd13baa (SemperSupra/OpenXcom, six blob-asserted files)
 #   game content      signal-frontier/ in this repo: the owner-approved
-#                     116-file chapters I-IV snapshot (license pending),
-#                     hash-pinned in signal-frontier.snapshot.json
+#                     137-file chapters I-IV snapshot plus strategic-profile
+#                     prototype, hash-pinned in signal-frontier.snapshot.json
+#                     with an Apache-2.0 code / CC BY 4.0 content notice
 #   adapter/host      rdte/browser-runtime + rdte/runtime-host in this repo
 # PR and push runs only build and replay (contents: read). Deployment exists
 # solely as a workflow_dispatch job with deploy=true on main; the Pages/OIDC
@@ -226,9 +227,83 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+  platform-browser-smoke:
+    name: Rebuilt game browser replay on ${{ matrix.runner }}
+    needs: source-build
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2025, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: source-built-preview-stage-NOT-DEPLOYED
+          path: ${{ runner.temp }}/pages-stage
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24.24.0'
+      - name: Install pinned replay dependencies
+        shell: bash
+        run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 yaml@2.9.0
+      - name: Install Chromium and Linux libraries
+        if: runner.os == 'Linux'
+        shell: bash
+        run: npx playwright install --with-deps chromium
+      - name: Install Chromium
+        if: runner.os != 'Linux'
+        shell: bash
+        run: npx playwright install chromium
+      - name: Restore exact byte-pinned browser oracle after Windows checkout
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib
+          import subprocess
+          from pathlib import Path
+
+          path = 'rdte/runtime-host/test/browser-app.mjs'
+          raw = subprocess.check_output(['git', 'cat-file', 'blob', f'HEAD:{path}'])
+          expected = subprocess.check_output(['git', 'rev-parse', f'HEAD:{path}'], text=True).strip()
+          actual = hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
+          if actual != expected:
+              raise SystemExit(f'Git blob readback mismatch: expected {expected}, observed {actual}')
+          Path(path).write_bytes(raw)
+          restored = Path(path).read_bytes()
+          restored_sha = hashlib.sha1(b'blob ' + str(len(restored)).encode() + b'\0' + restored).hexdigest()
+          if restored_sha != expected:
+              raise SystemExit(f'Exact browser oracle restoration failed: expected {expected}, observed {restored_sha}')
+          print(f'PASS restored exact browser oracle blob {expected}')
+          PY
+      - name: Replay stock and ModLab from the exact built stage
+        shell: bash
+        env:
+          PWA_DIRECTORY: ${{ runner.temp }}/pages-stage/preview
+          EVIDENCE_DIR: ${{ runner.temp }}/platform-evidence
+          PWA_BROWSER: chromium
+          PWA_PATH_PREFIX: /oxce-mod-studio/preview/
+          MSYS_NO_PATHCONV: '1'
+        run: |
+          set -euo pipefail
+          python rdte/pages-preview/test-transform.py
+          python rdte/pages-preview/transform.py rdte/runtime-host/test/browser-app.mjs
+          node rdte/runtime-host/test/browser-pages-path-generated.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: rebuilt-game-browser-evidence-${{ matrix.runner }}
+          path: ${{ runner.temp }}/platform-evidence/
+          if-no-files-found: warn
+          retention-days: 7
+
   deploy:
     if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main' && github.repository == 'SemperSupra/oxce-mod-studio'
-    needs: source-build
+    needs: [source-build, platform-browser-smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     concurrency:

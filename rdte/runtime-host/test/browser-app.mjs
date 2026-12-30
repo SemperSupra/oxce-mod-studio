@@ -43,11 +43,11 @@ function campaign(bytes) {
   const games = documents.map(doc => doc.toJSON()).filter(x => x && Array.isArray(x.bases));
   assert.equal(games.length, 1); return games[0];
 }
-async function clickNative(x, y) {
+async function clickNative(x, y, settleMs = 1000) {
   const box = await page.locator('#canvas').boundingBox();
   assert.ok(box && box.width && box.height);
   await page.mouse.click(box.x + x * box.width / 640, box.y + y * box.height / 400);
-  await page.waitForTimeout(1000); // native Asyncify SDL frame, not DOM text
+  await page.waitForTimeout(settleMs); // native Asyncify SDL frame, not DOM text
 }
 async function screenshot(name) { await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true }); }
 async function prepare(engine = 'stock') {
@@ -117,13 +117,13 @@ async function diagnostics(name) {
   return JSON.parse(await readFile(path, 'utf8'));
 }
 async function quitCampaign(evidencePrefix = null) {
-  await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(800);
+  await page.locator('#canvas').focus(); await page.keyboard.press('Escape'); await page.waitForTimeout(2000);
   if (evidencePrefix) await screenshot(`${evidencePrefix}-pause`);
-  await clickNative(256, 210);
+  await clickNative(256, 210, 2500);
   if (evidencePrefix) await screenshot(`${evidencePrefix}-abandon-confirmation`);
-  await clickNative(126, 300);
+  await clickNative(126, 300, 2500);
   if (evidencePrefix) await screenshot(`${evidencePrefix}-main-menu`);
-  await clickNative(420, 312);
+  await clickNative(420, 312, 2500);
   await expect(page.locator('#status')).toContainText('Session ended.', { timeout: 20000 });
   await expect(page.locator('#session-end')).toBeVisible();
   await expect(page.locator('#session-end-title')).toHaveText('Game session ended');
@@ -138,6 +138,50 @@ try {
   await expect(libraryTools).not.toHaveAttribute('open', '');
   await page.locator('#library-tools > summary').click();
   await expect(libraryTools).toHaveAttribute('open', '');
+  // The profile chooser teaches the opening trade space progressively: a
+  // one-line summary is visible first, with concrete effects behind disclosure.
+  let profile = page.locator('#strategic-profile'); const profileDetails = page.locator('#profile-details');
+  await expect(profile).toBeVisible(); await expect(profile).toBeEnabled();
+  await expect(profile).toHaveValue('baseline');
+  await expect(profileDetails).not.toHaveAttribute('open');
+  await expect(page.locator('#profile-summary')).toContainText('current balanced opening');
+  await screenshot('00-profile-collapsed');
+  await profile.selectOption('research-subsurface');
+  await expect(page.locator('#profile-summary')).toContainText('analysis and sample work');
+  await profileDetails.locator('summary').click();
+  await expect(profileDetails).toHaveAttribute('open', '');
+  await expect(page.locator('#profile-starting-assets')).toContainText('Two surveyors');
+  await expect(page.locator('#profile-follow-on')).toContainText('subsurface methods review');
+  await expect(page.locator('#profile-tradeoff')).toContainText('Two fewer opening field specialists');
+  await screenshot('00-profile-expanded');
+  const profileDisclosureRows = [];
+  const expectedProfileSummaries = {
+    baseline: 'The current balanced opening at the Aster outpost.',
+    'aggressive-above-ground': 'Put the larger field team on an exposed, higher-tempo response plan.',
+    'research-subsurface': 'Move capacity from field response into analysis and sample work.',
+    seabased: 'Keep a balanced crew at the common base and reserve extra capacity for mobile survey work.',
+    undersea: 'Favor quiet analysis and a smaller sample team over immediate field response.',
+    orbital: 'Prioritize wide-area sensing and remote analysis from the same supported base site.'
+  };
+  for (const id of ['baseline', 'aggressive-above-ground', 'research-subsurface', 'seabased', 'undersea', 'orbital']) {
+    await profile.selectOption(id);
+    await expect(page.locator('#profile-summary')).toHaveText(expectedProfileSummaries[id]);
+    const row = {
+      id,
+      summary: (await page.locator('#profile-summary').textContent()).trim(),
+      startingAssets: (await page.locator('#profile-starting-assets').textContent()).trim(),
+      followOn: (await page.locator('#profile-follow-on').textContent()).trim(),
+      tradeoff: (await page.locator('#profile-tradeoff').textContent()).trim()
+    };
+    for (const field of ['summary', 'startingAssets', 'followOn', 'tradeoff']) assert.ok(row[field], `${id} must disclose ${field}`);
+    profileDisclosureRows.push(row);
+  }
+  await profile.selectOption('baseline');
+  await profileDetails.locator('summary').click();
+  await expect(profileDetails).not.toHaveAttribute('open');
+  observations.strategicProfileDisclosure = { baselineDefault: true, oneLineSummary: true,
+    expandedStartFollowOnTradeoff: true, allSixProfilesDisclosed: true, rows: profileDisclosureRows,
+    returnedToBaseline: true };
   // Workshop UI measurements, distinct from native game qualification.
   const targets = {};
   for (const [label, viewport] of [
@@ -183,6 +227,7 @@ try {
   await page.locator('#game-text').fill('Web Base');
   await page.getByRole('button', { name: 'Send and Enter' }).click();
   await expect(page.locator('#text-keyboard')).toBeHidden();
+  await page.locator('#canvas').focus();
   await page.waitForTimeout(1500); await page.keyboard.press('F5');
   await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 15000 });
   const first = await exportedSave('03-native-browser-save');
@@ -215,6 +260,7 @@ try {
   await page.close(); await context.setOffline(true);
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  profile = page.locator('#strategic-profile');
   assert.ok(first.game.geoscapeEvents.some(event => event.name === 'STR_SF_CAIRN_DAWN'),
     'the saved campaign includes its opening relay briefing');
   await prepare(); await clickNative(220, 256); await screenshot('10-offline-load-list'); await clickNative(200, 92);
@@ -350,17 +396,23 @@ try {
     try { return JSON.parse(await readFile(await received.path(), 'utf8')); }
     finally { await received.delete(); }
   };
-  const nativeF5 = async (id, { continuing = false } = {}) => {
+  const nativeF5 = async (id, { continuing = false, expectedPriorSHA256 = null } = {}) => {
     // No repeated input: the actual native save routine drains the SDL queue.
     // Both branches settle on the actual native load/base naming flow, then
     // issue exactly one F5 and wait on passive, durable-store observations.
-    assert.ok(!(await savedRows(id)).some(row => row.name === quickSlot));
+    const before = await savedRows(id);
+    if (expectedPriorSHA256) {
+      assert.deepEqual(before.filter(row => row.name === quickSlot).map(row => row.sha256), [expectedPriorSHA256]);
+    } else assert.ok(!before.some(row => row.name === quickSlot));
     if (continuing) await expect(page.locator('#log')).toContainText('Loading last saved game', { timeout: 60000 });
     await page.waitForTimeout(2500);
     await expect(page.locator('#save-status')).toHaveText('');
     await page.locator('#canvas').focus(); await page.keyboard.press('F5');
     await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
-    await expect.poll(async () => (await savedRows(id)).some(row => row.name === quickSlot), { timeout: 20000 }).toBe(true);
+    await expect.poll(async () => {
+      const row = (await savedRows(id)).find(row => row.name === quickSlot);
+      return Boolean(row && (!expectedPriorSHA256 || row.sha256 !== expectedPriorSHA256));
+    }, { timeout: 20000 }).toBe(true);
     const rows = await savedRows(id, quickSlot); verifyRows(rows);
     const row = rows.find(row => row.name === quickSlot);
     return { sha256: row.sha256, bytes: Buffer.from(row.bytes), game: campaign(Buffer.from(row.bytes)) };
@@ -377,6 +429,9 @@ try {
   await expect(page.locator('#resume-copy')).toBeDisabled();
 
   await prepare();
+  // The log can retain a previous run's startup line; wait for the fresh
+  // runtime state before sending native input in this repeated-launch lane.
+  await expect(page.locator('#status')).toHaveText('Game running. Use the game’s Save menu or F5 to save your progress.', { timeout: 60000 });
   await clickNative(220, 200); await clickNative(320, 82); await clickNative(238, 344);
   await clickNative(320, 205);
   await page.locator('#text-keyboard-toggle').click();
@@ -631,6 +686,7 @@ try {
   await page.close(); await context.setOffline(true);
   page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
   await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+  profile = page.locator('#strategic-profile');
   assert.equal(await page.evaluate(() => navigator.onLine), false);
   assert.deepEqual(await savedRows(a05Id), a05SavedRows, 'Offline page did not recover exact committed rows');
   await selectSavedCampaign(a05Id);
@@ -690,7 +746,7 @@ try {
     event.identity === 'STR_SF_SURVEY_TOOL' && event.operation === 'effective-rule'));
   assert.deepEqual(validation.receipt.source, offline.receipt.source);
   await screenshot('15-modlab-validation');
-  await prepare('modlab'); await clickNative(220, 256); await clickNative(200, 92);
+  await prepare('modlab'); await clickNative(220, 256, 2500); await clickNative(200, 92, 2500);
   await page.waitForTimeout(2500); await page.locator('#canvas').focus(); await page.keyboard.press('F5');
   await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
   const debugSave = await exportedSave('16-modlab-shared-save');
@@ -706,6 +762,167 @@ try {
     nativeSaveSHA256: debugSave.sha256, independentSoundVolume: 84, normalExit: 0,
     debugTraceEvents: debug.traceInspection.events };
   await context.setOffline(false);
+  // Exercise each non-default posture through the exact compiled native engine.
+  // Each test uses a fresh campaign ID so the profile lock and save namespace
+  // are exercised without mutating the established baseline campaign.
+  const profileStartCases = [
+    { id: 'aggressive-above-ground', overlay: 'sf-profile-aggressive', soldiers: 6, scientists: 2, engineers: 0, shells: 8,
+      event: 'STR_SF_AGGRESSIVE_RELAY_RESPONSE', trigger: 'STR_SF_AGGRESSIVE_RELAY_RESPONSE_TRIGGER', funds: -25000, tags: ['sfRelayResurvey'] },
+    { id: 'research-subsurface', overlay: 'sf-profile-research', soldiers: 2, scientists: 6, engineers: 0, shells: 6,
+      event: 'STR_SF_SUBSURFACE_REVIEW', trigger: 'STR_SF_SUBSURFACE_REVIEW_TRIGGER', spawnedPersons: 1 },
+    { id: 'seabased', overlay: 'sf-profile-seabased', soldiers: 3, scientists: 4, engineers: 1, shells: 8,
+      event: 'STR_SF_SEABASED_RESUPPLY', trigger: 'STR_SF_SEABASED_RESUPPLY_TRIGGER', funds: 15000, tags: ['sfRelayResurvey'] },
+    { id: 'undersea', overlay: 'sf-profile-undersea', soldiers: 2, scientists: 5, engineers: 1, shells: 6,
+      event: 'STR_SF_UNDERSEA_SECOND_SIGNAL', trigger: 'STR_SF_UNDERSEA_SECOND_SIGNAL_TRIGGER', tags: ['sfSecondSignal'] },
+    { id: 'orbital', overlay: 'sf-profile-orbital', soldiers: 2, scientists: 6, engineers: 0, shells: 8,
+      event: 'STR_SF_ORBITAL_SIGNAL_WINDOW', trigger: 'STR_SF_ORBITAL_SIGNAL_WINDOW_TRIGGER', funds: -50000,
+      tags: ['sfRelayResurvey', 'sfSecondSignal'] }
+  ];
+  const profileStartEvidence = [];
+  let lastProfileSave = null, lastProfileDiagnostics = null;
+  for (const spec of profileStartCases) {
+    const campaignId = `profile-${spec.id}`;
+    await page.locator('#save-id').fill(campaignId);
+    await profile.selectOption(spec.id);
+    await expect(profile).toHaveValue(spec.id);
+    await prepare();
+    await expect(page.locator('#status')).toHaveText('Game running. Use the game’s Save menu or F5 to save your progress.', { timeout: 60000 });
+    await clickNative(220, 200); await clickNative(320, 82); await clickNative(238, 344); await clickNative(320, 205);
+    await page.waitForTimeout(2500); // settle the native base-name dialog before forwarding text keys
+    await page.locator('#text-keyboard-toggle').click();
+    await page.locator('#game-text').fill('Profile Base');
+    await page.getByRole('button', { name: 'Send and Enter' }).click();
+    await expect(page.locator('#text-keyboard')).toBeHidden();
+    await page.waitForTimeout(1500);
+    const saved = await nativeF5(campaignId);
+    await writeFile(`${evidence}/profile-${spec.id}.asav`, saved.bytes);
+    lastProfileSave = saved;
+    const base = saved.game.bases[0];
+    assert.equal(saved.game.bases.length, 1, `${spec.id} must start one supported Aster base`);
+    assert.equal(base.name, 'Profile Base');
+    assert.equal(base.facilities.length, 5, `${spec.id} changed the shared opening facilities`);
+    assert.equal(base.soldiers.length, spec.soldiers, `${spec.id} opening field team differs from the profile record`);
+    assert.equal(base.scientists, spec.scientists, `${spec.id} opening analysis staff differs from the profile record`);
+    assert.equal(base.engineers, spec.engineers, `${spec.id} opening engineering staff differs from the profile record`);
+    assert.equal(base.items.STR_SF_SURVEY_SHELL, spec.shells, `${spec.id} opening survey supplies differ from the profile record`);
+    assert.equal(base.crafts.length, 1, `${spec.id} must preserve the supported responder craft`);
+    const saveHeader = parseAllDocuments(saved.bytes.toString()).map(doc => doc.toJSON()).find(value => Array.isArray(value?.mods));
+    assert.ok(saveHeader?.mods.some(value => String(value).includes(`${spec.overlay} ver:`)),
+      `${spec.id} native save must record its exact overlay`);
+    const diag = await diagnostics(`profile-${spec.id}-receipt`);
+    assert.equal(diag.receipt.profileId, spec.id);
+    assert.ok(diag.receipt.profileOverlaySha256);
+    assert.equal(diag.receipt.saveNamespace, `signal-frontier.${spec.id}`);
+    const overlayPath = `user/mods/${spec.overlay}/Ruleset/30-strategy.rul`;
+    const overlaySource = await page.evaluate(async path => {
+      const { openIndexedStore } = await import('./workspace/indexeddb.mjs');
+      const { openStoredRepository } = await import('./workspace/index.mjs');
+      const store = await openIndexedStore();
+      try {
+        const project = await openStoredRepository({ store, projectId: 'signal-frontier' });
+        const file = (await project.snapshot()).files.find(entry => entry.path === path);
+        if (!file) throw new Error(`Selected project is missing ${path}`);
+        return new TextDecoder().decode(file.bytes);
+      } finally { store.close(); }
+    }, overlayPath);
+    const overlayRules = parse(overlaySource);
+    const event = overlayRules.events?.find(value => value.name === spec.event);
+    const trigger = overlayRules.eventScripts?.find(value => value.type === spec.trigger);
+    assert.ok(event, `${spec.id} must package its declared follow-on event`);
+    assert.deepEqual(trigger?.researchTriggers, { STR_SF_RELAY_RESEARCH: true });
+    assert.deepEqual(trigger?.oneTimeSequentialEvents, [spec.event]);
+    if ('funds' in spec) assert.equal(event.funds, spec.funds);
+    if ('spawnedPersons' in spec) assert.equal(event.spawnedPersons, spec.spawnedPersons);
+    if (spec.tags) assert.deepEqual(event.adhocMissionScriptTags, spec.tags);
+    profileStartEvidence.push({ id: spec.id, overlay: spec.overlay, campaignId, nativeSaveSHA256: saved.sha256,
+      profileOverlaySHA256: diag.receipt.profileOverlaySha256, saveNamespace: diag.receipt.saveNamespace,
+      opening: { soldiers: base.soldiers.length, scientists: base.scientists, engineers: base.engineers,
+        surveyShells: base.items.STR_SF_SURVEY_SHELL, facilities: base.facilities.length, crafts: base.crafts.length },
+      overlayRecordedInNativeSave: true, followOnDefinition: 'PASS_SOURCE_SHAPE',
+      followOnCampaignDelivery: 'NOT_RUN' });
+    // Let the native save state finish draining its input queue before the
+    // single Escape used by the normal-exit path, especially on slower hosts.
+    await page.waitForTimeout(1500);
+    await quitCampaign();
+    const profileExit = await diagnostics(`profile-${spec.id}-normal-exit`);
+    assert.equal(profileExit.exitCode, 0, `${spec.id} must exit cleanly`);
+    assert.equal(profileExit.error, null, `${spec.id} must not report a terminal error`);
+    assert.equal(profileExit.receipt.profileId, spec.id);
+    assert.equal(profileExit.receipt.saveNamespace, `signal-frontier.${spec.id}`);
+    lastProfileDiagnostics = profileExit;
+    profileStartEvidence.at(-1).normalExit = { exitCode: profileExit.exitCode, profileId: profileExit.receipt.profileId };
+    await profile.selectOption(spec.id === 'orbital' ? 'baseline' : 'orbital');
+    await expect(profile).toHaveValue(spec.id);
+    await expect(page.locator('#status')).toContainText('strategic profile is locked');
+
+    // Reload the host page and cold-start a new native engine from this exact
+    // profile save. The continuation copy keeps the original slot untouched;
+    // verify that the native game and host receipt both recover the profile.
+    await page.close();
+    page = await context.newPage(); page.on('pageerror', error => errors.push(String(error)));
+    await page.goto(url); await page.locator('#project-name').filter({ hasText: 'Signal Frontier' }).waitFor();
+    profile = page.locator('#strategic-profile');
+    // The host's default campaign-1 already belongs to the earlier baseline
+    // replay and is correctly profile-locked. Select this saved campaign ID
+    // first so profile discovery uses its own namespace on the new page.
+    await openSavedGames();
+    await page.locator('#save-id').fill(campaignId);
+    await page.locator('#save-id').dispatchEvent('change');
+    await profile.selectOption(spec.id);
+    await expect(profile).toHaveValue(spec.id);
+    const originalProfileRows = await savedRows(campaignId);
+    verifyRows(originalProfileRows);
+    assert.deepEqual(originalProfileRows.map(row => ({ name: row.name, sha256: row.sha256 })),
+      [{ name: '_quick_.asav', sha256: saved.sha256 }], `${spec.id} original native save must be present before recovery`);
+    await expect(page.locator(`#saved-campaign option[value="${campaignId}"]`)).toHaveCount(1, { timeout: 30000 });
+    const listedCampaigns = await page.locator('#saved-campaign option').evaluateAll(options => options.map(option => option.value));
+    profileStartEvidence.at(-1).coldReloadDiscoveryProbe = { listedCampaigns, originalProfileRows };
+    assert.ok(listedCampaigns.includes(campaignId),
+      `${spec.id} native save row exists but the saved-campaign picker did not discover it: ${JSON.stringify(listedCampaigns)}`);
+    await selectSavedCampaign(campaignId);
+    await expect(page.locator('#save-id')).toHaveValue(campaignId);
+    await selectSavedSlot('_quick_.asav');
+    await expect(page.locator('#resume-copy')).toBeEnabled();
+    await page.locator('#resume-copy').click();
+    await page.locator('#start-runtime').waitFor({ state: 'visible', timeout: 90000 });
+    const continuationId = await page.locator('#save-id').inputValue();
+    assert.match(continuationId, /^resume-/);
+    await page.locator('#start-runtime').click();
+    await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
+    await expect(page.locator('#log')).toContainText('Loading last saved game', { timeout: 60000 });
+    await expect(page.locator('#status')).toHaveText('Game running. Use the game’s Save menu or F5 to save your progress.', { timeout: 60000 });
+    const reloaded = await nativeF5(continuationId, { continuing: true, expectedPriorSHA256: saved.sha256 });
+    await writeFile(`${evidence}/profile-${spec.id}-cold-reload.asav`, reloaded.bytes);
+    assert.notEqual(reloaded.sha256, saved.sha256, `${spec.id} cold reload must create a new native save`);
+    assert.equal(reloaded.game.bases[0].soldiers.length, spec.soldiers);
+    assert.equal(reloaded.game.bases[0].scientists, spec.scientists);
+    assert.equal(reloaded.game.bases[0].engineers, spec.engineers);
+    assert.equal(reloaded.game.bases[0].items.STR_SF_SURVEY_SHELL, spec.shells);
+    const reloadedHeader = parseAllDocuments(reloaded.bytes.toString()).map(doc => doc.toJSON())
+      .find(value => Array.isArray(value?.mods));
+    assert.ok(reloadedHeader?.mods.some(value => String(value).includes(`${spec.overlay} ver:`)),
+      `${spec.id} cold-reloaded save must retain its profile overlay`);
+    const reloadDiag = await diagnostics(`profile-${spec.id}-cold-reload-receipt`);
+    assert.equal(reloadDiag.receipt.profileId, spec.id);
+    assert.equal(reloadDiag.receipt.resumeSelection.path, '_quick_.asav');
+    assert.equal(reloadDiag.receipt.resumeSelection.sha256, saved.sha256);
+    await page.waitForTimeout(1500);
+    await quitCampaign();
+    const reloadExit = await diagnostics(`profile-${spec.id}-cold-reload-normal-exit`);
+    assert.equal(reloadExit.exitCode, 0, `${spec.id} cold-reloaded runtime must exit cleanly`);
+    assert.equal(reloadExit.receipt.profileId, spec.id);
+    assert.deepEqual(await savedRows(campaignId), originalProfileRows,
+      `${spec.id} cold reload must leave the original profile save byte-for-byte unchanged`);
+    lastProfileSave = reloaded;
+    lastProfileDiagnostics = reloadExit;
+    profileStartEvidence.at(-1).coldReload = {
+      sourceSaveSHA256: saved.sha256, continuationSaveSHA256: reloaded.sha256,
+      continuationCampaignId: continuationId, overlayRecordedInNativeSave: true,
+      exactOpeningState: true, resumeSelectionBoundToSource: true, normalExit: 0
+    };
+  }
+  observations.strategicProfileNativeStarts = { allFiveOverlaysLoaded: true, allFiveNativeSavesReadBack: true,
+    independentCampaignNamespaces: true, profileLockAfterSave: true, cases: profileStartEvidence };
   await page.evaluate(async () => {
     const { openIndexedStore } = await import('./workspace/indexeddb.mjs');
     const { openStoredRepository } = await import('./workspace/index.mjs');
@@ -730,9 +947,9 @@ try {
   } finally { page.off('request', recordRequest); }
   assert.deepEqual(refusedRequests, [], 'Stale preflight requested network/cache resources');
   const retained = await diagnostics('20-last-successful-diagnostics-after-refusal');
-  assert.deepEqual(retained, debug, 'Stale preflight discarded or changed previous run evidence');
+  assert.deepEqual(retained, lastProfileDiagnostics, 'Stale preflight discarded or changed previous run evidence');
   const retainedSave = await exportedSave('21-save-after-refusal');
-  assert.equal(retainedSave.sha256, debugSave.sha256);
+  assert.equal(retainedSave.sha256, lastProfileSave.sha256);
   observations.editedSourceRejectsOldBuild = true;
   observations.stalePreflight = { engineAcquisitionRequests: refusedRequests,
     previousDiagnosticRun: retained.receipt.runId, previousDiagnosticsUnchanged: true,
@@ -741,6 +958,7 @@ try {
   assert.deepEqual(errors, []); observations.result = 'PASS';
 } catch (error) {
   observations.result = 'FAIL'; observations.error = String(error); process.exitCode = 1;
+  console.error('Rebuilt-stage Chromium replay failed:', error?.stack ?? String(error));
 } finally {
   observations.pageErrors = errors;
   if (page && !page.isClosed()) {

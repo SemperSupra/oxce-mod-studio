@@ -40,6 +40,27 @@ async function fixture() {
   return { snapshot, build, pipelineReceipt, stagedFiles, engine, engineFiles,
     saveId: 'campaign-one', runId: 'run-one', mode: 'play', allowDiagnostic: true, wasmBinary };
 }
+async function profileFixture() {
+  const input = await fixture();
+  const profileProject = structuredClone(project);
+  profileProject.runtime.content.mappings.push({ from: 'user/mods/sf-profile-research', to: 'user/mods/sf-profile-research' });
+  profileProject.runtime.strategicProfiles = [
+    { id: 'baseline', overlayMod: null },
+    { id: 'research-subsurface', overlayMod: 'sf-profile-research' },
+    { id: 'orbital', overlayMod: 'sf-profile-orbital' },
+  ];
+  const descriptor = await file('modstudio.project.json', profileProject);
+  input.snapshot.files[0] = descriptor;
+  input.snapshot.treeSha256 = await fileTreeHash(input.snapshot.files);
+  input.build.source.treeSha256 = input.snapshot.treeSha256;
+  input.build.projectSha256 = descriptor.sha256;
+  input.stagedFiles.push(
+    await file('user/mods/sf-profile-research/metadata.yml', 'id: sf-profile-research'),
+    await file('user/mods/sf-profile-research/Ruleset/30-strategy.rul', 'events: []'),
+  );
+  input.build.contentTreeSha256 = await fileTreeHash(input.stagedFiles);
+  return input;
+}
 const hasCode = code => error => error.code === code;
 
 test('a staged artifact is bound to the exact source and generated content is retained', async () => {
@@ -50,6 +71,79 @@ test('a staged artifact is bound to the exact source and generated content is re
   assert.equal(prepared.receipt.nativeGameplay, 'NOT_QUALIFIED_BY_LAUNCHER');
   input.stagedFiles[0].bytes.fill(0);
   assert.equal(new TextDecoder().decode(prepared.files.find(f => f.path.endsWith('palette.dat')).bytes), 'authored');
+});
+
+test('strategic profile selection binds exactly one overlay and an isolated campaign namespace', async () => {
+  const baseline = await prepareRuntime(await profileFixture());
+  assert.equal(baseline.receipt.profileId, 'baseline');
+  assert.equal(baseline.receipt.profileOverlaySha256, null);
+  assert.equal(baseline.receipt.saveNamespace, 'fixture');
+  assert.doesNotMatch(new TextDecoder().decode(baseline.options), /sf-profile-(?:research|orbital)/);
+
+  const researchInput = await profileFixture();
+  const research = await prepareRuntime({ ...researchInput, profileId: 'research-subsurface' });
+  const options = new TextDecoder().decode(research.options);
+  assert.match(options, /- id: fixture\n    active: true/);
+  assert.match(options, /- id: sf-profile-research\n    active: true/);
+  assert.doesNotMatch(options, /sf-profile-orbital/);
+  assert.equal(research.receipt.profileId, 'research-subsurface');
+  assert.equal(research.receipt.saveNamespace, 'fixture.research-subsurface');
+  const overlay = research.files.filter(entry => entry.path.startsWith('user/mods/sf-profile-research/'));
+  assert.equal(research.receipt.profileOverlaySha256, await fileTreeHash(overlay));
+});
+
+test('strategic profiles reject an unknown selection and an incomplete selected overlay', async () => {
+  const unknown = await profileFixture();
+  await assert.rejects(prepareRuntime({ ...unknown, profileId: 'unlisted' }), hasCode('PROFILE'));
+
+  const missing = await profileFixture();
+  missing.stagedFiles = missing.stagedFiles.filter(entry => entry.path !== 'user/mods/sf-profile-research/metadata.yml');
+  missing.build.contentTreeSha256 = await fileTreeHash(missing.stagedFiles);
+  await assert.rejects(prepareRuntime({ ...missing, profileId: 'research-subsurface' }), hasCode('PROFILE'));
+});
+
+test('stored settings must activate the selected profile overlay only', async () => {
+  const input = await profileFixture();
+  const researchOptions = 'mods:\n  - id: fixture\n    active: true\n  - id: sf-profile-research\n    active: true\noptions:\n  soundVolume: 17\n';
+  input.preferencesFile = await file('options.cfg', researchOptions);
+  const prepared = await prepareRuntime({ ...input, profileId: 'research-subsurface' });
+  assert.deepEqual(prepared.options, input.preferencesFile.bytes);
+  assert.equal(prepared.receipt.profileId, 'research-subsurface');
+
+  const nativeOrder = await profileFixture();
+  nativeOrder.preferencesFile = await file('options.cfg',
+    'mods:\n  - active: true\n    id: fixture\n  - active: false\n    id: sf-profile-orbital\n' +
+    '  - active: true\n    id: sf-profile-research\noptions:\n  soundVolume: 17\n');
+  const nativeOrderPrepared = await prepareRuntime({ ...nativeOrder, profileId: 'research-subsurface' });
+  assert.deepEqual(nativeOrderPrepared.options, nativeOrder.preferencesFile.bytes);
+  assert.equal(nativeOrderPrepared.receipt.profileId, 'research-subsurface');
+
+  const mismatched = await profileFixture();
+  mismatched.preferencesFile = await file('options.cfg',
+    'mods:\n  - id: fixture\n    active: true\n  - id: sf-profile-orbital\n    active: true\noptions:\n  soundVolume: 17\n');
+  await assert.rejects(prepareRuntime({ ...mismatched, profileId: 'research-subsurface' }), hasCode('PROFILE'));
+
+  const extraActive = await profileFixture();
+  extraActive.preferencesFile = await file('options.cfg',
+    'mods:\n  - id: fixture\n    active: true\n  - id: sf-profile-research\n    active: true\n  - id: unrelated\n    active: true\noptions:\n');
+  await assert.rejects(prepareRuntime({ ...extraActive, profileId: 'research-subsurface' }), hasCode('PROFILE'));
+});
+
+test('resume requires a native save header whose master and overlay match the selected profile', async () => {
+  const input = await profileFixture();
+  const baselineSave = await file('baseline.asav', 'mods:\n  - fixture ver: 0.1.0\n---\nformat: 1\n');
+  const researchSave = await file('research.asav',
+    'mods:\n  - fixture ver: 0.1.0\n  - sf-profile-research ver: 0.1.0\n---\nformat: 1\n');
+  const resumeSelection = save => ({ path: save.path, sha256: save.sha256 });
+  const resumed = await prepareRuntime({ ...input, profileId: 'research-subsurface', saveFiles: [researchSave],
+    resumeSelection: resumeSelection(researchSave) });
+  assert.equal(resumed.receipt.profileId, 'research-subsurface');
+  assert.equal(resumed.args.at(-1), '-continue');
+  await assert.rejects(prepareRuntime({ ...input, profileId: 'research-subsurface', saveFiles: [baselineSave],
+    resumeSelection: resumeSelection(baselineSave) }), hasCode('SAVE'));
+  const malformed = await file('malformed.asav', 'name: no-mod-list\n---\nformat: 1\n');
+  await assert.rejects(prepareRuntime({ ...input, profileId: 'research-subsurface', saveFiles: [malformed],
+    resumeSelection: resumeSelection(malformed) }), hasCode('SAVE'));
 });
 
 test('unbuilt edits cannot launch an old generated artifact', async () => {
