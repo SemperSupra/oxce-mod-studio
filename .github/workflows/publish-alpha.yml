@@ -162,7 +162,7 @@ jobs:
             fi
             cp -- "${found[0]}" "$assets/$destination"
           }
-          copy_one "$incoming/visual-editors" 'visual-editors-web-0.1.0.vsix' 'Visual-Editors-0.1.0.vsix'
+          copy_one "$incoming/visual-editors" 'visual-editors-web-0.1.1.vsix' 'Visual-Editors-0.1.1.vsix'
           copy_one "$incoming/ruleset-web" 'ruleset-web.vsix' 'OXCE-Ruleset-Web-0.1.0.vsix'
           copy_one "$incoming/packer-windows" 'local-project-packer.exe' "oxce-local-project-packer-${RELEASE_TAG}-windows-x64.exe"
           copy_one "$incoming/packer-linux" 'local-project-packer' "oxce-local-project-packer-${RELEASE_TAG}-linux-x64"
@@ -190,7 +190,7 @@ jobs:
         with:
           artifact-root: ${{ runner.temp }}/release-assets
           subject-path: |
-            ${{ runner.temp }}/release-assets/Visual-Editors-0.1.0.vsix
+            ${{ runner.temp }}/release-assets/Visual-Editors-0.1.1.vsix
             ${{ runner.temp }}/release-assets/OXCE-Ruleset-Web-0.1.0.vsix
             ${{ runner.temp }}/release-assets/oxce-local-project-packer-${{ inputs.release_tag }}-windows-x64.exe
             ${{ runner.temp }}/release-assets/oxce-local-project-packer-${{ inputs.release_tag }}-linux-x64

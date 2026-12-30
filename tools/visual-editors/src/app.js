@@ -22,12 +22,13 @@ function edit(fn){try{if(history.edit(fn)){notifyChange();render();}}catch(e){st
 function undo(redo){if(redo?history.redo():history.undo()){notifyChange();render();}}
 function stop(){playing=false;clearTimeout(timer);}
 function render(){
-  const restoreCanvasFocus=document.activeElement?.id==='canvas';
+  const focused = root.contains(document.activeElement) ? document.activeElement : null;
+  const focusAction = focused?.dataset.action;
   clampUI();const d=p(),l=d.layout,m=d.map;
   if(tab==='Tiles'){keyboardX=Math.min(keyboardX,m.width-1);keyboardY=Math.min(keyboardY,m.height-1);}
   else{keyboardX=Math.min(keyboardX,d.width-1);keyboardY=Math.min(keyboardY,d.height-1);}
   const keyboardHelp=tab==='Interface'?'Use the arrow keys to move the selected element. Hold Shift to move 10 pixels.':tab==='Tiles'?'Use the arrow keys to choose a tile cell. Press Space or Enter to place the selected tile.':tab==='Audio'?'Use the Play and Stop buttons to preview audio.':tab==='Scene'?'Scene is a read-only preview. Edit tiles in the Tiles editor.':'Use the arrow keys to choose a pixel. Press Space or Enter to apply the selected tool.';
-  root.innerHTML='<h1>Visual Editors</h1><div class="toolbar">'+btn('new','New')+btn('open','Open project')+btn('import','Import asset')+btn('project','Export project')+btn('png','Export PNG')+btn('sheet','Export sheet')+btn('wav','Export WAV')+btn('layoutyaml','Export interface YAML')+btn('undo','Undo',history.past.length?'':'disabled')+btn('redo','Redo',history.future.length?'':'disabled')+'</div><nav aria-label="Editors">'+tabs.map(t=>btn('tab:'+t,t,'aria-pressed="'+(tab===t)+'"')).join('')+'</nav><div class="workspace"><section class="stage"><canvas id="canvas" tabindex="0" aria-label="'+esc(tab)+' preview" aria-describedby="canvas-help"></canvas><p class="visually-hidden" id="canvas-help">'+keyboardHelp+'</p></section><aside class="side" id="side"></aside></div><div id="status" role="status" aria-live="polite"></div>';
+  root.innerHTML='<h1>Visual Editors</h1><div class="toolbar">'+btn('new','New')+btn('open','Open project')+btn('import','Import asset')+btn('project','Export project')+btn('png','Export PNG')+btn('sheet','Export sheet')+btn('wav','Export WAV')+btn('layoutyaml','Export interface YAML')+btn('undo','Undo',history.past.length?'':'disabled')+btn('redo','Redo',history.future.length?'':'disabled')+'</div><nav aria-label="Editors">'+tabs.map(t=>btn('tab:'+t,t,'aria-pressed="'+(tab===t)+'"')).join('')+'</nav><div class="workspace"><section class="stage"><div class="canvas-frame"><canvas id="canvas" '+(['Audio','Scene'].includes(tab)?'role="img"':'tabindex="0"')+'  aria-label="'+esc(tab)+' preview" aria-describedby="canvas-help"></canvas><span id="cell-cursor" aria-hidden="true" hidden></span></div><p id="canvas-help">'+keyboardHelp+'</p></section><aside class="side" id="side"></aside></div><div id="status" role="status" aria-live="polite"></div>';
   const side=document.querySelector('#side');let html='';
   if(tab==='Palette'||tab==='Pixels'||tab==='Animation'){
     html='<fieldset><legend>Palette</legend><div class="swatches">'+d.palette.map((c,i)=>btn('swatch:'+i,'','class="swatch" aria-label="Color '+i+', '+hex(c)+'" aria-pressed="'+(i===index)+'" style="background:'+hex(c)+'"')).join('')+'</div><label>Color '+index+' <input id="color" type="color" value="'+hex(d.palette[index])+'"></label>'+number('alpha','Alpha',d.palette[index][3],0,255)+btn('addcolor','Add color',d.palette.length>=256?'disabled':'')+'</fieldset>';
@@ -46,7 +47,13 @@ function render(){
     const a=d.audio,dur=a.samples.length/a.channels/a.rate;
     html='<small>'+a.rate+' Hz · '+a.channels+' channel(s) · '+dur.toFixed(3)+' s</small>'+number('start','Trim start (ms)',0,0,Math.ceil(dur*1000))+number('end','Trim end (ms)',Math.ceil(dur*1000),0,Math.ceil(dur*1000))+btn('trim','Trim')+number('gain','Gain (dB)',0,-24,24)+btn('applygain','Apply gain')+btn('playaudio','Play')+btn('stopaudio','Stop');
   }
-  side.innerHTML=html;draw();if(restoreCanvasFocus)canvas().focus({preventScroll:true});
+  side.innerHTML=html;
+  draw();
+  const nextFocus = focusAction
+    ? root.querySelector('[data-action="' + CSS.escape(focusAction) + '"]:enabled')
+    : focused?.id && document.getElementById(focused.id);
+  if (nextFocus) nextFocus.focus({preventScroll: true});
+  else if (focused) root.querySelector('[data-action="tab:' + tab + '"]').focus({preventScroll: true});
 }
 function canvas(){return document.querySelector('#canvas');}
 function setup(w,h,scale){const c=canvas();c.width=w;c.height=h;c.style.width=Math.round(w*scale)+'px';c.style.height='auto';return c.getContext('2d');}
@@ -70,26 +77,37 @@ function draw(){
     view={w,h,tw,th};
   }else{
     const ctx=setup(600,180,1),a=d.audio;ctx.fillStyle='#202838';ctx.fillRect(0,0,600,180);ctx.strokeStyle='#78bbef';ctx.beginPath();const count=a.samples.length/a.channels;
-    for(let x=0;x<600;x++){let peak=0;const start=Math.floor(x*count/600),end=Math.max(start+1,Math.floor((x+1)*count/600));for(let i=start;i<end&&i<count;i++)peak=Math.max(peak,Math.abs(a.samples[i*a.channels]));const v=peak/32768*85;ctx.moveTo(x,90-v);ctx.lineTo(x,90+v);}ctx.stroke();view={};
+    for(let x=0;x<600;x++){let peak=0;const start=Math.floor(x*count/600),end=Math.max(start+1,Math.floor((x+1)*count/600));for(let i=start;i<end&&i<count;i++)for(let ch=0;ch<a.channels;ch++)peak=Math.max(peak,Math.abs(a.samples[i*a.channels+ch]));const v=peak/32768*85;ctx.moveTo(x,90-v);ctx.lineTo(x,90+v);}ctx.stroke();view={};
   }
-  if(document.activeElement===c&&['Palette','Pixels','Animation','Tiles'].includes(tab)){
-    const tw=tab==='Tiles'?d.map.tileWidth:1,th=tab==='Tiles'?d.map.tileHeight:1,x=keyboardX*tw,y=keyboardY*th;
-    const ctx=c.getContext('2d');ctx.save();ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.strokeRect(x+.5,y+.5,tw-1,th-1);ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.strokeRect(x+1.5,y+1.5,Math.max(0,tw-3),Math.max(0,th-3));ctx.restore();
-  }
+  updateCellCursor();
+}
+function updateCellCursor(){
+  const cursor=document.getElementById('cell-cursor');
+  const onGrid=['Palette','Pixels','Animation','Tiles'].includes(tab);
+  cursor.hidden=!onGrid || !canvas().matches(':focus-visible');
+  if(cursor.hidden)return;
+  const grid=tab==='Tiles'?p().map:p();
+  cursor.style.left=(100*keyboardX/grid.width)+'%';
+  cursor.style.top=(100*keyboardY/grid.height)+'%';
+  cursor.style.width=(100/grid.width)+'%';
+  cursor.style.height=(100/grid.height)+'%';
 }
 function keyboardEdit(e){
   if(e.target!==canvas()||tab==='Audio'||tab==='Scene')return;
   const dx=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0,dy=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;
   if(dx||dy){
     e.preventDefault();
-    if(tab==='Interface'&&p().layout.elements.length){
+    if(tab==='Interface'){
+      if(!p().layout.elements.length){status('Add an element to move it.');return;}
       const step=e.shiftKey?10:1;
       edit(d=>{const el=d.layout.elements[element];el.x=Math.max(0,Math.min(d.layout.width-el.width,el.x+dx*step));el.y=Math.max(0,Math.min(d.layout.height-el.height,el.y+step*dy));});
-      status('Moved '+p().layout.elements[element]?.id+' to '+(p().layout.elements[element]?.x+1)+', '+(p().layout.elements[element]?.y+1)+'.');
+      const moved=p().layout.elements[element];
+      status('Moved '+moved.id+' to '+moved.x+', '+moved.y+'.');
     }else{
       const maxX=tab==='Tiles'?Math.max(0,p().map.width-1):view.w-1;
       const maxY=tab==='Tiles'?Math.max(0,p().map.height-1):view.h-1;
       keyboardX=Math.max(0,Math.min(maxX,keyboardX+dx));keyboardY=Math.max(0,Math.min(maxY,keyboardY+dy));
+      updateCellCursor();
       status(tab==='Tiles'?'Tile cell '+(keyboardX+1)+', '+(keyboardY+1)+'.':'Pixel '+(keyboardX+1)+', '+(keyboardY+1)+'.');
     }
     return;
@@ -105,7 +123,8 @@ function keyboardEdit(e){
   status(tab==='Tiles'?'Placed tile at '+(keyboardX+1)+', '+(keyboardY+1)+'.':'Applied '+tool+' at '+(keyboardX+1)+', '+(keyboardY+1)+'.');
 }
 root.addEventListener('keydown',keyboardEdit);
-root.addEventListener('focusin',e=>{if(e.target===canvas())draw();});
+root.addEventListener('focusin',e=>{if(e.target===canvas())updateCellCursor();});
+root.addEventListener('focusout',e=>{if(e.target===canvas())document.getElementById('cell-cursor').hidden=true;});
 function coords(e){const r=canvas().getBoundingClientRect();return [Math.max(0,Math.min(view.w-1,Math.floor((e.clientX-r.left)*view.w/r.width))),Math.max(0,Math.min(view.h-1,Math.floor((e.clientY-r.top)*view.h/r.height)))];}
 function paint(d,x,y){const a=d.frames[frame].layers[layer].pixels,k=y*d.width+x;if(tool==='pick'){index=Math.max(0,composite(d,frame)[k]);return;}if(tool==='fill'){const old=a[k],v=index;if(old===v)return;const stack=[k];a[k]=v;while(stack.length){const q=stack.pop(),qx=q%d.width;for(const n of [qx?q-1:-1,qx<d.width-1?q+1:-1,q-d.width,q+d.width])if(n>=0&&n<a.length&&a[n]===old){a[n]=v;stack.push(n);}}}else a[k]=tool==='erase'?-1:index;}
 root.addEventListener('pointerdown',e=>{
@@ -171,20 +190,25 @@ function pick(project){
   const input=document.createElement('input');input.type='file';input.accept=project?'.json':'.png,.wav,.yml,.yaml,.rul';
   input.onchange=async()=>{const f=input.files[0];if(!f)return;if(f.size>16*1024*1024){status('File exceeds 16 MiB');return;}await importBytes(f.name,new Uint8Array(await f.arrayBuffer()),project);};input.click();
 }
-let audioContext,source;
-function stopAudio(){if(source){try{source.stop();}catch{}source=null;}}
+let audioContext,source,playbackGeneration=0;
+function stopAudio(){playbackGeneration++;if(source){try{source.stop();}catch{}source=null;}}
 async function playAudio(){
   stopAudio();const a=p().audio;if(!a.samples.length){status('Import a WAV first');return;}
+  const generation=playbackGeneration;
   audioContext??=new AudioContext();await audioContext.resume();
+  if(generation!==playbackGeneration)return;
   const b=audioContext.createBuffer(a.channels,a.samples.length/a.channels,a.rate);
   for(let ch=0;ch<a.channels;ch++){const dst=b.getChannelData(ch);for(let i=0;i<dst.length;i++)dst[i]=a.samples[i*a.channels+ch]/32768;}
-  source=audioContext.createBufferSource();source.buffer=b;source.connect(audioContext.destination);source.start();source.onended=()=>{source=null;};
+  const next=audioContext.createBufferSource();
+  next.buffer=b;next.connect(audioContext.destination);
+  next.onended=()=>{next.disconnect();if(source===next)source=null;};
+  source=next;next.start();
 }
 function animate(){if(!playing)return;frame=(frame+1)%p().frames.length;render();timer=setTimeout(animate,p().frames[frame].duration);}
 root.addEventListener('click',async e=>{
   const action=e.target.closest('button[data-action]')?.dataset.action;if(!action)return;
   try{
-    if(action.startsWith('tab:')){stop();tab=action.slice(4);render();return;}
+    if(action.startsWith('tab:')){stop();stopAudio();tab=action.slice(4);render();return;}
     if(action.startsWith('swatch:')){index=Number(action.slice(7));render();return;}
     if(action==='new'){edit(d=>{for(const k of Object.keys(d))delete d[k];Object.assign(d,createProject());});frame=layer=mapLayer=element=0;render();}
     else if(action==='open'||action==='import')pick(action==='open');
@@ -209,7 +233,12 @@ root.addEventListener('click',async e=>{
       const m=d.map,w=num('mw'),h=num('mh');if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>128||h>128)throw Error('Invalid map dimensions');
       for(const l of m.layers){const next=Array(w*h).fill(-1);for(let y=0;y<Math.min(h,m.height);y++)for(let x=0;x<Math.min(w,m.width);x++)next[y*w+x]=l.tiles[y*m.width+x];l.tiles=next;}m.width=w;m.height=h;
     });
-    else if(action==='trim')edit(d=>{const a=d.audio,s=Math.floor(num('start')*a.rate/1000),end=Math.ceil(num('end')*a.rate/1000);if(s<0||end<s||end>a.samples.length/a.channels)throw Error('Invalid trim range');a.samples=a.samples.slice(s*a.channels,end*a.channels);});
+    else if(action==='trim')edit(d=>{const audio=d.audio,frames=audio.samples.length/audio.channels;
+      const start=num('start'),end=num('end');
+      if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<start||end>Math.ceil(1000*frames/audio.rate))throw Error('Invalid trim range');
+      const first=Math.min(frames,Math.floor(start*audio.rate/1000));
+      const last=Math.min(frames,Math.ceil(end*audio.rate/1000));
+      audio.samples=audio.samples.slice(first*audio.channels,last*audio.channels);});
     else if(action==='applygain')edit(d=>{const gain=num('gain');if(!Number.isFinite(gain)||gain< -24||gain>24)throw Error('Invalid gain');const k=10**(gain/20);d.audio.samples=d.audio.samples.map(v=>Math.max(-32768,Math.min(32767,Math.round(v*k))));});
     else if(action==='playaudio')await playAudio();
     else if(action==='stopaudio')stopAudio();

@@ -20,36 +20,26 @@ Updated: 2026-12-30
 
 The Apple macOS HIG pass found no native AppKit, Swift, or Xcode product in this repository. Visual Editors runs inside VS Code or a browser, so its primary desktop shell guidance is VS Code UX. The touch target correction follows Apple’s current macOS guidance for touch input; it is in the editor shell, outside the OXCE engine. If a separate native Mac shell is intended, its source is not present in this checkout.
 
-## Evidence and current state
+## What changed after the first qualification run
 
-- Runtime-host unit suite: 139/139 passed before the latest Visual Editors changes.
-- Visual Editors unit suite: 4/4 passed after the keyboard work. The local browser smoke remains unrun because the isolated browser backend is unavailable.
-- Visual Editors bundle build passed; minified `dist/web/app.js` is 74,717 bytes and passes `node --check`.
-- Preview promotion contracts: 4/4 passed.
-- JavaScript syntax and diff checks passed for the workshop changes.
-- Windows-local Pages boundary probe could not create a symlink (WinError 1314). Its security assertion remains intact for Linux CI.
-- GitHub Actions for PR #219 remain queued or pending with no runner evidence. Treat them as `NOT_EXECUTED_RESOURCE_GATE`, not as passed. Earlier queued PR runs from superseded commits were canceled to keep the queue focused on the branch tip.
-- Local VSIX packaging could not be completed after a cancelled dependency install left `node_modules` incomplete (`binaryextensions/index.js` missing). The clean-install packaging check remains open for CI; no dependency or source workaround was added.
-- Action status is volatile. Refresh it with `gh pr checks 219 --repo SemperSupra/oxce-mod-studio`; don’t carry a prior run ID forward as current evidence.
-- No isolated browser or desktop MCP backend is available in this session. Host GUI use is prohibited by workspace instructions.
-- Game audio’s technical browser capture requires the source-build replay. Human listening is still `NOT_RUN`.
+The first run on commit `164bdb6` passed the portable browser checks and the Windows and macOS editor checks. Linux found that Codespaces would install an older Visual Editors bundle. The game workflow also caught a change to its pinned replay input before gameplay began. Both failures are visible in [VSIX qualification](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52804858380) and [the source build](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52804858476).
 
-## Product gates still open
+Visual Editors 0.1.1 now has its own checked-in VSIX, installer digest, and release asset name. The editor keeps focus through redraws, shows the active keyboard cell, and displays peaks from both audio channels. Trimming to the displayed end of a clip preserves the last sample. Switching tabs stops active and pending playback. Tests cover a right-channel impulse and compare the exported trim sample for sample.
 
-1. PR #219: run Node tests, package checks, Chromium, Firefox, and WebKit browser replay. The Visual Editors workflow now invokes `npm run test:standalone` on each OS runner so coarse-pointer targets and pressed states are exercised, not just built.
-2. Synchronized product build: qualify both VSIX packages and the local project packer on Ubuntu, Windows, and macOS runners.
-3. Game: exact-source stock and ModLab engine replay, save/resume checks, captured audio integrity, then human listening and gameplay feedback.
-4. Desktop: Windows Application Foundry acceptance and macOS/Windows package launch checks. This repository has no native Mac UI target; the macOS artifact is the VS Code extension and packer.
-5. Accessibility: keyboard and screen-reader acceptance remains human/unverified even where automated semantics pass.
+The compiled game replay still starts from the original pinned input blob. The staged harness imports a separate short-viewport check. The Workshop now immediately invalidates obsolete save slots when the strategic posture changes. The macOS cold-resume failure on the previous main build needs a successful replay on the corrected candidate. [Earlier macOS run](https://github.com/SemperSupra/oxce-mod-studio/actions/runs/52791769748)
 
-Draft PRs #209–#212 are older snapshots and must not be merged wholesale. Their diffs are stale against current `main` and would remove current runtime/profile work. Port only reviewed hunks onto a fresh base.
+## Reproduce the qualification
 
-## Resume procedure
+1. Check out the tip of PR 219. In `tools/visual-editors`, run `npm ci`, `npm test`, `npm run package` and `npm run verify:workspace`. The workspace check rebuilds the bundle and verifies every packaged payload file, the installer digest, reinstall behavior and corrupt-package rejection. Run `npm run package` again before `npm run test:web -- --ui` because workspace verification rebuilds the dist directory. Run `npm run test:standalone` for keyboard, audio and offline checks.
+2. Run `python3 rdte/pages-preview/test-transform.py` before compiling either engine. This checks preservation of the historical replay and rejects altered inputs. For full gameplay results, inspect the Linux and macOS replay artifacts in the source-build workflow.
+3. Refresh current checks with `gh pr checks 219 --repo SemperSupra/oxce-mod-studio`. Match the commit before attributing results. Local evidence for this correction includes 127 runtime tests, four editor tests, all three installer tests, four promotion tests, and the replay transformation checks. The installer and the fresh build matched VSIX SHA-256 `6ff67f5210aa9e086d945202452c6c16fbe256e33bb1e1d0f8271f787db62b31`.
 
-1. Refresh `gh pr checks 219 --repo SemperSupra/oxce-mod-studio` and the run list. If still queued, leave the state unverified and continue permitted local/static checks; do not weaken the Linux symlink test or use the host browser/desktop.
-2. Run the Visual Editors instructions in `tools/visual-editors/AGENTS.md` when dependency installation is available: `npm ci`, `npm test`, `npm run package`, `npm run test:standalone`, and `npm run test:web -- --ui` from `tools/visual-editors`.
-3. Fix failures on the candidate branch, rerun the affected checks, and append their run IDs and outcomes here.
-4. Keep release publication and promotion separate from QA. Do not mark the synchronized alpha ready until cross-platform packaging, browser replay, game, desktop, and human acceptance gates have evidence.
+## Remaining acceptance
+
+- Automated qualification covers standalone browsers, the VS Code webview and cross-platform packages. Use the source-build artifacts for exact-engine saves, continuation, and technical audio capture.
+- Native Windows desktop distribution uses Windows Application Foundry. A Windows Sandbox reviewer must launch the actual product and exercise the published entry point. The macOS product in this checkout is the extension and project packer.
+- Record a tester's screen-reader, listening and gameplay observations against the actual candidate. A browser screenshot or a valid WAV file alone cannot establish those outcomes.
+- The current public release is `v0.1.0-alpha.1`. Build the next synchronized alpha from one accepted revision. Older draft PRs 209–212 contain obsolete snapshots. Compare individual requested changes before porting them.
 
 ## Design references
 

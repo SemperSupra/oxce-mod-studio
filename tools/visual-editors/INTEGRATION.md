@@ -1,7 +1,7 @@
 # OXCE workspace integration
 
 The source lives here as an independent visual-editing package. The qualified
-web VSIX is checked in at .vscode/extensions/visual-editors-web-0.1.0.vsix.
+web VSIX is checked in at .vscode/extensions/visual-editors-web-0.1.1.vsix.
 The Codespaces post-attach script verifies its SHA-256 before installing it.
 A matching installed version is reused on reattach. Open a *.visual.json file
 with Visual Editors or run Visual Editors: New Project.

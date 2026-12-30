@@ -286,17 +286,24 @@ $('save-id').addEventListener('input', () => {
 $('save-id').addEventListener('change', refreshSavedGames);
 $('strategic-profile').addEventListener('change', async () => {
   const requested = selectedProfile();
-  // Keep the progressive disclosure in step with the user's current selection
-  // while the save namespace lookup runs. If this campaign is already locked,
-  // the existing branch below restores and explains its authoritative profile.
+  // The slot and campaign list belong to the old posture until lookup finishes.
+  const generation = ++saveListGeneration;
+  saveEntries = [];
+  $('saved-slot').replaceChildren();
+  $('saved-campaign').replaceChildren();
+  controls();
   showStrategicProfile();
   try {
     const locked = await startedProfileForCampaign(campaign());
+    if (generation !== saveListGeneration) return;
     if (locked && locked.id !== requested) {
       $('strategic-profile').value = locked.id;
       status(`This campaign is already saved with “${locked.name}”. Its strategic profile is locked.`);
     }
-  } catch (error) { showError(error); }
+  } catch (error) {
+    if (generation !== saveListGeneration) return;
+    showError(error);
+  }
   showStrategicProfile();
   refreshSavedGames();
 });

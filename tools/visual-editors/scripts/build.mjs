@@ -14,4 +14,4 @@ for(const f of ['index.html','app.js','style.css','standalone.js','manifest.webm
 const revision=hash.digest('hex').slice(0,16);
 const sw=await readFile('dist/web/sw.js','utf8');
 await writeFile('dist/web/sw.js',sw.replace('visual-editors-v1','visual-editors-'+revision));
-await writeFile('dist/build-info.json',JSON.stringify({version:'0.1.0',schema:'visual-editors/v1'},null,2)+'\n');
+await writeFile('dist/build-info.json',JSON.stringify({version:'0.1.1',schema:'visual-editors/v1'},null,2)+'\n');

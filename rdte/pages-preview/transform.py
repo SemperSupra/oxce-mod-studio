@@ -17,6 +17,8 @@ def one(a,b):
     assert s.count(a)==1,a
     s=s.replace(a,b)
 one("import { chromium, expect }", "import { chromium, firefox, webkit, expect }")
+one("import { installAudioCapture", "import { checkShortViewport } from './short-viewport.mjs';\nimport { installAudioCapture")
+one("observations.viewportFit = measurements;", "observations.viewportFit = measurements;\n    observations.keyboardViewport = await checkShortViewport(page);")
 one("const server = createServer", """const prefix=process.env.PWA_PATH_PREFIX??'/';
 assert.ok(['/', '/oxce-mod-studio/preview/'].includes(prefix), `unsupported PWA_PATH_PREFIX: ${JSON.stringify(prefix)}`);
 const browserName=process.env.PWA_BROWSER??'chromium';

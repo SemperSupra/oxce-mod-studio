@@ -17,7 +17,7 @@ function fixture() {
   fs.mkdirSync(path.join(dir, '.vscode/extensions'), { recursive: true });
   const vsix = '.vscode/extensions/oxce-ruleset-web-0.1.0.vsix';
   fs.copyFileSync(path.join(root, vsix), path.join(dir, vsix));
-  const visual = '.vscode/extensions/visual-editors-web-0.1.0.vsix';
+  const visual = '.vscode/extensions/visual-editors-web-0.1.1.vsix';
   fs.copyFileSync(path.join(root, visual), path.join(dir, visual));
   const studio = path.join(dir, 'fixture-studio.vsix');
   fs.writeFileSync(studio, 'synthetic studio fixture');
@@ -43,7 +43,7 @@ if [ "$1" = "--install-extension" ]; then
     redhat.vscode-yaml) id=redhat.vscode-yaml@1.24.0 ;;
     */oxce-ruleset-web-0.1.0.vsix) id=sempersupra.oxce-ruleset-web@0.1.0 ;;
     */studio.vsix) id=sempersupra.oxce-mod-studio@0.0.1 ;;
-    */visual-editors-web-0.1.0.vsix) id=sempersupra.visual-editors-web@0.1.0 ;;
+    */visual-editors-web-0.1.1.vsix) id=sempersupra.visual-editors-web@0.1.1 ;;
     *) exit 3 ;;
   esac
   printf '%s\\n' "$id" >> "$TEST_DIR/installed"
@@ -67,7 +67,7 @@ test('installs YAML, Ruleset Web, Studio and Visual Editors in order', () => {
   try {
     const r = f.run();
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(f.installed(), ['redhat.vscode-yaml@1.24.0', 'sempersupra.oxce-ruleset-web@0.1.0', 'sempersupra.oxce-mod-studio@0.0.1', 'sempersupra.visual-editors-web@0.1.0']);
+    assert.deepEqual(f.installed(), ['redhat.vscode-yaml@1.24.0', 'sempersupra.oxce-ruleset-web@0.1.0', 'sempersupra.oxce-mod-studio@0.0.1', 'sempersupra.visual-editors-web@0.1.1']);
   } finally { f.close(); }
 });
 

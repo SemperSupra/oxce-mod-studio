@@ -20,13 +20,15 @@ until explicitly exported. It does not upload documents or cache them offline.
 
     npm run package
 
-The VSIX is written to dist/visual-editors-web-0.1.0.vsix. Install it through a
+The VSIX is written to dist/visual-editors-web-0.1.1.vsix. Install it through a
 compatible VS Code extension host's normal installation mechanism. Open a
 *.visual.json project using Visual Editors, or run Visual Editors: New Project.
 Import assets from the toolbar. Changes to a project go through the VS Code
 text document and use its save lifecycle. Export writes a separately selected
 file. github.dev installation availability depends on the extension distribution
 and host policy. No automatic installation is configured.
+
+On the pixel or tile canvas, use the arrow keys to select a cell. Press Space or Enter to apply the selected tool. In Interface, arrow keys move the selected element. Hold Shift to move ten pixels.
 
 ## Editors
 

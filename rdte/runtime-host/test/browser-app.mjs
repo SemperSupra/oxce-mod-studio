@@ -63,7 +63,7 @@ async function prepare(engine = 'stock') {
     const original = page.viewportSize();
     const measurements = [];
     // Rotate the rendered browser viewport, not the native framebuffer.
-    for (const viewport of [{ width:390, height:844 }, { width:844, height:390 }, { width:320, height:240 }, original]) {
+    for (const viewport of [{ width:390, height:844 }, { width:844, height:390 }, original]) {
       await page.setViewportSize(viewport);
       await expect.poll(async () => page.locator('#canvas').evaluate(canvas => {
         const rect = canvas.getBoundingClientRect();
@@ -80,18 +80,6 @@ async function prepare(engine = 'stock') {
       await expect(page.locator('#session-end')).toBeHidden();
     }
     observations.viewportFit = measurements;
-    await page.setViewportSize({ width:390, height:844 });
-    await expect.poll(() => page.locator('#game-stage').evaluate(stage => getComputedStyle(stage).getPropertyValue('--game-visible-height').trim())).toBe('844px');
-    await page.locator('#game-stage').evaluate(stage => stage.style.setProperty('--game-visible-height', '180px'));
-    const keyboardFit = await page.locator('#canvas').evaluate(canvas => ({
-      width: canvas.getBoundingClientRect().width, height: canvas.getBoundingClientRect().height,
-      aspect: canvas.getBoundingClientRect().width / canvas.getBoundingClientRect().height,
-      intrinsicAspect: canvas.width / canvas.height
-    }));
-    assert.ok(keyboardFit.height <= 180, 'game canvas should fit above an on-screen keyboard');
-    assert.ok(Math.abs(keyboardFit.aspect - keyboardFit.intrinsicAspect) < 0.03);
-    observations.keyboardViewport = keyboardFit;
-    await page.locator('#game-stage').evaluate(stage => stage.style.removeProperty('--game-visible-height'));
   }
 }
 async function exportedSave(name) {
