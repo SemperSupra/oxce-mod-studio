@@ -166,3 +166,7 @@ body[data-game-active="true"] .monitor-scanlines{display:none}
 @media(pointer:coarse){main{padding-inline:4px}.runtime-panel{padding:0;border:0;background:transparent}.runtime-panel>.monitor{margin-inline:8px}.monitor{padding:4px 4px 8px;border-radius:8px;box-shadow:none}.monitor-badge{display:none}.monitor-screen{border-radius:4px}}
 
 @media (pointer:coarse){.toast-close,.toast-view-log{min-height:44px;min-width:44px}}
+
+/* OXCE paints its pointer into the framebuffer. SDL's inline transparent PNG
+   would otherwise request a second cursor that the workshop's image policy blocks. */
+#game-stage #canvas { cursor: none !important; }

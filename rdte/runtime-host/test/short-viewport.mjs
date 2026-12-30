@@ -14,6 +14,7 @@ export async function checkShortViewport(page) {
     assert.ok(Math.abs(fit.width / fit.height - fit.aspect) < 0.03);
     return fit;
   }
+  await expect(canvas).toHaveCSS('cursor', 'none');
   try {
     await page.setViewportSize({ width: 320, height: 240 });
     await expect.poll(() => stage.evaluate(el => el.style.getPropertyValue('--game-visible-height'))).toBe('240px');

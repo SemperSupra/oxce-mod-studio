@@ -21,5 +21,10 @@
   },
   "dependencies": {
     "js-yaml": "4.3.3"
+  },
+  "allowScripts": {
+    "@playwright/browser-chromium@1.66.1": true,
+    "@vscode/vsce-sign@2.1.1": true,
+    "esbuild@0.25.9": true
   }
 }
