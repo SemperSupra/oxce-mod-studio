@@ -788,6 +788,7 @@ try {
     await prepare();
     await expect(page.locator('#status')).toHaveText('Game running. Use the game’s Save menu or F5 to save your progress.', { timeout: 60000 });
     await clickNative(220, 200); await clickNative(320, 82); await clickNative(238, 344); await clickNative(320, 205);
+    await page.waitForTimeout(2500); // settle the native base-name dialog before forwarding text keys
     await page.locator('#text-keyboard-toggle').click();
     await page.locator('#game-text').fill('Profile Base');
     await page.getByRole('button', { name: 'Send and Enter' }).click();
