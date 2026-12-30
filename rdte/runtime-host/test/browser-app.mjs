@@ -396,17 +396,23 @@ try {
     try { return JSON.parse(await readFile(await received.path(), 'utf8')); }
     finally { await received.delete(); }
   };
-  const nativeF5 = async (id, { continuing = false } = {}) => {
+  const nativeF5 = async (id, { continuing = false, expectedPriorSHA256 = null } = {}) => {
     // No repeated input: the actual native save routine drains the SDL queue.
     // Both branches settle on the actual native load/base naming flow, then
     // issue exactly one F5 and wait on passive, durable-store observations.
-    assert.ok(!(await savedRows(id)).some(row => row.name === quickSlot));
+    const before = await savedRows(id);
+    if (expectedPriorSHA256) {
+      assert.deepEqual(before.filter(row => row.name === quickSlot).map(row => row.sha256), [expectedPriorSHA256]);
+    } else assert.ok(!before.some(row => row.name === quickSlot));
     if (continuing) await expect(page.locator('#log')).toContainText('Loading last saved game', { timeout: 60000 });
     await page.waitForTimeout(2500);
     await expect(page.locator('#save-status')).toHaveText('');
     await page.locator('#canvas').focus(); await page.keyboard.press('F5');
     await expect(page.locator('#save-status')).toContainText('Saved in this browser', { timeout: 20000 });
-    await expect.poll(async () => (await savedRows(id)).some(row => row.name === quickSlot), { timeout: 20000 }).toBe(true);
+    await expect.poll(async () => {
+      const row = (await savedRows(id)).find(row => row.name === quickSlot);
+      return Boolean(row && (!expectedPriorSHA256 || row.sha256 !== expectedPriorSHA256));
+    }, { timeout: 20000 }).toBe(true);
     const rows = await savedRows(id, quickSlot); verifyRows(rows);
     const row = rows.find(row => row.name === quickSlot);
     return { sha256: row.sha256, bytes: Buffer.from(row.bytes), game: campaign(Buffer.from(row.bytes)) };
@@ -884,7 +890,7 @@ try {
     await expect(page.locator('#log')).toContainText('OpenXcom started successfully!', { timeout: 60000 });
     await expect(page.locator('#log')).toContainText('Loading last saved game', { timeout: 60000 });
     await expect(page.locator('#status')).toHaveText('Game running. Use the game’s Save menu or F5 to save your progress.', { timeout: 60000 });
-    const reloaded = await nativeF5(continuationId, { continuing: true });
+    const reloaded = await nativeF5(continuationId, { continuing: true, expectedPriorSHA256: saved.sha256 });
     await writeFile(`${evidence}/profile-${spec.id}-cold-reload.asav`, reloaded.bytes);
     assert.notEqual(reloaded.sha256, saved.sha256, `${spec.id} cold reload must create a new native save`);
     assert.equal(reloaded.game.bases[0].soldiers.length, spec.soldiers);
