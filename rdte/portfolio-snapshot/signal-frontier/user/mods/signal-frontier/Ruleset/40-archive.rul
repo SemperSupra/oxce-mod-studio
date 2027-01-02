@@ -1,0 +1,30 @@
+ufopaedia:
+  - id: STR_SF_ARCHIVE_CAIRN
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC01.SCR
+    text_width: 151
+    listOrder: 10
+    text: STR_SF_ARCHIVE_CAIRN_TEXT
+  - id: STR_SF_ARCHIVE_SERVICE
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC02.SCR
+    text_width: 151
+    listOrder: 20
+    text: STR_SF_ARCHIVE_SERVICE_TEXT
+  - id: STR_SF_ARCHIVE_INSTRUMENT
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC03.SCR
+    text_width: 151
+    listOrder: 30
+    text: STR_SF_ARCHIVE_INSTRUMENT_TEXT
+  - id: STR_SF_ARCHIVE_RELAY
+    type_id: 7
+    section: STR_SF_ARCHIVE_GUIDE
+    image_id: SFARC04.SCR
+    text_width: 151
+    listOrder: 40
+    text: STR_SF_ARCHIVE_RELAY_TEXT
+    requires: [STR_SF_RELAY_RESEARCH]

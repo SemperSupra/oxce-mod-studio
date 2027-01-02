@@ -1,0 +1,5 @@
+# Public OXCE portfolio diagnostic snapshot
+
+This is a bounded diagnostic source extraction, not a released game or engine. The public upstream source is pinned to OXCE 8.6.5 (668880bb756852f0734cfe92e438e400080a2f4d). The ModLab overlay contains six reviewed engine/build files. The Signal Frontier directory contains original game definitions and the minimum existing generators and package tools. Public Go module naming is normalized. No original commercial game files, private repository history, private configuration, credentials or validation corpora are required.
+
+The workflow builds stock and modified engine variants and stages the game independently on public hosted Ubuntu runners. It retains public corresponding source, binary hashes, build dependency receipts, game package hashes, and isolated stock/ModLab startup evidence. The strict mission-source gate is preserved: incomplete mission source must remain incomplete. A startup marker, source ZIP, or successful compile is not tactical gameplay or release qualification. No merge, tag, or release publication is performed.

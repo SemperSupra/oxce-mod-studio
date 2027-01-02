@@ -1,0 +1,20 @@
+# Original strategic Signal Service craft and inert signal patrol schedule.
+# A tactical battlescapeTerrainData, terrain, mapScript and deployment binding
+# is deliberately NOT authored here: mission source integration remains incomplete.
+crafts:
+  - type: STR_SF_RESPONDER
+    sprite: 0
+    fuelMax: 800
+    damageMax: 100
+    speedMax: 950
+    accel: 2
+    soldiers: 4
+    maxUnitsLimit: 4
+    allowLanding: true
+    refuelRate: 40
+    costBuy: 1000
+alienMissions:
+  - type: STR_SF_SIGNAL_PATROL
+    points: 1
+    objective: 0
+    waves: []
