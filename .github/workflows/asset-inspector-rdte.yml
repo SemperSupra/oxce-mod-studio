@@ -1,0 +1,96 @@
+name: Asset inspector source and actual browser RDTE
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/asset-inspector-rdte.yml"
+      - "rdte/asset-inspector/**"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: asset-inspector-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  source:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: 6632967e08f87e1d9a10c59278a2eb6791fa202a
+          path: .out/asset-baseline
+      - name: Preserve exact baseline RED and independent positive control
+        run: |
+          mkdir -p .out/asset-source
+          set +e
+          ASSET_INSPECTOR_CORE="$PWD/.out/asset-baseline/rdte/asset-inspector/core.mjs" node --test --test-name-pattern=R2 rdte/asset-inspector/test.mjs > .out/asset-source/baseline-red.txt 2>&1
+          rc=$?
+          set -e
+          cat .out/asset-source/baseline-red.txt
+          test "$rc" -eq 1
+          grep -qx '# fail 5' .out/asset-source/baseline-red.txt
+          grep -qx '# pass 0' .out/asset-source/baseline-red.txt
+      - name: Test shared inspection contract
+        run: |
+          set -o pipefail
+          mkdir -p .out/asset-source
+          node --version | tee .out/asset-source/node-version.txt
+          node --test rdte/asset-inspector/test.mjs | tee .out/asset-source/node-tests.txt
+          node rdte/asset-inspector/cli.mjs capabilities > .out/asset-source/capabilities.json
+          sha256sum rdte/asset-inspector/* > .out/asset-source/source-sha256.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: asset-inspector-source-${{ github.run_id }}
+          path: .out/asset-source/
+          retention-days: 30
+  browser:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: sf-source-stage
+          run-id: 46785086421
+          github-token: ${{ github.token }}
+          path: .out/public-game
+      - name: Verify and extract original-only game fixture
+        run: |
+          mkdir -p .out/asset-browser .out/fixture
+          python3 - <<'PY'
+          import hashlib, pathlib, stat, zipfile
+          p=pathlib.Path('.out/public-game/signal-frontier-source.zip')
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='27bca952e7f493d8672c98dcb6a2eccbbd3ed4c3dbf80d38786e78ebbfec75d9'
+          with zipfile.ZipFile(p) as z:
+              assert len(z.infolist())==95 and len(set(z.namelist()))==95 and z.testzip() is None
+              for m in z.infolist():
+                  name=pathlib.PurePosixPath(m.filename)
+                  assert not name.is_absolute() and '..' not in name.parts and not stat.S_ISLNK(m.external_attr>>16)
+                  assert m.filename.startswith(('data/SF_ORIGINAL/','user/mods/signal-frontier/'))
+              z.extractall('.out/fixture')
+          PY
+      - name: Acquire pinned browser test adapter
+        run: |
+          set -o pipefail
+          python3 -m pip install --user --disable-pip-version-check playwright==1.51.0 2>&1 | tee .out/asset-browser/install.log
+          python3 -m pip freeze > .out/asset-browser/dependencies.txt
+          (google-chrome --version || chromium --version) | tee .out/asset-browser/browser-version.txt
+      - name: Actual Chromium folder selection, keyboard, previews and CLI parity
+        run: |
+          set -o pipefail
+          python3 rdte/asset-inspector/browser-test.py .out/fixture .out/asset-browser 2>&1 | tee .out/asset-browser/browser-test.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: asset-inspector-browser-${{ github.run_id }}
+          path: .out/asset-browser/
+          retention-days: 30
