@@ -1,2 +1,3 @@
 en-US:
-  STR_SF_ORBITAL_SIGNAL_WINDOW_TEXT: "After relay research, the orbital signal observatory follows its assigned signal lead and applies its agreed supply and operating plan."
+  STR_SF_ORBITAL_SIGNAL_WINDOW: "Orbital survey window"
+  STR_SF_ORBITAL_SIGNAL_WINDOW_TEXT: "The observatory spends 50,000 credits on a pass over both signal sites. Watch for reports from the first relay and the second signal."

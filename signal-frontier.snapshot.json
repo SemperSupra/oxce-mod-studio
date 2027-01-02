@@ -466,8 +466,8 @@
     },
     {
       "path": "user/mods/sf-profile-aggressive/Language/en-US.yml",
-      "size": 187,
-      "sha256": "5ffa4d332a8c02033d0b256f0a2a973054a316185bd9e99996dc6a05e99c388d"
+      "size": 197,
+      "sha256": "e1227e701721d535891ebca12baad939b4e7df6d449dff13480e32b3297c4aa1"
     },
     {
       "path": "user/mods/sf-profile-aggressive/metadata.yml",
@@ -486,8 +486,8 @@
     },
     {
       "path": "user/mods/sf-profile-orbital/Language/en-US.yml",
-      "size": 182,
-      "sha256": "e4d6725ca68fbb880e9bf2291136392674f603d96535f12c596caba2201cd638"
+      "size": 236,
+      "sha256": "24d5257a93179fe532086ed7f81ba8cb5ee7f8969ed3b2f1cdf9fee82e2c0fdb"
     },
     {
       "path": "user/mods/sf-profile-orbital/metadata.yml",
@@ -506,8 +506,8 @@
     },
     {
       "path": "user/mods/sf-profile-research/Language/en-US.yml",
-      "size": 207,
-      "sha256": "f4cf5782792ac27d0cec9e00065c9ef553f79959c6445c84e30ad9c95bac398c"
+      "size": 270,
+      "sha256": "99a62a254d8e9c3da46b0c6164e90c86a97bddd713d38f1cd44249772de01843"
     },
     {
       "path": "user/mods/sf-profile-research/metadata.yml",
@@ -526,8 +526,8 @@
     },
     {
       "path": "user/mods/sf-profile-seabased/Language/en-US.yml",
-      "size": 175,
-      "sha256": "2787dc2e31b98fd7a7a4d0fe193c9fe008aa6f9d13fff1759e92ffed63fb4d28"
+      "size": 176,
+      "sha256": "433cf9c6f8f2a9e3e67ce3a24f9513f97e1caf7938e66cc6ca3253f51a160163"
     },
     {
       "path": "user/mods/sf-profile-seabased/metadata.yml",
@@ -546,8 +546,8 @@
     },
     {
       "path": "user/mods/sf-profile-undersea/Language/en-US.yml",
-      "size": 183,
-      "sha256": "11d05de508ce4997704e7bcdf51ff74005a054e4913a224e7f2b50224abab13e"
+      "size": 196,
+      "sha256": "2d0a357d5d1c25ea1deb6a54e617f3856756b0385575164b034ca632bb24729c"
     },
     {
       "path": "user/mods/sf-profile-undersea/metadata.yml",
@@ -691,16 +691,16 @@
     }
   ],
   "fileCount": 137,
-  "bytes": 533450,
-  "treeSha256": "cbdff60154ae0682a4e5a8078c1672e573024b404c8eb9eccc460d42b8cf39a3",
+  "bytes": 533591,
+  "treeSha256": "62e6fda8e34dae8828872263a9b2ae87a42a8191a92411f990464e081f1954dc",
   "expectedBuild": {
     "buildFiles": 155,
-    "archiveSha256": "915e7752a34646bc1f0683dc4d56195a19db7b2410cad65ad542914a29cf985b",
-    "archiveSize": 12354253,
-    "contentTreeSha256": "7c3478b6e7c0252bd74db3c6785904f8f5cd38802575b22629558f51d06b7c82",
+    "archiveSha256": "1b76d0f2e000c17ac7f3ec9e22ee7ee7f3d68b86b75341241d20d05a432560ee",
+    "archiveSize": 12354394,
+    "contentTreeSha256": "cdc071a1ff75eef9edb508f31d5bc38a562a6c48507c2d0a1e744c3efc3a015d",
     "pipelineExitCode": 0,
     "missionSourceGate": "PASS_RUNTIME_UNVERIFIED"
   },
-  "rewriteNote": "Combined current-main chapters I-IV content/readability changes and the five strategic-profile prototype overlays. Source and generated-content hashes bind this exact candidate.",
+  "rewriteNote": "Chapters I–IV and five strategic profiles. The follow-on events include English titles and describe their in-game effects.",
   "knownDanglingReference": "modstudio.project.json $schema points at ./schemas/modstudio-project.schema.json, deliberately not included in this 137-file snapshot; the build ignores $schema."
 }

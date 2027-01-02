@@ -18,7 +18,7 @@ supported.
 | ModLab overlay | SemperSupra/OpenXcom `e9b79d6ebb76f1a14425f841736ffc874bd13baa`, exactly six files, each Git-blob asserted by `overlay-modlab.py` |
 | Runtime host + staging | `rdte/runtime-host/`, `rdte/pages-preview/{stage,probe,transform}.py` in this repo (from `71d5d207aa9e3486e62dc98fba3d8e23b27a1bbe`) |
 | Workspace adapter | `rdte/studio-git-transport/src/{index,indexeddb}.mjs` (blobs `6ad61a5d…`, `17210edb…`, from `0c83a0d199aeb46c89c832f983ee1c57a054e15a`) |
-| Game content | `signal-frontier/` in this repo — the 137-file chapters I–IV snapshot and strategic-profile prototype, hash-pinned in `signal-frontier.snapshot.json` (tree `cbdff60154ae0682a4e5a8078c1672e573024b404c8eb9eccc460d42b8cf39a3`) and verified file-for-file before building. No token enters the build. |
+| Game content | `signal-frontier/` in this repo — the 137-file chapters I–IV snapshot and strategic-profile prototype, hash-pinned in `signal-frontier.snapshot.json` (tree `62e6fda8e34dae8828872263a9b2ae87a42a8191a92411f990464e081f1954dc`) and verified file-for-file before building. No token enters the build. |
 
 The ModLab re-pin is the one deliberate change from the shipped R8 bytes: the
 R8 overlay came from a studio snapshot whose `src/main.cpp` differs from the
@@ -30,8 +30,8 @@ therefore rebuilt, not copied.
 
 1. Runtime-host/service-worker unit contracts and staging boundary controls.
 2. The game snapshot rebuilds to the pinned candidate exactly: 137 source
-   files, 155 build files, archive SHA-256 `915e7752a34646bc1f0683dc4d56195a19db7b2410cad65ad542914a29cf985b` (12,354,253 B),
-   content tree `7c3478b6e7c0252bd74db3c6785904f8f5cd38802575b22629558f51d06b7c82`, pipeline exit 0, mission source gate
+   files, 155 build files, archive SHA-256 `1b76d0f2e000c17ac7f3ec9e22ee7ee7f3d68b86b75341241d20d05a432560ee` (12,354,253 B),
+   content tree `cdc071a1ff75eef9edb508f31d5bc38a562a6c48507c2d0a1e744c3efc3a015d`, pipeline exit 0, mission source gate
    `PASS_RUNTIME_UNVERIFIED`, packaged without diagnostic opt-in. The receipt
    also cross-joins content and engine identities into the staged inventory.
 3. Both engines compile from source (stock + canonical ModLab), each with a

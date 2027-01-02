@@ -2,9 +2,8 @@
 
 Status: included in the next alpha candidate. The five profile overlays are
 qualified for opening configuration, native save, cold reload, and normal
-exit in source-built OXCE. Their follow-on campaign effects remain unqualified:
-the profile events and research hooks are authored, but delivery in an actual
-campaign has not been run. This is not a complete-campaign claim.
+exit in source-built OXCE. A normal subsurface campaign reached the relay event and received
+one additional scientist. The other four follow-on effects await campaign readback.
 
 ## Product decision
 
@@ -35,8 +34,7 @@ visible in the selector, and expanded details show starting assets, later
 effects, and trade-offs before selection. Profile overlays retain the Aster
 site and facilities while changing opening crew and supplies. Authored relay
 research hooks lead to one-time events with their assigned operating cost,
-staffing effect, resupply grant, or follow-on survey lead. Those follow-on
-events have not yet been observed in a played campaign.
+staffing effect, resupply grant, or follow-on survey lead. The subsurface staffing change was observed during play.
 
 ## Qualification evidence
 
@@ -51,14 +49,27 @@ The baseline and all five profile summaries, starting assets, follow-on
 summaries, and trade-offs also remained aligned while switching choices.
 
 These checks qualify profile starts and persistence in the browser-hosted
-engine. They do not qualify native desktop/VSIX interaction, assistive
-technology, balance, event delivery, or the full campaign. Public GHA exact-head
+engine. Desktop interaction, assistive technology, balance and whole-campaign completion still need acceptance. Public GHA exact-head
 replay evidence is linked from [PR #214](https://github.com/SemperSupra/oxce-mod-studio/pull/214)
 and the [product DLE #27](https://github.com/SemperSupra/oxce-mods-private/issues/27).
 
+## Subsurface research playthrough
+
+On the December 30 candidate at `f7982a0`, a fresh campaign began with six scientists.
+From Bases → Research, the player assigned all six to Reference survey shell, then Passive
+signal survey and Signal investigation. At the February 1 report, the native autosave
+recorded `STR_SF_SUBSURFACE_REVIEW` in the event queue. Its dialog opened at 00:30.
+One scientist arrived at the base. The February 2 quicksave contained seven scientists
+and the native event history. This route used normal game controls from New Game.
+
+The event dialog displayed its internal key as the title. All five overlays lacked the
+English title for their follow-on event. The corrected snapshot supplies those titles
+and tells the player what each event changes. The staged browser test reads both
+the title and description from the selected project.
+
 ## Next acceptance steps
 
-1. Play through relay research for each profile and observe the authored event,
+1. Play through relay research for the remaining four profiles and observe the authored event,
    its trade-off, and the intended later campaign effect.
 2. Verify balance and event reachability across representative campaign states.
 3. Test the progressive selector in supported desktop and VSIX hosts, including

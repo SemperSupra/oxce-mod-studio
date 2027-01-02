@@ -1,2 +1,3 @@
 en-US:
-  STR_SF_UNDERSEA_SECOND_SIGNAL_TEXT: "After relay research, the undersea listening station follows its assigned signal lead and applies its agreed supply and operating plan."
+  STR_SF_UNDERSEA_SECOND_SIGNAL: "A signal from the deep"
+  STR_SF_UNDERSEA_SECOND_SIGNAL_TEXT: "The listening station picks up a second signal. Watch the globe for a site to investigate."

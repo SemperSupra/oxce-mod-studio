@@ -248,11 +248,14 @@ export function describeSessionEnd({ mode, result, persistenceFailed = false, sa
 
 // Track actual engine drawing dimensions without resizing its backing buffer.
 // CSS fits that aspect to the available viewport, including orientation changes.
-export function bindGameViewport(canvas, stage, Observer = globalThis.MutationObserver) {
+export function bindGameViewport(canvas, stage, Observer = globalThis.MutationObserver, host = globalThis) {
   function refresh() {
     const w = canvas.width, h = canvas.height;
     if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return false;
     stage.style.setProperty('--game-aspect', String(w / h));
+    const visibleHeight = host.visualViewport?.height;
+    if (Number.isFinite(visibleHeight) && visibleHeight > 0) stage.style.setProperty('--game-visible-height', `${visibleHeight}px`);
+    else stage.style.removeProperty?.('--game-visible-height');
     return true;
   }
   refresh();

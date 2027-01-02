@@ -286,17 +286,24 @@ $('save-id').addEventListener('input', () => {
 $('save-id').addEventListener('change', refreshSavedGames);
 $('strategic-profile').addEventListener('change', async () => {
   const requested = selectedProfile();
-  // Keep the progressive disclosure in step with the user's current selection
-  // while the save namespace lookup runs. If this campaign is already locked,
-  // the existing branch below restores and explains its authoritative profile.
+  // The slot and campaign list belong to the old posture until lookup finishes.
+  const generation = ++saveListGeneration;
+  saveEntries = [];
+  $('saved-slot').replaceChildren();
+  $('saved-campaign').replaceChildren();
+  controls();
   showStrategicProfile();
   try {
     const locked = await startedProfileForCampaign(campaign());
+    if (generation !== saveListGeneration) return;
     if (locked && locked.id !== requested) {
       $('strategic-profile').value = locked.id;
       status(`This campaign is already saved with “${locked.name}”. Its strategic profile is locked.`);
     }
-  } catch (error) { showError(error); }
+  } catch (error) {
+    if (generation !== saveListGeneration) return;
+    showError(error);
+  }
   showStrategicProfile();
   refreshSavedGames();
 });
@@ -596,9 +603,21 @@ $('start-runtime').addEventListener('click', () => {
     saveTimer = setInterval(syncSaves, 2000);
   } catch (error) { showError(error); }
 });
-$('fullscreen').addEventListener('click', () => $('game-container').requestFullscreen().catch(() => {
-  showError(new Error('This browser did not allow full screen. You can continue playing in the game panel.'));
-}));
+document.addEventListener('fullscreenchange', () => gameViewport.refresh());
+$('fullscreen').addEventListener('click', () => {
+  const container = $('game-container'), request = container.requestFullscreen;
+  if (typeof request !== 'function') {
+    showError(new Error('Full screen is unavailable in this browser. You can continue playing in the game panel.'));
+    return;
+  }
+  try {
+    Promise.resolve(request.call(container)).catch(() => {
+      showError(new Error('This browser did not allow full screen. You can continue playing in the game panel.'));
+    });
+  } catch {
+    showError(new Error('This browser did not allow full screen. You can continue playing in the game panel.'));
+  }
+});
 $('export-saves').addEventListener('click', () => exportSaves());
 async function exportSaves(key) {
   try {

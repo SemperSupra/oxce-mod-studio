@@ -17,6 +17,20 @@ def one(a,b):
     assert s.count(a)==1,a
     s=s.replace(a,b)
 one("import { chromium, expect }", "import { chromium, firefox, webkit, expect }")
+one("import { installAudioCapture", "import { checkShortViewport } from './short-viewport.mjs';\nimport { installAudioCapture")
+# Read the selected project's English event strings in the same replay as its rules.
+one("const overlaySource = await page.evaluate(async path => {",
+    "const readOverlayText = path => page.evaluate(async path => {")
+one("}, overlayPath);\n    const overlayRules = parse(overlaySource);",
+    """}, path);
+    const overlayRules = parse(await readOverlayText(overlayPath));
+    const locale = parse(await readOverlayText('user/mods/' + spec.overlay + '/Language/en-US.yml'))['en-US'];""")
+one("    assert.deepEqual(trigger?.researchTriggers", """    for (const key of [event.name, event.description]) {
+      assert.ok(typeof locale?.[key] === 'string' && locale[key].trim() && !locale[key].startsWith('STR_'),
+        spec.id + ' is missing player-facing text for ' + key);
+    }
+    assert.deepEqual(trigger?.researchTriggers""")
+one("observations.viewportFit = measurements;", "observations.viewportFit = measurements;\n    observations.keyboardViewport = await checkShortViewport(page);")
 one("const server = createServer", """const prefix=process.env.PWA_PATH_PREFIX??'/';
 assert.ok(['/', '/oxce-mod-studio/preview/'].includes(prefix), `unsupported PWA_PATH_PREFIX: ${JSON.stringify(prefix)}`);
 const browserName=process.env.PWA_BROWSER??'chromium';

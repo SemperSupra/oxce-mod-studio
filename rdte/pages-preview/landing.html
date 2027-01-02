@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Play the Signal Frontier preview, open a local mod project, or install the OXCE authoring tools.">
+  <title>Signal Frontier — play the preview</title>
+  <link rel="icon" href="preview/icon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: dark; font: 100%/1.6 system-ui, sans-serif; background: #10191f; color: #ebf1ef; }
+    * { box-sizing: border-box; }
+    body { max-width: 62rem; margin: auto; padding: clamp(1rem, 5vw, 4rem); }
+    main { display: grid; gap: 1.6rem; }
+    .intro { display: grid; grid-template-columns: 3fr 2fr; align-items: center; gap: 2rem; }
+    h1 { margin: 0; font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.05; }
+    h2 { font-size: 1.25rem; margin: 0; }
+    p { margin: .65rem 0; max-width: 62ch; }
+    .cover { display: block; width: 100%; height: auto; border-radius: .5rem; image-rendering: pixelated; }
+    a { color: #9ce6d0; text-underline-offset: .2em; }
+    .play, .tool-link, summary { display: inline-flex; min-height: 44px; align-items: center; }
+    .play { padding: .5rem 1rem; margin-top: .5rem; background: #a4ead0; color: #12362f; border-radius: .4rem; font-weight: 650; text-decoration: none; }
+    .play:hover { text-decoration: underline; }
+    details { border-top: 1px solid #41555b; padding: .45rem 0; }
+    details:last-child { border-bottom: 1px solid #41555b; }
+    summary { display: list-item; align-content: center; padding: .5rem 0; color: #ebf1ef; cursor: pointer; font-weight: 600; }
+    :focus-visible { outline: 3px solid #ffdc93; outline-offset: 3px; }
+    @media (max-width: 38rem) { .intro { grid-template-columns: 1fr; gap: 1rem; } .cover { max-height: 11rem; object-fit: cover; } }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">Signal Frontier</h1>
+        <p>Survey the planet Cairn in chapters I–IV of this original OXCE game. The alpha runs in your browser and saves progress on this device.</p>
+        <a class="play" href="preview/">Play Signal Frontier in your browser</a>
+      </div>
+      <img class="cover" src="preview/cairn-hero.png" width="640" height="400" alt="Cairn on the workshop’s survey display">
+    </section>
+    <div>
+      <details>
+        <summary>First launch and accessibility</summary>
+        <p>Choose <strong>Play</strong> in the workshop. When the download finishes, choose <strong>Start game &amp; audio</strong>. Save from the game menu or press F5. Use a keyboard to navigate the workshop. The game itself uses a visual canvas and requires pointing input. Screen-reader gameplay is currently unsupported.</p>
+      </details>
+      <details>
+        <summary>Edit a mod or install the desktop tools</summary>
+        <p><a class="tool-link" href="preview/portable-project.html">Open local project files</a> to package or reopen a mod in your browser.</p>
+        <p><a class="tool-link" href="https://github.com/SemperSupra/oxce-mod-studio/releases">Get the synchronized alpha downloads</a> for Visual Editors, OXCE Ruleset Web and the Windows, Linux or macOS Local Project Packer. In VS Code, run <strong>Extensions: Install from VSIX</strong> to install an editor.</p>
+      </details>
+      <details>
+        <summary>Preview scope and tester feedback</summary>
+        <p>The complete campaign, balance, audio quality still need playtesting. If you received a tester invitation, reply with what you tried, what happened, your browser or OS, and the release you used.</p>
+        <p><a href="preview/release.json">View the game build record</a>.</p>
+      </details>
+      <details>
+        <summary>Credits and licensing</summary>
+        <p>Signal Frontier code is Apache-2.0 and creative content is CC BY 4.0. Names and logos are excluded. OXCE is GPL-3.0. Studio and third-party files retain their own license notices. See the <a href="https://github.com/SemperSupra/oxce-mods/blob/main/LICENSING.md">distribution licensing terms</a> for attribution and scope.</p>
+      </details>
+    </div>
+  </main>
+</body>
+</html>

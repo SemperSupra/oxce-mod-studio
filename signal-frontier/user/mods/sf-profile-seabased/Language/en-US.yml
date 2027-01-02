@@ -1,2 +1,3 @@
 en-US:
-  STR_SF_SEABASED_RESUPPLY_TEXT: "After relay research, the seabased survey network follows its assigned signal lead and applies its agreed supply and operating plan."
+  STR_SF_SEABASED_RESUPPLY: "Resupply at sea"
+  STR_SF_SEABASED_RESUPPLY_TEXT: "A resupply ship brings 15,000 credits and a fresh lead for a survey of the first relay."

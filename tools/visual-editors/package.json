@@ -1,12 +1,13 @@
 {
   "name": "visual-editors",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.js",
     "serve": "node scripts/serve.mjs",
+    "test:standalone": "node scripts/test-standalone.mjs",
     "package": "npm run build && node scripts/package.mjs",
     "test:web": "node scripts/test-web.mjs",
     "verify:workspace": "npm run build && node scripts/check-workspace-release.mjs && node --test integration/install.test.mjs"
@@ -20,5 +21,10 @@
   },
   "dependencies": {
     "js-yaml": "4.3.3"
+  },
+  "allowScripts": {
+    "@playwright/browser-chromium@1.66.1": true,
+    "@vscode/vsce-sign@2.1.1": true,
+    "esbuild@0.25.9": true
   }
 }

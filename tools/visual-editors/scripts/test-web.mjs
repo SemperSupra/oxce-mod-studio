@@ -11,7 +11,7 @@ const root=resolve(fileURLToPath(new URL('../',import.meta.url)));process.chdir(
 const temp=await mkdtemp(join(tmpdir(),'visual-editors-web-'));
 try{
   const unpack=join(temp,'unpacked');await mkdir(unpack);
-  await new Promise((ok,fail)=>yauzl.open('dist/visual-editors-web-0.1.0.vsix',{lazyEntries:true},(err,zip)=>{
+  await new Promise((ok,fail)=>yauzl.open(process.env.VISUAL_EDITORS_VSIX || 'dist/visual-editors-web-0.1.2.vsix',{lazyEntries:true},(err,zip)=>{
     if(err)return fail(err);
     zip.on('error',fail);zip.on('end',ok);
     zip.on('entry',entry=>{
