@@ -106,9 +106,22 @@ jobs:
       - name: Compile stock OXCE 8.6.5 WASM from exact source
         env:
           OXCE_PLATFORM_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          OXCE_PACKAGE_ENGINE: '0'
         run: |
           set -o pipefail
           bash rdte/browser-runtime/build-engine.sh "$RUNNER_TEMP/wasm" 2>&1 | tee "$RUNNER_TEMP/wasm/evidence/engine-build.log"
+      - name: Compile stock OXCE JSPI bundle (dual build, second pass)
+        env:
+          OXCE_PLATFORM_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          OXCE_ENGINE_FLAVOUR: jspi
+          OXCE_PACKAGE_ENGINE: '0'
+        run: |
+          set -o pipefail
+          bash rdte/browser-runtime/build-engine.sh "$RUNNER_TEMP/wasm" 2>&1 | tee "$RUNNER_TEMP/wasm/evidence/engine-build-jspi.log"
+      - name: Package stock engine (both bundles, one manifest)
+        env:
+          OXCE_PLATFORM_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 rdte/browser-runtime/package-engine.py "$RUNNER_TEMP/wasm/dist/stock" "$RUNNER_TEMP/wasm/evidence"
       - name: Compile canonical ModLab WASM (six blob-asserted overlay files)
         env:
           OXCE_PLATFORM_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -211,6 +224,8 @@ jobs:
           curl -fsS http://127.0.0.1:8080/engine-smoke.html >/dev/null
           EVIDENCE_DIR="$RUNNER_TEMP/wasm/evidence/gameplay-stock" \
             ENGINE_VARIANT=stock node rdte/browser-runtime/browser-engine.mjs
+          EVIDENCE_DIR="$RUNNER_TEMP/wasm/evidence/gameplay-stock-jspi" \
+            ENGINE_VARIANT=stock ENGINE_BUNDLE=jspi node rdte/browser-runtime/browser-engine.mjs
           EVIDENCE_DIR="$RUNNER_TEMP/wasm/evidence/gameplay-modlab" \
             ENGINE_VARIANT=modlab node rdte/browser-runtime/browser-engine.mjs
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

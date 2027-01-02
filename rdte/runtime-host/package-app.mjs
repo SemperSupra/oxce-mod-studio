@@ -104,7 +104,17 @@ for (const directory of config.engineDirectories) {
   }
   await emit(`engines/${raw.variant}/source-manifest.json`, manifestBytes);
   const reference = file => ({ url: file.path, sha256: file.sha256, size: file.bytes.length });
+  let bundles;
+  if (raw.bundles !== undefined) {
+    if (!Array.isArray(raw.bundles) || !raw.bundles.length) throw new Error('Invalid engine bundle list');
+    bundles = raw.bundles.map(bundle => {
+      if (!bundle.id || !byPath.has(bundle.factory) || !byPath.has(bundle.wasm)) throw new Error('Engine bundle files are absent');
+      if (byPath.get(bundle.factory).sha256 !== bundle.factorySha256 || byPath.get(bundle.wasm).sha256 !== bundle.wasmSha256) throw new Error('Engine bundle identity mismatch');
+      return { id: bundle.id, asyncModel: bundle.asyncModel, factory: reference(byPath.get(bundle.factory)), wasm: reference(byPath.get(bundle.wasm)) };
+    });
+  }
   const entry = { identity, factory: reference(byPath.get(raw.factory)), wasm: reference(byPath.get(raw.wasm)),
+    ...(bundles ? { bundles } : {}),
     resources: resources.map(file => ({ path: file.path, ...reference(file) })) };
   const manifest = await emitJSON(`engines/${raw.variant}/engine-entry.json`, entry);
   engines.push({ id: raw.variant, manifest });

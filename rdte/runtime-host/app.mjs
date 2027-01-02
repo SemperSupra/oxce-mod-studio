@@ -410,6 +410,29 @@ function syncSaves() {
   return pendingSync;
 }
 
+// A dual-build engine package carries two bundles of the same engine: the
+// historical Asyncify build and a JSPI build. The JSPI bundle is selected
+// only when the browser exposes the JSPI surface (WebAssembly.Suspending and
+// WebAssembly.promising); every other browser keeps the Asyncify fallback.
+// No user-agent sniffing. The selection rewrites the entry's factory/wasm
+// references and the identity digests together, before prepareRuntime and
+// the session factory checks consume them, so every downstream digest check
+// runs against the bundle actually launched and the session receipt names
+// it. Packages without a bundle list are left exactly as they were.
+function selectEngineBundle(engine) {
+  if (!Array.isArray(engine.bundles) || !Array.isArray(engine.identity?.bundles)) return;
+  const jspi = typeof WebAssembly !== 'undefined' &&
+    typeof WebAssembly.Suspending === 'function' && typeof WebAssembly.promising === 'function';
+  const wanted = jspi ? 'jspi' : 'asyncify';
+  const reference = engine.bundles.find(bundle => bundle.id === wanted);
+  const identity = engine.identity.bundles.find(bundle => bundle.id === wanted);
+  if (!reference || !identity) return;
+  engine.factory = reference.factory; engine.wasm = reference.wasm;
+  engine.identity.factorySha256 = identity.factorySha256;
+  engine.identity.wasmSha256 = identity.wasmSha256;
+  engine.identity.bundle = wanted;
+}
+
 async function prepare(engineId, requestedMode, { resumeSelection = null, local = null } = {}) {
   if (isBusy() || !launchReady || launchIntent && launchIntent.mode !== requestedMode) return;
   clearError(); preparing = true; mode = requestedMode; controls(); feedback.begin();
@@ -444,6 +467,7 @@ async function prepare(engineId, requestedMode, { resumeSelection = null, local 
     const entry = release.engines.find(item => item.id === engineId);
     const engineBase = new URL('./', localURL(entry.manifest.url));
     const engine = await checkedJSON(entry.manifest);
+    selectEngineBundle(engine);
     const saves = await selectedSaves(sessionNamespace);
     sessionHashes = new Map(saves.map(file => [file.path, file.sha256]));
     feedback.phase('Loading and checking game resources…');
