@@ -119,6 +119,8 @@ jobs:
           set -o pipefail
           bash rdte/browser-runtime/build-engine.sh "$RUNNER_TEMP/wasm" 2>&1 | tee "$RUNNER_TEMP/wasm/evidence/engine-build-jspi.log"
       - name: Package stock engine (both bundles, one manifest)
+        env:
+          OXCE_PLATFORM_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python3 rdte/browser-runtime/package-engine.py "$RUNNER_TEMP/wasm/dist/stock" "$RUNNER_TEMP/wasm/evidence"
       - name: Compile canonical ModLab WASM (six blob-asserted overlay files)
         env:
