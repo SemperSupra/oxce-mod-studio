@@ -102,6 +102,18 @@ def engine_receipt(dist, variant):
         "resourceTreeSha256": manifest["resourceTreeSha256"],
         "manifestSha256": sha256(root / "runtime-engine.json"),
     }
+    if "bundles" in manifest:
+        bundle_receipts = []
+        for bundle in manifest["bundles"]:
+            require(bundle["wasm"] in files and bundle["factory"] in files,
+                    f"{variant}: bundle files absent: {bundle['id']}")
+            require(files[bundle["wasm"]]["sha256"] == bundle["wasmSha256"],
+                    f"{variant}: bundle wasm pin mismatch: {bundle['id']}")
+            require(files[bundle["factory"]]["sha256"] == bundle["factorySha256"],
+                    f"{variant}: bundle factory pin mismatch: {bundle['id']}")
+            bundle_receipts.append({"id": bundle["id"], "asyncModel": bundle["asyncModel"],
+                                    "wasm": files[bundle["wasm"]], "factory": files[bundle["factory"]]})
+        receipt["bundles"] = bundle_receipts
     if variant == "modlab":
         overlay = manifest["instrumentation"]
         require(overlay["commit"] == MODLAB_COMMIT, "modlab: overlay is not the canonical commit")
@@ -147,6 +159,10 @@ def receipt(content, dist, stage, output, expected_commit):
         wasm = staged[f"preview/engines/{engine['variant']}/openxcom.wasm"]
         require(wasm["sha256"] == engine["wasm"]["sha256"] and wasm["size"] == engine["wasm"]["size"],
                 f"staged {engine['variant']} wasm differs from dist")
+        for bundle in engine.get("bundles", []):
+            staged_wasm = staged[f"preview/engines/{engine['variant']}/{bundle['wasm']['path']}"]
+            require(staged_wasm["sha256"] == bundle["wasm"]["sha256"] and staged_wasm["size"] == bundle["wasm"]["size"],
+                    f"staged {engine['variant']} bundle {bundle['id']} wasm differs from dist")
     result = {
         "format": "oxce-mod-studio/source-build-receipt/v1",
         "deployment": "NOT_DEPLOYED",

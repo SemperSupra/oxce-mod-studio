@@ -6,6 +6,7 @@ import {parseAllDocuments} from 'yaml';
 import {installAudioCapture,saveCapturedAudio} from './audio-capture.mjs';
 const evidence=process.env.EVIDENCE_DIR;if(!evidence)throw Error('EVIDENCE_DIR required');await mkdir(evidence,{recursive:true});
 const variant=process.env.ENGINE_VARIANT||'stock';if(!['stock','modlab'].includes(variant))throw Error('Unknown variant');
+const bundle=process.env.ENGINE_BUNDLE||'asyncify';if(!['asyncify','jspi'].includes(bundle))throw Error('Unknown bundle');
 const results=[];
 const liveModes=['game','load','menu-load','quit'];
 const fixtureBytes=await readFile(new URL('./fixtures/native-strategic-save.asav',import.meta.url));
@@ -17,14 +18,14 @@ function campaignState(save){
  return games[0];
 }
 const nativeState=campaignState(fixtureBytes.toString('utf8'));
-const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({args:['--enable-unsafe-swiftshader',...(bundle==='jspi'?['--enable-features=WebAssemblyJSPI']:[])]});
 try{
  for(const mode of variant==='stock'?['help',...liveModes]:['help',...liveModes,'validate','invalid']){
   const page=await browser.newPage({viewport:{width:720,height:700}});const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await installAudioCapture(page);
   let campaign=null,audio=null;
   try{
-   await page.goto(`http://127.0.0.1:8080/engine-smoke.html?mode=${mode}&variant=${variant}`);
+   await page.goto(`http://127.0.0.1:8080/engine-smoke.html?mode=${mode}&variant=${variant}&bundle=${bundle}`);
    await page.waitForFunction(()=>!document.querySelector('#start').disabled||globalThis.__failure,undefined,{timeout:120000});
    if(await page.locator('#start').isEnabled())await page.locator('#start').click();
    if(!liveModes.includes(mode))await page.waitForFunction(()=>globalThis.__exit!==null||globalThis.__failure,undefined,{timeout:90000});
@@ -100,7 +101,7 @@ try{
   if(observed.config)await writeFile(`${evidence}/engine-${mode}-options.cfg`,observed.config);
   await page.close();
  }
- await writeFile(`${evidence}/browser-engine.json`,JSON.stringify({schema:1,browser:browser.version(),driver:process.version,variant,results},null,2));
+ await writeFile(`${evidence}/browser-engine.json`,JSON.stringify({schema:1,browser:browser.version(),driver:process.version,variant,bundle,results},null,2));
  const help=results[0],game=results[1];
  if(help.errors.length||help.observed.failure||help.observed.exit!==0||!help.observed.preRunExports||!help.observed.verifiedBlobImport||!help.observed.output.some(x=>x.includes('Usage: openxcom')))throw Error('Actual engine command-line/lifecycle did not pass');
  if(game.errors.length||game.observed.failure||!game.campaign?.manualSave||game.observed.exit!==0||!game.audio?.nonzero||!game.observed.log?.includes('OpenXcom started successfully!')||/\[(ERROR|FATAL)\]/.test(game.observed.log))throw Error('Actual engine diagnostic campaign/save/quit journey did not pass');
