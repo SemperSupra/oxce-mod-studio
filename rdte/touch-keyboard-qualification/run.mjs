@@ -4,6 +4,8 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { parseAllDocuments } from 'yaml';
+import { classifyFailure } from './diagnostics.mjs';
+import { requestJSON } from './http-json.mjs';
 
 const root = resolve(process.env.STAGE_DIR, 'preview');
 const target = process.env.TARGET;
@@ -109,7 +111,6 @@ function graphicsProbe() {
       const shader = gl.createShader(gl.VERTEX_SHADER);
       result[kind] = { available: true, contextLost: gl.isContextLost(), shaderCreated: !!shader };
       if (shader) gl.deleteShader(shader);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
     } catch (error) { result[kind] = { error: String(error.message).slice(0, 300) }; }
   }
   return result;
@@ -130,7 +131,7 @@ function saveProbe() {
 let driver, browser, appium, sim, appiumLog = '', lastState;
 const simctl = (...args) => {
   console.log('Simulator:', args[0]);
-  return execFileSync('xcrun', ['simctl', ...args], { encoding:'utf8', timeout:45000, maxBuffer:16 * 1024 * 1024 }).trim();
+  return execFileSync('xcrun', ['simctl', ...args], { encoding:'utf8', timeout:120000, maxBuffer:16 * 1024 * 1024 }).trim();
 };
 async function playwrightDriver(url) {
   const pw = await import('playwright');
@@ -205,7 +206,7 @@ async function iosDriver(url) {
   simctl('getenv', sim, 'HOME');
   simctl('spawn', sim, '/usr/bin/true');
   console.log('Simulator guest process verified');
-  appium = spawn(process.env.APPIUM_BIN, ['--address','127.0.0.1','--port','4723','--log-level','info'], { stdio:['ignore','pipe','pipe'] });
+  appium = spawn(process.env.APPIUM_BIN, ['--address','127.0.0.1','--port','4723','--log-level','debug'], { stdio:['ignore','pipe','pipe'] });
   for (const stream of [appium.stdout, appium.stderr]) stream.on('data', data => {
     const line = data.toString(); appiumLog = (appiumLog + line).slice(-16000);
     for (const part of line.split('\n')) if (/error:|failed|exception|launching webdriveragent|build succeeded/i.test(part)) console.log('iOS driver:', part.slice(0, 1000));
@@ -213,17 +214,19 @@ async function iosDriver(url) {
   appium.on('error', error => { appiumLog += ' Spawn error: ' + error.message; });
   appium.on('exit', (code, signal) => { appiumLog += ' Exit: ' + code + ' ' + signal; });
   const endpoint = 'http://127.0.0.1:4723';
+  const diagnosticPath = path => path === '/session' ? path :
+    path.replace(/^\/session\/[^/]+/, '/session/<id>');
   async function request(method, path, body) {
     let response;
     try {
-      response = await fetch(endpoint + path, { method, headers: { 'Content-Type':'application/json' },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(900000) });
+      response = await requestJSON(endpoint + path, { method, headers: { 'Content-Type':'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }), timeoutMs: 900000 });
     } catch (error) {
-      throw Error('Appium ' + method + ' ' + path.split('/').slice(0, 2).join('/') + ': ' +
+      throw Error('Appium ' + method + ' ' + diagnosticPath(path) + ': ' +
         error.message + (error.cause ? ' · ' + String(error.cause.message ?? error.cause).slice(0, 300) : ''));
     }
-    const data = await response.json();
-    if (!response.ok || data.value?.error) throw Error(data.value?.message?.slice(0, 800) ?? 'WebDriver HTTP ' + response.status);
+    const data = response.data;
+    if (!response.ok || data?.value?.error) throw Error(data?.value?.message?.slice(0, 800) ?? 'WebDriver HTTP ' + response.status);
     return data.value;
   }
   await until(async () => { const r = await fetch(endpoint + '/status'); return r.ok; }, 'Appium startup', 180000);
@@ -320,7 +323,7 @@ try {
     try { lastState = await driver.eval(state); if (receipt.result !== 'PASS') await driver.shot?.('failure'); } catch {}
   }
   if (lastState) {
-    try { receipt.observations.graphicsProbe = await driver.eval(graphicsProbe); } catch {}
+    try { receipt.observations.graphicsProbe = await driver.eval(graphicsProbe); receipt.observations.graphicsProbeTiming = 'final-state-diagnostic'; } catch {}
     receipt.observations.host = lastState.host;
     receipt.observations.finalStatus = lastState.status;
     receipt.logs = { engine: lastState.log?.slice(-100), console: lastState.console, errors: lastState.errors, uiError: lastState.error };
@@ -328,6 +331,10 @@ try {
     if (/Uncaught (?:Error|RuntimeError)|RuntimeError:|Aborted\(|\bFATAL\b/i.test(combined)) {
       receipt.result = 'FAIL'; receipt.error ??= 'Fatal runtime message observed'; process.exitCode = 1;
     }
+  }
+  if (receipt.result !== 'PASS') {
+    receipt.failureClass = classifyFailure({ target, error: receipt.error, uiError: receipt.logs?.uiError,
+      engineLog: receipt.logs?.engine ?? [] });
   }
   try { await driver?.close(); } catch {}
   try { await browser?.close(); } catch {}
@@ -337,7 +344,7 @@ try {
     try { simctl('delete',sim); } catch {}
   }
   await new Promise(resolve => server.close(resolve));
-  if (receipt.result !== 'PASS' && appiumLog) console.error('Appium diagnostic tail:', appiumLog.slice(-2000));
+  if (receipt.result !== 'PASS' && appiumLog) console.error('Appium diagnostic tail:', appiumLog.slice(-16000));
   await writeFile(process.env.RECEIPT, JSON.stringify(receipt, null, 2) + '\n');
   console.log(JSON.stringify({ target, result: receipt.result, observations: receipt.observations, error: receipt.error,
     engineMessages: receipt.logs.engine?.length, consoleMessages: receipt.logs.console?.length, uiError: receipt.logs.uiError }));
