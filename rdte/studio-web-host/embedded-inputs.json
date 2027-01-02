@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "runtimeSourceCommit": "06e032a6f43784380f30bbaf277a9245ddfed69a",
+  "codeoss": {
+    "artifactId": 15940349644,
+    "artifactName": "studio-codeoss-host",
+    "runId": 47540069115,
+    "sourceCommit": "837451ccc77658c526c2565010fec5082174130f",
+    "runConclusion": "failure",
+    "sha256": "48f8fcf6b12898cb9320995bd8c084e0e56e622ddc1d18f3ed72a0c983773dae"
+  },
+  "studio": {
+    "artifactId": 15941745011,
+    "artifactName": "studio-workspace-browser",
+    "runId": 47540537434,
+    "sourceCommit": "2d70a8eda715b43bfbe6f57568cdd2eef75c2d89",
+    "runConclusion": "success",
+    "sha256": "31d57cf32d9eeda2fd4d4e222ea7371ac6c78dfebe5507fc37ab6af0eb38dec0",
+    "vsixSha256": "69b7cb6f9e2d9a0f2b8e59121deafb15bb8126292704b4c5a7324f84951b6eb6"
+  },
+  "workshop": {
+    "artifactId": 15940289747,
+    "artifactName": "browser-toolchain-assembled-site",
+    "runId": 47540398073,
+    "sourceCommit": "7c1aa47b52c147e2bedfef5568224d60f61e1e64",
+    "runConclusion": "success",
+    "sha256": "99954a24f4e70eebfe7dd2f767d659dc45aad87cc45ae3eb09d9f88fe0f67e3f"
+  }
+}
